@@ -38,14 +38,45 @@ function softenCorners(points) {
 }
 export const landContours = [softenCorners(shoreline)];
 
-export function isLand(x,z) {
+// The lakeside stop opens onto the north side of an existing campus lane.
+// The same two rings define the scenery, the minimap and the water boundary.
+export const northLake = {
+  stop: {x:33, z:-66, parkX:33, parkZ:-60},
+  shoreline: softenCorners([
+    [20.5,-75.3],[20.9,-70.8],[23.3,-68.2],[25.8,-67.2],
+    [26.6,-70.3],[28,-73.1],[29.9,-71.7],[30.5,-68.7],
+    [32.6,-66.9],[36.8,-66.8],[41.4,-67.7],[46.2,-68.1],
+    [50.8,-70.8],[53.1,-74.2],[57.1,-76],[59.3,-78.8],
+    [58.6,-82.4],[54.8,-85.3],[49.4,-86.2],[46.1,-88.2],
+    [39.7,-89.4],[34.6,-88.5],[29.2,-89.3],[23.7,-87.3],
+    [20.5,-83.5],[20.4,-79.8],
+  ]),
+  island: softenCorners([
+    [38.0,-72.1],[39.2,-69.9],[42.3,-69.7],[45.2,-70.1],[46.2,-71.8],
+    [45.4,-73.7],[43.8,-74.8],[40.6,-74.7],[38.8,-73.8],
+  ]),
+};
+
+function insideRing(x,z,ring) {
   let inside = false;
-  const coast = landContours[0];
-  for (let i=0,j=coast.length-1; i<coast.length; j=i++) {
-    const [ax,az] = coast[i], [bx,bz] = coast[j];
+  for (let i=0,j=ring.length-1; i<ring.length; j=i++) {
+    const [ax,az] = ring[i], [bx,bz] = ring[j];
     if ((az > z) !== (bz > z) && x < ax + (bx-ax)*(z-az)/(bz-az)) inside = !inside;
   }
   return inside;
+}
+
+const lakeXs = northLake.shoreline.map(([x]) => x);
+const lakeZs = northLake.shoreline.map(([,z]) => z);
+const lakeBounds = [Math.min(...lakeXs), Math.max(...lakeXs), Math.min(...lakeZs), Math.max(...lakeZs)];
+export function nearNorthLake(x,z,margin=0) {
+  return x >= lakeBounds[0]-margin && x <= lakeBounds[1]+margin &&
+    z >= lakeBounds[2]-margin && z <= lakeBounds[3]+margin;
+}
+
+export function isLand(x,z) {
+  if (nearNorthLake(x,z) && insideRing(x,z,northLake.shoreline)) return insideRing(x,z,northLake.island);
+  return insideRing(x,z,landContours[0]);
 }
 
 // Named junctions are shared between routes. Forecourts have short straight
@@ -116,7 +147,7 @@ export const hills = [
   {x:-125,z:-67,rx:9,rz:7,h:9.6}, {x:-91,z:-92,rx:12,rz:6,h:7.4},
   {x:-100,z:-37,rx:14,rz:11,h:10}, {x:-62,z:-81,rx:15,rz:10,h:9.7},
   {x:-33,z:-94,rx:12,rz:8,h:6.8}, {x:18,z:-102,rx:13,rz:8,h:8.3},
-  {x:43,z:-94,rx:10,rz:13,h:10.1}, {x:92,z:-95,rx:9,rz:4,h:5.1},
+  {x:43,z:-104,rx:10,rz:11,h:10.1}, {x:92,z:-95,rx:9,rz:4,h:5.1},
   {x:145,z:-72,rx:5,rz:8,h:6.1}, {x:160,z:-47,rx:7,rz:6,h:5.8},
   {x:115,z:-58,rx:8,rz:8,h:7.4}, {x:72,z:-56,rx:9,rz:8,h:7.8},
   {x:-36,z:-24,rx:9,rz:10,h:5}, {x:10,z:-12,rx:6,rz:7,h:3.8},
@@ -128,8 +159,7 @@ export const hills = [
   {x:128,z:42,rx:7,rz:6,h:5.2}, {x:160,z:31,rx:7,rz:4,h:5.3},
 ];
 
-// These are names of illustrated landscape features, independent of the
-// visitor's ten autobiographical destinations.
+// Driving landmarks used for the location readout between destinations.
 export const lookouts = [];
 export const scenicStops = [
   {x:-73,z:40,zh:'大学岛 · 校门',en:'University Island gate'},

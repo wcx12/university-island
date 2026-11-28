@@ -82,7 +82,7 @@ html[lang="en"] .university .intro h1 em { font-style: normal; letter-spacing: 0
 .university [data-district="life"], .university [data-zone="life"], .university .d-life,
 .university .s-home, .university .s-grill, .university .s-fish { --badge: var(--life) }
 .university [data-district="campus"], .university [data-zone="campus"], .university .d-campus,
-.university .s-center, .university .s-library, .university .s-teaching { --badge: var(--campus) }
+.university .s-center, .university .s-library, .university .s-teaching, .university .s-north-lake { --badge: var(--campus) }
 .university [data-district="research"], .university [data-zone="research"], .university .d-research,
 .university .s-studio { --badge: var(--research) }
 .map-edition { margin-left: auto; padding-inline: 7px; color: var(--quiet); font: 11px var(--sans) }

@@ -416,6 +416,14 @@ function moons(t) {
 export function createExhibit(id,lang) {
   if (['fusion','vpr','medical'].includes(id)) return researchExhibit(id,lang);
   const t=(en,zh)=>lang==='zh'?zh:en;
+  if (id === 'north-lake') {
+    const figure = element('figure', 'lake-view');
+    const photo = document.createElement('img');
+    photo.src = document.body.dataset.base + 'assets/harbor/north-lake.webp';
+    photo.alt = t('The island’s white arched footbridge over North Lake.', '岛上的白石拱桥横跨北湖水面。');
+    figure.append(photo, element('figcaption', '', t('North Lake on the island', '岛上的北湖')));
+    return figure;
+  }
   if (id==='grill'||id==='fish') return postcard(id,t);
   const make={home,center:discussion,combinatorics:graphWalk,spectral:moons,library}[id];
   return make ? make(t,lang) : document.createDocumentFragment();

@@ -291,6 +291,14 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       points.forEach(([x,z],i) => i ? ctx.lineTo(xs(x),zs(z)) : ctx.moveTo(xs(x),zs(z)));
     }
     for (const contour of landContours) { trace(bg,contour); bg.closePath(); bg.fill(); }
+    if (geography.northLake) {
+      bg.fillStyle = '#66a5aa';
+      trace(bg,geography.northLake.shoreline);
+      bg.closePath(); bg.fill();
+      bg.fillStyle = '#e9e3c5';
+      trace(bg,geography.northLake.island);
+      bg.closePath(); bg.fill();
+    }
     bg.strokeStyle = '#92937b'; bg.lineWidth = 1.25;
     for (const road of roads) { trace(bg,road); bg.stroke(); }
     const zoneColors = { life: '#a5432c', campus: '#28654f', research: '#3e6078' };
@@ -378,7 +386,9 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       }
       const overviewWidth = extent/explorer.view.zoom;
       const parked = driving && nearStop && Math.abs(car.speed) < 2;
-      const goalW = driving ? Math.max(22,(parked ? 19 : 16)*ratio) : overviewWidth;
+      const parkedView = parked ? nearStop.parkedView : null;
+      const driveWidth = Math.max(parkedView?.minWidth ?? 22,(parkedView?.height ?? (parked ? 19 : 16))*ratio);
+      const goalW = driving ? driveWidth : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
       const paused = panel.open || activities?.hasModal();
@@ -393,8 +403,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (driving) {
         look.copy(car.root.position);
         if (parked) {
-          look.x = THREE.MathUtils.lerp(look.x,nearStop.x,.30);
-          look.z = THREE.MathUtils.lerp(look.z,nearStop.z,.36);
+          look.x = parkedView?.x ?? THREE.MathUtils.lerp(look.x,nearStop.x,.30);
+          look.z = parkedView?.z ?? THREE.MathUtils.lerp(look.z,nearStop.z,.36);
           look.y = 1.4;
         }
       }

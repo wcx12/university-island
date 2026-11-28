@@ -207,6 +207,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   const stationPlots=stops.map(s=>[s.x,s.z]);
   const apronColors=['#d8cba9','#b1bbac','#bac09e','#c7caba','#dfc2a4','#e5c799','#d8bf9c','#c1baac'];
   stationPlots.forEach(([x,z],i)=>{
+    if (stops[i].apron === false) return;
     const r=campus ? 8.8 : 7.3, back=z-(campus ? 5.5 : 4.7),front=z+4.7;
     polygon(root,[[x-r+1,back],[x+r-2,back-.7],[x+r,back+1],[x+r,front-1],[x+r-1,front],
       [x-r+.75,front],[x-r,front-.6],[x-r,back+1]],.002,apronColors[i%apronColors.length]);

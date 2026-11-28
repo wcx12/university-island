@@ -2,6 +2,9 @@
   margin: 1rem 0 1.25rem;
   padding: .8rem;
 }
+.lake-view { margin: 1rem 0 1.25rem; }
+.lake-view img { display: block; width: 100%; height: auto; border-radius: .3rem; }
+.lake-view figcaption { color: var(--quiet); font: 12px/1.5 var(--sans); margin-top: .35rem; }
 .uni-exhibit .ex-title {
   margin: 0 0 .7rem;
 }

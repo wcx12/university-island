@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
-import { routes } from './geography.js';
+import { nearNorthLake, routes } from './geography.js';
+import { addNorthLake } from './lake.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
 // around the lecture rooms are silver-green, and pines shelter the headlands.
@@ -61,7 +62,7 @@ export function addScenery(kit) {
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return isClear(x, z, r) &&
+    return !nearNorthLake(x, z, r + 2.1) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
@@ -328,7 +329,7 @@ export function addScenery(kit) {
     block(x,z,4.16*scale,4.16*scale);
   }
   [[-50,-64,1],[-24,-64,.83],[-36,-46,.88],[-46,-46,.82],[-50,0,.80],
-    [21,-49,.83],[33,-67,.93],[46,-68,.88],[111,14,.95],[117,27,.9],[73,-80,.86]].forEach(p=>garden(...p));
+    [21,-49,.83],[111,14,.95],[117,27,.9],[73,-80,.86]].forEach(p=>garden(...p));
 
   // The old reading garden, a rank of ginkgo, wind-pruned pines and the
   // waterside willows create larger patches of colour in the atlas view.
@@ -426,6 +427,7 @@ export function addScenery(kit) {
   waymark(-12,85,-3,85,'麻辣渔夫','MALA YUFU',colors.brick);
   waymark(-4,-39,9,-39,'教学楼','TEACHING BUILDING',colors.ink);
   waymark(98,-34,106,-34,'研究工作室','RESEARCH STUDIO',colors.roof);
+  waymark(23,-39,25,-45,'北湖','NORTH LAKE',colors.ink);
 
   // Sparse outcrops mark the water's edge. Every sample is kept on the
   // outside of the shore and away from bridge decks crossing the inlet.
@@ -448,5 +450,6 @@ export function addScenery(kit) {
       }
     }
   }
+  addNorthLake(kit, inscription);
   return animateHills;
 }
