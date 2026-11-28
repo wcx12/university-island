@@ -1,0 +1,82 @@
+.wolf-conversation {
+  --wolf-ink: #263d35;
+  --wolf-green: #345d4d;
+  --wolf-paper: #fbf8ee;
+  color: var(--wolf-ink);
+  padding: 15px 18px 9px;
+  min-width: 0;
+}
+.wolf-profile {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 13px;
+  border-bottom: 1px solid #c5c8ae;
+}
+.wolf-portrait {
+  position: relative;
+  height: 88px;
+  background: #090a0e;
+  border: 1px solid #30322f;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.wolf-portrait img {
+  position: absolute;
+  top: -1%;
+  left: 50%;
+  display: block;
+  width: 245%;
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+.wolf-identity h2 { margin: 0; color: var(--wolf-ink); font: 700 clamp(23px, 3vw, 32px)/1.15 var(--serif, Georgia, serif); }
+.wolf-identity p { margin: 6px 0 0; color: #425749; font: 13px/1.45 var(--sans); }
+.wolf-location { display: block; margin-top: 6px; color: #5a644c; font: 12px/1.4 var(--sans); }
+.wolf-log {
+  max-height: clamp(148px, 28dvh, 264px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 13px 5px 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #a6b2a0 transparent;
+}
+.wolf-line { width: fit-content; max-width: 96%; margin: 0 0 10px; }
+.wolf-line small { display: block; margin: 0 0 3px; color: #48644e; font: 650 11px/1.35 var(--sans); }
+.wolf-line p { margin: 0; border-left: 2px solid #8da18d; padding: 2px 0 2px 9px; font: 400 14px/1.55 var(--sans); overflow-wrap: anywhere; white-space: pre-line; }
+.wolf-line[data-speaker="user"] { margin-left: auto; }
+.wolf-line[data-speaker="user"] small { text-align: right; }
+.wolf-line[data-speaker="user"] p { border: 0; border-radius: 4px; background: #e6ebdc; padding: 6px 10px; }
+.wolf-topics { display: flex; flex-wrap: wrap; gap: 5px 7px; margin: 7px 0 10px; }
+.wolf-topic {
+  border: 1px solid #b6c2ac; border-radius: 3px; padding: 5px 9px;
+  min-height: 33px; background: #f3f4e8; color: var(--wolf-green);
+  text-align: left; font: 550 12px/1.4 var(--sans);
+}
+.wolf-topic:hover, .wolf-ai-action:hover { border-color: var(--wolf-green); background: #e4ebdb; }
+.wolf-form { display: flex; align-items: stretch; gap: 6px; }
+.wolf-form input {
+  flex: 1 1 0; min-width: 0; border: 1px solid #8c9d89; border-radius: 3px;
+  padding: 7px 10px; background: var(--wolf-paper); color: var(--wolf-ink);
+  font: 16px/1.45 var(--sans);
+}
+.wolf-form input::placeholder { color: #667264; }
+.wolf-send { border: 1px solid var(--wolf-green); border-radius: 3px; padding: 7px 13px; color: white; background: var(--wolf-green); font: 600 14px/1.4 var(--sans); }
+.wolf-send:hover { background: #264538; }
+.wolf-ai-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; }
+.wolf-mode { color: #586654; margin-right: auto; font: 12px/1.4 var(--sans); }
+.wolf-ai-action { padding: 4px 5px; min-height: 30px; border: 1px solid transparent; border-radius: 2px; color: var(--wolf-green); text-decoration: underline; text-underline-offset: 3px; background: transparent; font: 600 12px/1.3 var(--sans); }
+.wolf-ai-action[hidden] { display: none; }
+.wolf-ai-status { flex-basis: 100%; margin: 0; color: #475c4c; font: 12px/1.5 var(--sans); overflow-wrap: anywhere; }
+.wolf-ai-status:empty { display: none; }
+.wolf-conversation :is(button, input, .wolf-log):focus-visible { outline: 2px solid #aa492d; outline-offset: 2px; }
+.wolf-conversation button:disabled { opacity: .62; cursor: default; }
+@media (max-width: 430px) {
+  .wolf-profile { grid-template-columns: 66px minmax(0, 1fr); gap: 10px; padding-bottom: 10px; }
+  .wolf-portrait { height: 73px; }
+  .wolf-topic { min-height: 38px; }
+  .wolf-form input, .wolf-send { min-height: 42px; }
+}

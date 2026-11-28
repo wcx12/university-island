@@ -420,7 +420,7 @@ export function createExhibit(id,lang) {
     const figure = element('figure', 'lake-view');
     const photo = document.createElement('img');
     photo.src = document.body.dataset.base + 'assets/harbor/north-lake.webp';
-    photo.alt = t('The island’s white arched footbridge over North Lake.', '岛上的白石拱桥横跨北湖水面。');
+    photo.alt = t('North Lake with a duck house on the water, a stone footbridge and the alpaca’s shelter on the bank.', '北湖里的鸭舍与白石拱桥，岸边是羊驼的小屋。');
     figure.append(photo, element('figcaption', '', t('North Lake on the island', '岛上的北湖')));
     return figure;
   }

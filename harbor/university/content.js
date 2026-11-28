@@ -253,8 +253,8 @@ const places = [
     parkedView: { x: 36, z: -72, minWidth: 32, height: 25 },
     zh: {
       name: '北湖', short: '北湖', category: '良乡校区',
-      artifact: '白石拱桥与环湖步道',
-      intro: '北湖在良乡校区中轴线的北端。2020 年迎校庆时，学校在湖边建了汉白玉石拱桥，也把校史画上了环湖道。在岛上把车停在南岸，就能望见那座桥。',
+      artifact: '湖中的鸭舍，岸边的羊驼小屋',
+      intro: '北湖在良乡校区中轴线的北端。除了白石拱桥，我还记得水里的鱼和鸭子。湖中间有间专门给鸭子住的小屋，岸边的羊驼也有自己的家。把车停在南岸，两间小屋都能看见。',
       items: [
         source('看学校拍的北湖全景', 'https://www.bit.edu.cn/xww/zhxw/xyjs/a190603.htm', '良乡校区管理处拍摄的改造前后全景，还有桥和步道的来历。'),
         source('翻看同学们镜头里的北湖', 'https://liangxiang.bit.edu.cn/2019gb/xyfc/b104043.htm', '学生摄影作品里，有晨光里的芦苇，也有落日下的水面。'),
@@ -262,8 +262,8 @@ const places = [
     },
     en: {
       name: 'North Lake', short: 'North Lake', category: 'Liangxiang campus',
-      artifact: 'A white stone bridge and a lakeside walk',
-      intro: 'North Lake sits at the north end of the Liangxiang campus’s central axis. In 2020, BIT added a white marble footbridge and marked the lakeside path with scenes from its history. Park on the south bank of the island lake to see the bridge.',
+      artifact: 'The duck house and the alpaca’s shelter',
+      intro: 'North Lake sits at the north end of the Liangxiang campus’s central axis. Alongside the white stone bridge, I remember the fish and ducks. The ducks have a little house in the middle of the lake. An alpaca lives by the shore and has a shelter of its own. You can see both from the south bank.',
       items: [
         source('See BIT’s panoramas of North Lake', 'https://www.bit.edu.cn/xww/zhxw/xyjs/a190603.htm', 'The campus team photographed the lake before and after the renovation and documented the bridge and path.'),
         source('North Lake through students’ lenses', 'https://liangxiang.bit.edu.cn/2019gb/xyfc/b104043.htm', 'A student photography collection, from sunlit reeds to reflections at dusk.'),

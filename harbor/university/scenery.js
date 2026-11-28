@@ -450,6 +450,9 @@ export function addScenery(kit) {
       }
     }
   }
-  addNorthLake(kit, inscription);
-  return animateHills;
+  const animateLake = addNorthLake(kit, inscription);
+  return elapsed => {
+    animateHills(elapsed);
+    animateLake(elapsed);
+  };
 }

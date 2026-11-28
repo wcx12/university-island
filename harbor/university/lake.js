@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { northLake } from './geography.js';
 import { addLakeBridge } from './lake-bridge.js';
+import { addLakeLife } from './lake-life.js';
 
 // Offset along the bank normal so that the track and its margins keep a
 // consistent width, from the wide north shore to the narrow bridge approach.
@@ -104,4 +105,5 @@ export function addNorthLake(kit, inscription) {
     const ripple=box(root,x,.119,z,length,.012,.065,glint,.035);
     ripple.castShadow=false;
   }
+  return addLakeLife(kit);
 }

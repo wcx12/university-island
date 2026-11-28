@@ -26,9 +26,19 @@ await build({
 
 // Keep links that opened the older local preview with ?v=archipelago working.
 const legacyMap = "<script>if(new URLSearchParams(location.search).get('v')==='archipelago')location.replace('./archipelago.html'+location.hash)</script>";
+// This is the public address of our chat server. Its MiniMax key stays on the server.
+const wolfApi = process.env.WOLF_CHAT_ENDPOINT?.trim() || '';
+if (wolfApi) {
+  const url = new URL(wolfApi);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.username || url.password || url.search || url.hash ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback))) {
+    throw new Error('WOLF_CHAT_ENDPOINT must be an HTTPS URL or a local HTTP development URL without credentials or query parameters.');
+  }
+}
 for (const lang of ['en', 'zh']) {
   const folder = lang === 'zh' ? path.join(output, 'zh') : output;
-  await writeFile(path.join(folder, 'index.html'), university(lang).replace('</head>', legacyMap + '</head>'));
+  await writeFile(path.join(folder, 'index.html'), university(lang, { wolfApi }).replace('</head>', legacyMap + '</head>'));
   await writeFile(path.join(folder, 'archipelago.html'), archipelago(lang, { archive: true }));
 }
 console.log('Built both maps and languages in dist/.');

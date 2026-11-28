@@ -2,7 +2,7 @@ import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
 import { profileEditions, stops, worksById } from './content.js';
 
-export function home(lang) {
+export function home(lang, { wolfApi = '' } = {}) {
   const zh = lang === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const base = zh ? '../' : './';
@@ -46,7 +46,8 @@ export function home(lang) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
 <link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
-</head><body data-lang="${lang}" data-base="${base}" class="university">
+<link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css">
+</head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
   <a class="brand" href="./index.html" aria-label="${t('wcx12 home','wcx12 主页')}"><span class="atlas-mark" aria-hidden="true">${icon('map')}</span><b>wcx12</b><span class="brand-rule" aria-hidden="true"></span><span class="wordmark">Chenxu Wang</span></a>
@@ -81,6 +82,7 @@ export function home(lang) {
       <canvas id="mini-map" width="306" height="200" aria-label="${t('Your car on the island','小车在岛上的位置')}"></canvas>
       <p class="drive-guide"><span class="rmb-tip">${t('Right-click the road to drive','右键点路面行驶')}</span><kbd>WASD</kbd><span>${t('or arrows to drive','或方向键驾驶')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('brake','刹车')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
+      <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
       <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
       <div id="status" class="sr" role="status"></div>
     </section>
@@ -88,6 +90,11 @@ export function home(lang) {
   <section class="dock" id="destinations" aria-labelledby="dock-title">
     <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to read or drive there','选一个地点，开车过去或翻看故事')} ${icon('arrow')}</span></header>
     <div class="tickets">${stops.map(ticket).join('')}</div>
+    <div class="island-resident">
+      <h3>${t('Island residents','岛上人物')}</h3>
+      <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/lang-er-xia.jpg" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <noscript><p id="lang-er-xia">${t('Lang Erxia is a friend and neighbour who studies spectral graph theory in the library and talks maths at the Innovation Center on Friday evenings.','狼二夏是住在小窝附近的朋友，喜欢在图书馆学谱图理论，周五晚上常在创新中心给同学讲题。')}</p></noscript>
+    </div>
     <nav aria-labelledby="works-title" class="work-index">
       <h3 id="works-title">${t('Coursework & research', '课程与作品索引')}</h3>
       <dl>${rooms.map(workGroup).join('')}</dl>
@@ -97,6 +104,7 @@ export function home(lang) {
 </main>
 <footer><span>© Chenxu Wang · wcx12</span><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
+<dialog id="wolf-encounter" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button></div></dialog>
 <script src="${base}assets/harbor/university.js" defer></script>
 </body></html>`;
 }

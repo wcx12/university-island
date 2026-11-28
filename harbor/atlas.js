@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createEncounter }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -22,6 +22,11 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   let district = 'all';
   let explorer, requestedView = 'landing', activePreset = 'landing';
   let car, renderer, activities;
+  const resident = createEncounter?.({
+    lang, canDrive: () => Boolean(activities),
+    onOpen() { clearInput(); activities?.stopMouse(); },
+    driveTo(id) { activities?.openHash('#to-' + id); },
+  });
   let context, oscillator, gain;
   let sound = false;
   function driveLabel(atHome) {
@@ -83,6 +88,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       body.append(park);
       activities?.addPanelActions(stop,body);
     }
+    resident?.addStopAction(stop,body);
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
     const selectedTab = workId && body.querySelector('[role="tab"][aria-selected="true"]');
@@ -93,7 +99,12 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (stop) openStop(stop, workId);
   }
   function readHash() {
-    if (location.hash.startsWith('#work-')) openWork(location.hash.slice(6));
+    if (location.hash === '#lang-er-xia') resident?.open();
+    else if (location.hash === '#to-lang-er-xia' && resident) {
+      if (activities) activities.openHash('#to-' + resident.stopId);
+      else resident.open();
+    }
+    else if (location.hash.startsWith('#work-')) openWork(location.hash.slice(6));
     else activities?.openHash(location.hash);
   }
   if (createRoom) {
@@ -112,6 +123,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       });
     });
     window.addEventListener('hashchange', event => {
+      if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (panel.open && new URL(event.oldURL).hash.startsWith('#work-')) panel.close();
       readHash();
     });
@@ -153,6 +165,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (!value) {
       activities?.stopMouse();
       $('#enter-stop').hidden = true; nearStop = null;
+      resident?.setNearby(null);
       explorer?.setView(car.root.position.x,car.root.position.z,2.6);
       requestedView = campus ? 'all' : null; activePreset = null;
       driveLabel(Math.hypot(car.root.position.x-stops[0].parkX,car.root.position.z-stops[0].parkZ)<1);
@@ -183,7 +196,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     } catch { $('#audio').disabled = true; }
   };
   window.addEventListener('keydown',e => {
-    if (panel.open || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (panel.open || resident?.isOpen() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
     if (campus && e.code === 'KeyM' && car && !e.repeat) {
       e.preventDefault();
@@ -193,6 +206,9 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (e.code === 'Escape') { setDriving(false); return; }
     if (!car) return;
     if (e.code === 'KeyE' && driving && !e.repeat) { openStop(nearStop); return; }
+    if (e.code === 'KeyT' && driving && resident && nearStop?.id === resident.stopId && !e.repeat) {
+      e.preventDefault(); resident.open(); return;
+    }
     if (!modes[e.code] || (!driving && (e.code === 'Space' || e.target.closest('.tickets,.map-controls,nav,dialog')))) return;
     if (e.code === 'Space' && e.target.closest('button') && e.target !== $('#overview')) return;
     e.preventDefault();
@@ -222,6 +238,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.classList.remove('driving'); stage.classList.add('static-mode');
     $('.drive-hud').hidden = $('.touch').hidden = $('.scene-tools').hidden = $('#enter-stop').hidden = true;
     car = null; driving = false; clearInput();
+    resident?.setNearby(null);
     $('#drive').textContent = t('Explore destinations ↓','浏览岛上目的地 ↓');
     $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };
     $('.map-tag').textContent = t('Illustrated map','海岛地图');
@@ -357,7 +374,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     }
     function frame(time) {
       if (document.hidden) { previous = 0; return; }
-      const interval = driving ? 1000/61 : 1000/31;
+      const interval = resident?.isOpen() ? 180 : driving ? 1000/61 : 1000/31;
       if (previous && time-previous < interval) return;
       const dt = previous ? Math.min(.08,(time-previous)/1000) : 1/60;
       previous = time; elapsed += dt;
@@ -391,7 +408,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const goalW = driving ? driveWidth : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
-      const paused = panel.open || activities?.hasModal();
+      const paused = panel.open || resident?.isOpen() || activities?.hasModal();
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
         for (const k of keys) controls[modes[k]] = true;
@@ -445,6 +462,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
           if (d < best) { best = d; nearStop = s; }
         }
         const action = $('#enter-stop');
+        resident?.setNearby(nearStop);
         action.hidden = !nearStop;
         if (nearStop && oldNear !== nearStop) action.textContent = '[E]  ' + t('Visit ','参观') + nearStop[lang].name;
         oldNear = nearStop;

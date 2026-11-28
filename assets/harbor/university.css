@@ -151,6 +151,25 @@ html[lang="en"] .university .intro h1 em { font-style: normal; letter-spacing: 0
 .work-group dd { display: flex; flex-wrap: wrap; gap: 0 13px; margin: 0; min-width: 0 }
 .work-index a { padding: 4px 0; text-decoration: underline; text-underline-offset: .26em; text-decoration-color: #9bab9b }
 .work-index a:hover { color: var(--orange); text-decoration-color: currentColor }
+.island-resident { display:flex; align-items:center; flex-wrap:wrap; gap:8px 24px; margin-top:18px; }
+.island-resident h3 { font:650 14px var(--serif); margin:0; }
+.resident-card { display:inline-flex; align-items:center; gap:10px; padding:3px 2px; color:var(--ink); }
+.resident-card b, .resident-card small { display:block; }
+.resident-card small { font:12px/1.4 var(--sans); color:var(--quiet); }
+.resident-card b { margin-bottom:2px; font:650 14px/1.35 var(--sans); }
+.resident-card:hover b { text-decoration:underline; text-underline-offset:3px; }
+.resident-avatar { position:relative; width:42px; height:42px; border-radius:5px; overflow:hidden; background:#111; }
+.resident-avatar img { position:absolute; width:290%; max-width:none; left:-95%; top:-12%; }
+.resident-arrow { color:var(--quiet); }
+#wolf-nearby { bottom:65px; white-space:nowrap; background:#f7e7b7; color:#2b3028; }
+.wolf-stop-link { padding:8px 12px; border:1px solid #9b926b; border-radius:4px; background:#f8efd3; color:#303e31; font:600 13px/1.3 var(--sans); }
+.wolf-stop-link:hover { background:#ede1b5; }
+.wolf-travel { padding:0 18px 16px; }
+#wolf-encounter [data-wolf-content] { padding:16px 18px 14px; }
+@media (pointer:coarse), (max-width:700px) {
+  #wolf-nearby { bottom:max(122px,calc(env(safe-area-inset-bottom) + 112px)); }
+  #wolf-nearby kbd { display:none; }
+}
 .university footer { min-height: 65px; padding-block: 14px }
 .university footer svg { width: 12px; height: 12px }
 .university #panel { border-radius: 8px }

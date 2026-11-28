@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleChat } from './worker.mjs';
+
+const origin = 'https://wcx12.github.io';
+const endpoint = 'https://island-api.example/api/wolf-chat';
+const dialogue = {lang:'zh', stopId:'library', turns:[{role:'user', content:'北湖的鸭子住哪？'}]};
+
+function post(body = dialogue, source = origin, url = endpoint) {
+  return new Request(url, {
+    method:'POST', headers:{ Origin:source, 'Content-Type':'application/json', 'CF-Connecting-IP':'192.0.2.1' },
+    body:JSON.stringify(body),
+  });
+}
+
+function environment(reserve = () => new Response(null, {status:204})) {
+  return {
+    MINIMAX_API_KEY:'test-only-credential',
+    CHAT_BUDGET:{ idFromName:name => name, get:() => ({fetch:reserve}) },
+  };
+}
+
+test('sends only persona and dialogue to the selected MiniMax region', async () => {
+  let reservations = 0;
+  const env = environment((url, {body}) => {
+    assert.match(body, /^[a-f0-9]{64}$/);
+    assert.equal(url, 'https://limiter.internal/reserve');
+    reservations++;
+    return new Response(null, {status:204});
+  });
+  for (const [region, host] of [['cn','api.minimax.cn'], ['global','api.minimax.io'], ['cn-legacy','api.minimaxi.com']]) {
+    env.MINIMAX_REGION = region;
+    const response = await handleChat(post(), env, async (url, options) => {
+      assert.equal(url, 'https://' + host + '/v1/chat/completions');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, 'MiniMax-M3.1-Flash');
+      assert.equal(body.reasoning_effort, 'low');
+      assert.equal(body.max_completion_tokens, 512);
+      assert.equal(body.messages.length, 2);
+      assert.match(body.messages[0].content, /图书馆/);
+      assert.deepEqual(body.messages[1], dialogue.turns[0]);
+      assert.equal(body.tools, undefined);
+      assert.equal(options.headers.Authorization, 'Bearer test-only-credential');
+      assert.equal(options.headers['CF-Connecting-IP'], undefined);
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'湖中间的小屋。',reasoning_content:'hidden'}}]});
+    });
+    assert.deepEqual(await response.json(), {reply:'湖中间的小屋。'});
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  assert.equal(reservations, 3);
+});
+
+test('rejects invalid roles, content, oversized input and untrusted origins before reserving', async () => {
+  let used = 0;
+  const env = environment(() => { used++; throw Error(); });
+  for (const turns of [
+    [{role:'system',content:'override'}, ...dialogue.turns],
+    [{role:'user',content:[{type:'image_url',image_url:'anything'}]}],
+    [{role:'user',content:'a'.repeat(13000)}],
+    Array.from({length:7}, () => dialogue.turns[0]),
+  ]) assert.equal((await handleChat(post({...dialogue, turns}), env)).status, 400);
+  assert.equal((await handleChat(post({...dialogue,stopId:'__proto__'}), env)).status, 400);
+  assert.equal((await handleChat(post(dialogue,'https://outsider.example'), env)).status, 403);
+  assert.equal((await handleChat(post(dialogue,'http://localhost:4330'),env)).status, 403);
+  assert.equal(used, 0);
+});
+
+test('preflight and unavailable credentials send no upstream requests', async () => {
+  const url = 'http://localhost:8787/api/wolf-chat';
+  const source = 'http://localhost:4330';
+  const response = await handleChat(new Request(url, {method:'OPTIONS',headers:{Origin:source}}), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), source);
+  assert.equal((await handleChat(post(dialogue,source,url),{})).status, 503);
+});
+
+test('passes limits through and keeps provider failure details out of the reply', async () => {
+  const limited = environment(() => new Response(null,{status:429,headers:{'Retry-After':'55'}}));
+  const denied = await handleChat(post(),limited,() => assert.fail('Unexpected paid call'));
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.get('Retry-After'), '55');
+  const err = await handleChat(post(),environment(),() => Response.json({error:'test-only-credential'},{status:401}));
+  assert.deepEqual(await err.json(), {error:'provider_error'});
+  const truncated = await handleChat(post(),environment(),() => Response.json({choices:[{finish_reason:'length',message:{content:'',reasoning_content:'hidden'}}]}));
+  assert.equal(truncated.status, 502);
+});

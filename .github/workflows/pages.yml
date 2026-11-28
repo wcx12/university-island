@@ -25,6 +25,8 @@ jobs:
         working-directory: harbor
       - run: npm run build
         working-directory: harbor
+        env:
+          WOLF_CHAT_ENDPOINT: ${{ vars.WOLF_CHAT_ENDPOINT }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

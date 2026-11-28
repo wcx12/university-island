@@ -9,11 +9,19 @@ import * as geography from './geography.js';
 import { addScenery } from './scenery.js';
 import { addNeighborhood } from './neighborhood.js';
 import { addAcademics } from './academics.js';
+import { createWolfModel } from './wolf-model.js';
+import { createWolfEncounter, locateWolf } from './wolf-encounter.js';
+
+const appearance = locateWolf(stops);
 
 function buildWorld(scene) {
-  return buildTerrain(scene, { geography, stops, addScenery, campus: true,
+  const world = buildTerrain(scene, { geography, stops, addScenery, campus: true,
     addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48) });
+  const wolf = createWolfModel(scene, appearance);
+  world.obstacles.push({ x: appearance.x, z: appearance.z, halfX: .38, halfZ: .32 });
+  return { obstacles: world.obstacles, animate(elapsed, dt) { world.animate(elapsed, dt); wolf.animate(elapsed, dt); } };
 }
 
 startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, campus: true,
+  createEncounter: options => createWolfEncounter(appearance, options),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });
