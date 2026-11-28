@@ -1,5 +1,6 @@
 import { createCar } from '../car.js';
 import { createTravelModels } from './travel-models.js';
+import { createHeroCockpit } from './hero-cockpit.js';
 import { Group } from 'three';
 
 const footprints = {
@@ -17,7 +18,7 @@ function turnAngle(from, to) {
 }
 
 export function createCampusTraveler(scene, obstacles, onLand, start) {
-  const car = createCar(scene, obstacles, onLand, start);
+  const car = createCar(scene, obstacles, onLand, start, createHeroCockpit);
   const root = car.root;
   const bodywork = new Group();
   bodywork.add(...root.children.slice());
@@ -86,6 +87,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     }
     car.reset(x,z,yaw);
     stop();
+    models?.reset(mode);
   }
   function setMode(next) {
     if (mode === next) return true;
@@ -113,6 +115,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
       root.add(models.walk, models.bike);
     }
     mode = next;
+    car.setOccupied(next==='car');
     models.walk.visible = next === 'walk';
     models.bike.visible = next === 'bike';
     reset(x,z,yaw);
@@ -162,23 +165,30 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
         reach = null;
       } else {
         const time = Math.min(.15,Math.max(0,dt));
+        const oldYaw=root.rotation.y;
         root.rotation.y += approach(0,turnAngle(root.rotation.y,reach.yaw),11*time);
         reach.elapsed += time;
         const phase = Math.max(0,reach.elapsed-reach.turnTime);
         const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
           Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
-        models.animate('walk',time,0,0,pose);
+        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(root.rotation.y,oldYaw)});
         if (phase >= .63) reach = null;
         return;
       }
     }
     let remaining = Math.min(.15, Math.max(0,dt));
+    const oldX=root.position.x, oldZ=root.position.z, oldYaw=root.rotation.y;
     while (remaining > .00001) {
       const interval = Math.min(1/60, remaining);
       step(interval, input);
       remaining -= interval;
     }
-    models.animate(mode, dt, speed, steering);
+    const dx=root.position.x-oldX, dz=root.position.z-oldZ, yaw=root.rotation.y;
+    const c=Math.cos(yaw), s=Math.sin(yaw);
+    models.animate(mode,dt,speed,steering,0,{
+      dx:c*dx-s*dz, dz:s*dx+c*dz, yaw:turnAngle(yaw,oldYaw),
+      pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),
+    });
   }
   return {root, setMode, update, reset, stop, canWalkAt, reachToward, get mode() { return mode; },
     get speed() { return mode === 'car' ? car.speed : speed; },

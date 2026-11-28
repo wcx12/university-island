@@ -60,6 +60,8 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <link rel="stylesheet" href="${base}assets/harbor/discussion-table.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/field-activities.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/grill-ticket.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/sun-resident.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/hero-view.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
@@ -106,8 +108,10 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to visit or read its story','选一个地点前往，或翻看故事')} ${icon('arrow')}</span></header>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
-      <h3>${t('Island residents','岛上人物')}</h3>
+      <div class="hero-directory"><h3>${t('Island residents','岛上人物')}</h3><a href="#protagonist" aria-haspopup="dialog">${t('View the protagonist','近看主角')} ↗</a></div>
       <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/lang-er-xia.jpg" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/sun123zxy.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <noscript><p id="sun123zxy">${t('Xingyu Zhong studies algebra, combinatorics and formal mathematics.','钟星宇喜欢代数、组合和数学形式化。')} <a href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p></noscript>
       <noscript><p id="lang-er-xia">${t('Lang Erxia is a friend and neighbour who studies spectral graph theory in the library and talks maths at the Innovation Center on Friday evenings.','狼二夏是住在小窝附近的朋友，喜欢在图书馆学谱图理论，周五晚上常在创新中心给同学讲题。')}</p></noscript>
     </div>
     <nav aria-labelledby="works-title" class="work-index">
@@ -119,7 +123,27 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 </main>
 <footer><span>© Chenxu Wang · wcx12</span><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
+<dialog id="hero-dialog" aria-labelledby="hero-title">
+  <header><div><span class="eyebrow">${t('University Island · Protagonist','大学岛 · 主角')}</span><h2 id="hero-title">${t('Chenxu Wang','王晨旭')}</h2></div><button type="button" data-hero-close aria-label="${t('Return to the island','返回大学岛')}">${icon('close')}</button></header>
+  <div class="hero-stage" data-hero-stage role="group" aria-label="${t('Character view. Drag or use the arrow keys to rotate.','主角模型。拖动或用左右方向键旋转。')}" aria-keyshortcuts="ArrowLeft ArrowRight"><img data-hero-still data-src="${base}assets/harbor/hero-preview.webp${revision}" alt="${t('The island protagonist with his teal jacket and ochre backpack','身着青绿夹克、背着赭黄色背包的大学岛主角')}"></div>
+  <div class="hero-controls" data-hero-controls>
+    <div class="hero-modes" role="group" aria-label="${t('Travel mode','出行方式')}">${[...travelModes].reverse().map(([id,label,shape])=>`<button type="button" data-hero-mode="${id}" aria-pressed="${id==='walk'}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${label}</button>`).join('')}</div>
+    <div class="hero-orbit"><button type="button" data-hero-turn="-1" aria-label="${t('Rotate left','向左旋转')}">↶</button><button type="button" data-hero-turn="1" aria-label="${t('Rotate right','向右旋转')}">↷</button><button type="button" data-hero-detail aria-pressed="false">${t('Close-up','特写')}</button></div>
+  </div>
+</dialog>
 <dialog id="wolf-encounter" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button></div></dialog>
+<dialog id="sun-dialog" aria-labelledby="sun-title">
+  <div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-sun-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div>
+  <div class="sun-dialog-inner">
+    <header class="sun-profile">
+      <a class="sun-art" href="${base}assets/harbor/sun123zxy.webp${revision}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open the full island portrait of sun123zxy','查看 sun123zxy 的大学岛原创角色大图')}"><img data-sun-portrait src="${base}assets/harbor/sun123zxy.webp${revision}" alt="${t('Original island portrait of sun123zxy','sun123zxy 的大学岛原创角色画像')}" width="125" height="125" loading="lazy"></a>
+      <div class="sun-identity"><h2 id="sun-title">sun123zxy</h2><p class="sun-name">${t('Xingyu Zhong · BIT mathematics graduate','钟星宇 · 北理工数学本科')}</p><p class="sun-bio">${t('Studies Mahjong with combinatorics and formalizes the proofs in Lean 4.','用组合数学研究麻将听牌，也用 Lean 4 把证明写成可以检查的代码。')}</p>
+        <div class="sun-links"><a data-sun-github href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">${t('GitHub profile','GitHub 主页')} ${icon('external')}</a><a data-sun-play href="#play-sun123zxy">${t('Visit the table','去九莲牌桌')}</a></div>
+      </div>
+    </header>
+    <div data-sun-chat></div>
+  </div>
+</dialog>
 <script src="${base}assets/harbor/university.js${revision}" defer></script>
 </body></html>`;
 }

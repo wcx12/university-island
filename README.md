@@ -1,8 +1,12 @@
 # 大学岛 · University Island
 
-在王晨旭的大学岛上开车逛八个地点，找狼二夏聊数学，或到北湖看看鸭舍和岸边的羊驼。
+在王晨旭的大学岛上开车、骑行或步行逛八个地点，约狼二夏一起烤肉，或到学习与创新中心找 sun123zxy 试一手九莲宝灯。
 
 [进入大学岛](https://wcx12.github.io/university-island/zh/) · [English](https://wcx12.github.io/university-island/) · [和狼二夏聊聊](https://wcx12.github.io/university-island/zh/#lang-er-xia) · [TF-VPR 看图找地点](https://wcx12.github.io/university-island/zh/#photo-hunt)
+
+[近看主角](https://wcx12.github.io/university-island/zh/#protagonist)可以旋转视角，查看步行、骑行和驾驶时的主角模型。
+
+[打开 sun123zxy 的名片](https://wcx12.github.io/university-island/zh/#sun123zxy)可以与他自由对话、访问他的 GitHub。[去九莲牌桌](https://wcx12.github.io/university-island/zh/#play-sun123zxy)可以在学习与创新中心东侧和他一起摸牌。先从一万到九万任挑一张，再换掉手里的一张五万，试试哪几张还能和。坐在牌桌边聊天时，他能看到你正在试的那手牌。
 
 ## 本地预览
 

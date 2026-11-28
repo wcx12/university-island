@@ -4,6 +4,7 @@ import { createWorldDiscoveries } from './world-discoveries.js';
 import { createWorldChalk } from './world-chalk.js';
 import { createWorldKeepsakes } from './world-keepsakes.js';
 import { createWorldTeaching } from './world-teaching.js';
+import { createSunTable, sunTablePlot } from './sun-table.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -16,6 +17,8 @@ export function createFieldActivities(ctx) {
   const {stage, mount, traveler, activities, lang, camera, changeTransport, clearInput} = ctx;
   const t = (en,zh) => lang === 'zh' ? zh : en;
   const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
+  const sunTable = createSunTable(ctx);
+  systems.push(sunTable);
   const layer = element('div','field-pins',stage);
   const dock = element('div','field-dock',stage);
   const card = element('section','field-card',dock);
@@ -207,6 +210,8 @@ export function createFieldActivities(ctx) {
     for (const pin of pins.values()) pin.hidden=true;
   }
   return {
+    getSunBoard:sunTable.getContext,
+    walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z]),
     update(elapsed,dt,options) {
       const p=traveler.root.position;
       const player={...options,x:p.x,z:p.z,yaw:traveler.root.rotation.y,mode:traveler.mode,speed:traveler.speed};

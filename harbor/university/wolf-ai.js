@@ -12,7 +12,11 @@ export function wolfApiEndpoint(raw = document.body.dataset.wolfApi) {
   }
 }
 
-export async function requestWolfReply({endpoint, lang, stopId, sharedGrill = false, turns, signal}) {
+export function requestWolfReply({endpoint, lang, stopId, sharedGrill = false, turns, signal}) {
+  return requestResidentReply({endpoint, payload:{lang, stopId, turns, sharedGrill}, signal});
+}
+
+export async function requestResidentReply({endpoint, payload, signal}) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal.aborted) cancel();
@@ -24,7 +28,7 @@ export async function requestWolfReply({endpoint, lang, stopId, sharedGrill = fa
       method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
       referrerPolicy: 'no-referrer', signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({lang, stopId, turns, sharedGrill}),
+      body: JSON.stringify(payload),
     });
     if (!response.ok) {
       const error = new Error('Chat request failed');
@@ -32,6 +36,7 @@ export async function requestWolfReply({endpoint, lang, stopId, sharedGrill = fa
       throw error;
     }
     const data = await response.json();
+    if (payload.resident && data.resident !== payload.resident) throw new Error('Resident unavailable');
     if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Empty chat reply');
     return data.reply.trim().slice(0, 1000);
   } catch (error) {

@@ -108,6 +108,33 @@ test('forwards every valid turn from the same address on the same day', async ()
   assert.equal(calls, 101);
 });
 
+test('routes the Nine Gates NPC separately and derives examples from the selected round', async () => {
+  const sun = {lang:'zh', stopId:'center', resident:'sun123zxy', turns:dialogue.turns};
+  for (const [roundId, draw, expectedRanks] of [
+    ['classic', 5, [1,2,3,4,5,6,7,8,9]], ['swap', 9, [1,4,5]],
+  ]) {
+    for (const lang of ['zh','en']) {
+      const payload = {...sun, lang, board:{roundId,draw}};
+      const result = await handleChat(post(payload), environment, async (_url, opts) => {
+        const {messages} = JSON.parse(opts.body);
+        const prompt = messages[0].content;
+        assert.match(prompt, /sun123zxy/);
+        assert.doesNotMatch(prompt, /狼二夏|Lang Erxia/);
+        assert.match(prompt, lang === 'zh' ? /最近验证的摸牌是/ : /last tested draw/);
+        assert.deepEqual([...prompt.matchAll(/^(\d) → /gm)].map(match => Number(match[1])), expectedRanks);
+        assert.deepEqual(messages.slice(1), sun.turns);
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'OK'}}]});
+      });
+      assert.deepEqual(await result.json(), {resident:'sun123zxy', reply:'OK'});
+    }
+  }
+  for (const extra of [{resident:'other'}, {stopId:'trail'}, {sharedGrill:true},
+    {board:{roundId:'unknown',draw:null}}, {board:{roundId:'classic',draw:'5'}}]) {
+    const answer = await handleChat(post({...sun, ...extra}), environment, () => assert.fail('Unexpected provider call'));
+    assert.equal(answer.status, 400);
+  }
+});
+
 test('maps MiniMax throttling to HTTP 429 and forwards its retry header if provided', async () => {
   const limited = await handleChat(post(),environment,() => new Response('busy', {status:429, headers:{'Retry-After':'55'}}));
   assert.equal(limited.status, 429);

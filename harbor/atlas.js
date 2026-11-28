@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -22,11 +22,20 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   let district = 'all';
   let explorer, requestedView = 'landing', activePreset = 'landing';
   let car, renderer, activities, field;
+  const encounterOptions = {lang, canDrive: () => Boolean(activities),
+    onOpen() {
+      clearInput(); activities?.stopMouse(); car?.stop();
+      if (gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+    },
+  };
   const resident = createEncounter?.({
-    lang, canDrive: () => Boolean(activities),
-    onOpen() { clearInput(); activities?.stopMouse(); },
+    ...encounterOptions,
     driveTo(id) { activities?.openHash('#to-' + id); },
   });
+  const tableResident = createSunResident?.({...encounterOptions, goPlay:startAtSunTable,
+    getBoard:() => field?.getSunBoard() ?? null});
+  const heroView = createHeroView?.({...encounterOptions, getRenderer:() => car && renderer});
+  function talking() { return resident?.isOpen() || tableResident?.isOpen() || heroView?.isOpen(); }
   let context, oscillator, gain;
   let sound = false;
   function driveLabel(atHome) {
@@ -85,6 +94,11 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       activities?.addPanelActions(stop,body);
     }
     resident?.addStopAction(stop,body);
+    if (tableResident && stop.id === 'center') {
+      const meet = el('button','wolf-stop-link',car ? t('Join sun123zxy at the Nine Gates table','到东侧牌桌找 sun123zxy') : t('Meet sun123zxy','认识 sun123zxy'));
+      meet.type='button'; meet.onclick=startAtSunTable;
+      exhibit.append(meet);
+    }
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
     const selectedTab = workId && body.querySelector('[role="tab"][aria-selected="true"]');
@@ -104,8 +118,19 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     setDriving(true);
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
+  function startAtSunTable() {
+    if (panel.open) panel.close();
+    if (!car || !field) { tableResident?.open(); return; }
+    if (tableResident?.isOpen()) tableResident.close();
+    startAt(stops.find(stop=>stop.id==='center'));
+    changeTransport('walk');
+    field.walkToSun();
+  }
   function readHash() {
-    if (location.hash === '#lang-er-xia') resident?.open();
+    if (location.hash === '#protagonist') heroView?.open();
+    else if (location.hash === '#sun123zxy') tableResident?.open();
+    else if (location.hash === '#play-sun123zxy' && tableResident) startAtSunTable();
+    else if (location.hash === '#lang-er-xia') resident?.open();
     else if (campus && location.hash.startsWith('#play-')) {
       let id=location.hash.slice(6);
       if (id === 'lang-er-xia' && resident) {
@@ -138,7 +163,9 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       });
     });
     window.addEventListener('hashchange', event => {
+      if (heroView?.isOpen() && location.hash !== '#protagonist') heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
+      if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
       const previousHash = new URL(event.oldURL).hash;
       if (panel.open && (previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-')))) panel.close();
       readHash();
@@ -195,7 +222,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   const transport = stage.querySelector('.travel-selector');
   let noticeTimer;
   function changeTransport(next) {
-    if (!transport || !car || panel.open || resident?.isOpen() || activities?.hasModal()) return;
+    if (!transport || !car || panel.open || talking() || activities?.hasModal()) return;
     clearTimeout(noticeTimer);
     const notice = $('#travel-notice');
     notice.textContent = '';
@@ -240,7 +267,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     } catch { $('#audio').disabled = true; }
   };
   window.addEventListener('keydown',e => {
-    if (panel.open || resident?.isOpen() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (panel.open || talking() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
     if (transport && car && !e.repeat && /^(Digit|Numpad)[123]$/.test(e.code)) {
       e.preventDefault(); changeTransport(['car','bike','walk'][Number(e.code.at(-1))-1]); return;
@@ -280,6 +307,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   }
 
   function fallback() {
+    heroView?.contextLost();
     field?.dispose(); field=null;
     activities?.dispose(); activities = null;
     delete mount.dataset.ready;
@@ -398,7 +426,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
       clearInput,
     });
-    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,renderer,activities,changeTransport,clearInput});
+    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,renderer,activities,changeTransport,clearInput,
+      openSun:() => tableResident?.open({atTable:true})});
     const place = el('span','drive-place');
     $('.drive-hud').append(place);
     place.hidden = true;
@@ -433,7 +462,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     }
     function frame(time) {
       if (document.hidden) { previous = 0; return; }
-      const interval = resident?.isOpen() ? 180 : driving ? 1000/61 : 1000/31;
+      if (heroView?.isOpen()) { heroView.render(time); previous = 0; return; }
+      const interval = talking() ? 180 : driving ? 1000/61 : 1000/31;
       if (previous && time-previous < interval) return;
       const dt = previous ? Math.min(.08,(time-previous)/1000) : 1/60;
       previous = time; elapsed += dt;
@@ -470,7 +500,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const goalW = driving ? (onsiteView ? Math.max(onsiteView.width,onsiteView.height*ratio) : driveWidth) : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
-      const paused = panel.open || resident?.isOpen() || activities?.hasModal();
+      const paused = panel.open || talking() || activities?.hasModal();
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
         if (car.mode === 'walk') controls.screenForward = Math.atan2(offset.z,-offset.x);

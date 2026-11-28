@@ -1,0 +1,24 @@
+.hero-directory { display:grid; gap:.28rem; }
+.hero-directory a { color:#285f50; font-size:.8rem; text-underline-offset:.2em; }
+#hero-dialog { box-sizing:border-box; width:min(38rem,calc(100vw - 1.3rem)); max-height:94dvh; margin:auto; padding:0; border:1px solid #a7ad97; border-radius:16px; color:#223c32; background:#f7f5ea; overflow:auto; }
+#hero-dialog::backdrop { background:#142f2aea; }
+#hero-dialog header { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.3rem .85rem; }
+#hero-dialog h2 { font:650 1.8rem/1.15 var(--serif,serif); margin:.12em 0 0; }
+#hero-dialog button { font:inherit; color:inherit; cursor:pointer; background:transparent; border:0; }
+#hero-dialog [data-hero-close] { width:44px; height:44px; display:grid; place-items:center; border:1px solid #c7cdc0; border-radius:50%; }
+#hero-dialog [data-hero-close] svg { width:18px; height:18px; }
+.hero-stage { width:100%; height:clamp(14rem,56dvh,32rem); background:#d7dfcc; overflow:hidden; touch-action:none; cursor:grab; }
+.hero-stage:active { cursor:grabbing; }
+.hero-stage canvas,.hero-stage img { display:block; width:100%; height:100%; object-fit:contain; }
+.hero-stage [hidden],#hero-dialog [hidden] { display:none; }
+.hero-controls,.hero-modes,.hero-orbit { display:flex; flex-wrap:wrap; align-items:center; }
+.hero-controls { justify-content:space-between; gap:.45rem; padding:.65rem .9rem; }
+.hero-modes { gap:2px; }
+.hero-orbit { gap:2px; }
+.hero-modes button,.hero-orbit button { min-height:42px; min-width:38px; border-radius:7px; }
+#hero-dialog .hero-modes button { display:flex; align-items:center; gap:.3em; padding:0 .65rem; font-size:.9rem; }
+.hero-modes svg { width:18px; height:18px; }
+#hero-dialog button[aria-pressed="true"] { color:#fffaf0; background:#345d4e; }
+#hero-dialog button:focus-visible,.hero-stage:focus-visible { outline:3px solid #ba6638; outline-offset:-3px; }
+@media (max-width:410px) { .hero-controls { padding:.45rem; gap:2px; } #hero-dialog .hero-modes button { padding:0 .42rem; } .hero-orbit button { min-width:33px; } }
+@media (max-height:480px) { #hero-dialog header { padding:.35rem .85rem; } #hero-dialog h2 { font-size:1.25rem; } .hero-stage { height:52dvh; min-height:7rem; } }

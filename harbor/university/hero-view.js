@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import { createCar } from '../car.js';
+import { createHeroCockpit } from './hero-cockpit.js';
+import { createTravelModels } from './travel-models.js';
+
+// The island lends this view its canvas. The parked car, the player's position
+// and the island camera all stay where the visitor left them.
+export function createHeroView({getRenderer, onOpen}) {
+  const dialog = document.querySelector('#hero-dialog');
+  const stage = dialog.querySelector('[data-hero-stage]');
+  const controls = dialog.querySelector('[data-hero-controls]');
+  const still = dialog.querySelector('[data-hero-still]');
+  const details = dialog.querySelector('[data-hero-detail]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const originalSize = new THREE.Vector2(), renderSize = new THREE.Vector2();
+  const focus = new THREE.Vector3(), bounds = new THREE.Box3();
+  const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3();
+  const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
+  let renderer, owner, scene, models, car, figure, head;
+  let mode = 'walk', detail = false, yaw = .63, pitch = .10, previous = 0, fullHeight = 2.4;
+  let pointer = null, lastX = 0, lastY = 0;
+
+  function studio() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color('#d7dfcc');
+    scene.fog = new THREE.Fog(scene.background,8.5,22);
+    scene.add(new THREE.HemisphereLight(0xfff6e8,0xc5c6b5,1.47));
+    const key = new THREE.DirectionalLight(0xffebcc,2.15);
+    key.position.set(3,6,4); key.castShadow = true;
+    Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .004;
+    const rim = new THREE.DirectionalLight(0xe9f2ff,1.13);
+    rim.position.set(-3,4,-2);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140,140),
+      new THREE.MeshStandardMaterial({color:0xcbd3bd,roughness:1}));
+    floor.rotation.x=-Math.PI/2; floor.position.y=-.014; floor.receiveShadow=true;
+    scene.add(floor,key,rim);
+    models = createTravelModels();
+    scene.add(models.walk,models.bike);
+  }
+  function select(next) {
+    mode=next;
+    if (next === 'car' && !car) car=createCar(scene,[],()=>true,{parkX:0,parkZ:0},createHeroCockpit);
+    models.walk.visible=next==='walk'; models.bike.visible=next==='bike';
+    if (car) car.root.visible=next==='car';
+    if (next==='car') car.update(0);
+    else models.reset(next);
+    figure=next==='car' ? car.root : models[next];
+    head=figure.getObjectByName('Hero head') ?? figure.getObjectByName('hero-head');
+    figure.updateWorldMatrix(true,true);
+    // Frame the visible figure from the road to its crown. The bind-pose
+    // bounds of skinned trousers extend beyond the feet in a seated pose.
+    fullHeight = head ? bounds.setFromObject(head).max.y : 2.4;
+    if (next==='bike') fullHeight += .22; // The rider rises from a planted foot onto the saddle.
+    focus.set(0,fullHeight*.50,0);
+    // Stand on the driver's side of the car when switching to the cockpit.
+    yaw=next==='car' ? -1.01 : next==='bike' ? .99 : .63;
+    pitch=next==='car' ? .33 : .10;
+    for (const button of controls.querySelectorAll('[data-hero-mode]')) {
+      button.setAttribute('aria-pressed',String(button.dataset.heroMode===next));
+    }
+  }
+  function render(time) {
+    if (!renderer || (previous && time-previous<1000/31)) return;
+    const dt=previous ? Math.min(.065,(time-previous)/1000) : 0;
+    previous=time;
+    const width=stage.clientWidth, height=stage.clientHeight;
+    if (!width || !height) return;
+    renderer.getSize(renderSize);
+    if (width!==renderSize.x || height!==renderSize.y) renderer.setSize(width,height,false);
+    if (mode==='car') car.update(reduced.matches ? 0 : dt);
+    else models.animate(mode,reduced.matches ? 0 : dt,reduced.matches ? 0 : mode==='bike' ? 2.1 : .82);
+    const aspect=width/height;
+    const length=mode==='walk' ? .77 : mode==='bike' ? 2.69 : 3.15;
+    const breadth=mode==='walk' ? .83 : mode==='bike' ? .79 : 1.52;
+    const side=Math.abs(Math.sin(yaw)), front=Math.abs(Math.cos(yaw));
+    const projectedHeight=fullHeight*Math.cos(pitch)+(front*length+side*breadth)*Math.sin(pitch);
+    let span=Math.max(projectedHeight*1.13,(side*length+front*breadth)*1.10/aspect);
+    let target=focus;
+    if (detail && head) {
+      head.updateWorldMatrix(true,true);
+      bounds.setFromObject(head).getSize(headSize);
+      bounds.getCenter(headCenter);
+      headCenter.y-=headSize.y*.32;
+      span=Math.max(headSize.y*2.25,headSize.z*2.1/aspect);
+      target=headCenter;
+    }
+    camera.left=-span*aspect/2; camera.right=-camera.left;
+    camera.top=span/2; camera.bottom=-camera.top; camera.updateProjectionMatrix();
+    camera.position.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch))
+      .multiplyScalar(6).add(target);
+    camera.lookAt(target);
+    renderer.render(scene,camera);
+  }
+  function staticView() {
+    still.src=still.dataset.src; still.hidden=false;
+    controls.hidden=true; stage.removeAttribute('tabindex');
+  }
+  function release() {
+    if (renderer && owner) {
+      owner.append(renderer.domElement);
+      renderer.setSize(originalSize.x,originalSize.y,false);
+    }
+    renderer=null; owner=null; pointer=null; previous=0;
+  }
+  function open() {
+    if (dialog.open) return;
+    onOpen();
+    dialog.showModal();
+    renderer=getRenderer();
+    if (!renderer) { staticView(); return; }
+    owner=renderer.domElement.parentNode;
+    renderer.getSize(originalSize);
+    try {
+      if (!scene) studio();
+      detail=false; details.setAttribute('aria-pressed','false');
+      select('walk');
+      controls.hidden=false; still.hidden=true; stage.tabIndex=0;
+      stage.append(renderer.domElement);
+      render(performance.now());
+    } catch (error) {
+      console.error('Could not open the protagonist view',error);
+      release(); staticView();
+    }
+  }
+  for (const button of controls.querySelectorAll('[data-hero-mode]')) {
+    button.onclick=()=>select(button.dataset.heroMode);
+  }
+  for (const button of controls.querySelectorAll('[data-hero-turn]')) {
+    button.onclick=()=>{ yaw+=Number(button.dataset.heroTurn)*Math.PI/6; };
+  }
+  details.onclick=()=>{ detail=!detail; details.setAttribute('aria-pressed',String(detail)); };
+  stage.addEventListener('pointerdown',e=>{
+    if (!renderer || e.button!==0 || pointer!==null) return;
+    pointer=e.pointerId; lastX=e.clientX; lastY=e.clientY;
+    stage.setPointerCapture(pointer);
+  });
+  stage.addEventListener('pointermove',e=>{
+    if (pointer!==e.pointerId) return;
+    yaw-=(e.clientX-lastX)*.012;
+    pitch=THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.007,-.03,.83);
+    lastX=e.clientX; lastY=e.clientY;
+  });
+  stage.addEventListener('lostpointercapture',()=>{pointer=null;});
+  stage.addEventListener('keydown',e=>{
+    if (e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
+    e.preventDefault(); e.stopPropagation(); yaw+=(e.key==='ArrowLeft'?-1:1)*Math.PI/12;
+  });
+  dialog.querySelector('[data-hero-close]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{
+    if (dialog.open) return;
+    release();
+    if (location.hash==='#protagonist') history.replaceState(history.state,'',location.pathname+location.search);
+  });
+  return {open, close:()=>dialog.close(), isOpen:()=>dialog.open, render,
+    contextLost() { if (renderer) {release(); staticView();} }};
+}

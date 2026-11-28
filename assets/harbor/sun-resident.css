@@ -1,0 +1,71 @@
+.sun-directory-card .resident-avatar {
+  background: #e7dfcb;
+}
+.sun-directory-card .resident-avatar img {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 32%;
+}
+#sun-dialog {
+  --wolf-green: #315845;
+  --wolf-ink: #243c33;
+  --wolf-paper: #fbf8ee;
+  width: min(536px, calc(100% - 24px));
+  border-radius: 8px;
+}
+.sun-dialog-inner { padding: 16px 20px 18px }
+.sun-dialog-inner .sun-chat { padding: 0 }
+.sun-profile {
+  display: grid;
+  grid-template-columns: clamp(90px, 24vw, 125px) minmax(0,1fr);
+  align-items: center;
+  gap: 15px;
+  padding: 0 0 15px;
+  border-bottom: 1px solid var(--line);
+}
+.sun-art { display: block; cursor: zoom-in }
+.sun-profile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #a0a389;
+  border-radius: 5px;
+  background: #e7dfcb;
+  object-fit: cover;
+  object-position: 50% 32%;
+}
+.sun-identity h2 {
+  margin: 0;
+  color: #254431;
+  font: 700 clamp(21px, 5.8vw, 29px)/1.15 var(--serif);
+}
+.sun-identity p { color: #405345; font: 13px/1.48 var(--sans); margin: 4px 0 0 }
+.sun-identity .sun-name { color: #59665b; font-size: 12px }
+.sun-links { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin:4px 0 -5px }
+.sun-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: #29513d;
+  font: 650 13px/1.25 var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sun-links a[hidden] { display:none }
+.sun-links svg { width: 13px; height: 13px; margin-left: 3px }
+#sun-dialog :is(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid #a94f35;
+  outline-offset: 2px;
+}
+@media (max-width: 430px) {
+  .sun-dialog-inner { padding: 12px }
+  .sun-profile { grid-template-columns: 84px minmax(0,1fr); gap: 10px; padding-bottom: 9px }
+  .sun-links { column-gap: 11px }
+  .sun-links a { min-height: 38px }
+}
+@media (max-height: 520px) and (min-width: 520px) {
+  .sun-profile { grid-template-columns: 72px 1fr; align-items: start; gap: 12px }
+}

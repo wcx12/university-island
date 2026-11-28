@@ -26,7 +26,7 @@ await build({
 });
 
 const versionedAssets = ['university.js', 'wolf-dialogue.css', 'university-exhibits.css', 'mobility.css',
-  'lake-observation.css', 'discussion-table.css', 'field-activities.css', 'university-guidance.css', 'grill-ticket.css'];
+  'lake-observation.css', 'discussion-table.css', 'field-activities.css', 'university-guidance.css', 'grill-ticket.css', 'sun-resident.css', 'hero-view.css'];
 const version = createHash('sha256');
 for (const content of await Promise.all(versionedAssets.map(name => readFile(path.join(assets, name))))) version.update(content);
 const chatVersion = version.digest('hex').slice(0, 12);

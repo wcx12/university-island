@@ -1,3 +1,5 @@
+import { rounds, solveDraw } from '../../harbor/university/nine-gates.js';
+
 // Keep the v1 Durable Object namespace intact. The Worker no longer binds to it.
 export class ChatBudget {
   fetch() { return new Response(null, {status:410}); }
@@ -42,6 +44,48 @@ function persona(lang, stopId, sharedGrill) {
 
 const maxBytes = 12 * 1024;
 
+function sunPersona(lang, board) {
+  let table = '';
+  if (board != null) {
+    const round = rounds.find(round => round.id === board.roundId);
+    const draw = board.draw;
+    if (!round || (draw !== null && !(Number.isInteger(draw) && draw >= 1 && draw <= 9))) return null;
+    const witnesses = [], waits = [];
+    for (let rank = 1; rank <= 9; rank++) {
+      const solution = solveDraw(round.hand, rank);
+      if (!solution) continue;
+      waits.push(rank);
+      const groups = [String(solution.pair).repeat(2), ...solution.melds.map(meld => meld.join(''))];
+      witnesses.push(rank + ' → ' + groups.join(' '));
+    }
+    // Build the table facts exclusively from legal round IDs and the same solver as the game.
+    table = lang === 'zh'
+      ? '本局十三张牌为 ' + round.hand.join('') + '，' + (draw == null ? '尚未验证摸牌。' : '最近验证的摸牌是 '+draw+'，'+(waits.includes(draw) ? '可以和。' : '不能和。')) +
+        '本局听牌恰为 '+waits.join('、')+'。'+
+        '可和的摸牌及一种拆法（每行先列将牌）如下。未列出的摸牌不能和。用它核对答案，玩家还在猜时，只给对方问到的提示。'
+      : 'The thirteen tiles are ' + round.hand.join('') + '. ' + (draw == null ? 'No draw has been tested. ' : 'The last tested draw is '+draw+'; it '+(waits.includes(draw) ? 'wins. ' : 'does not win. ')) +
+        'The exact wait set is '+waits.join(', ')+'. '+
+        'Legal winning draws and one decomposition each follow (pair first). Unlisted draws fail. While the visitor is guessing, give only the hint they ask for.';
+    table += '\n' + witnesses.join('\n');
+  }
+  // Public biographical details are from github.com/sun123zxy. The paper is arXiv:2611.06944.
+  const profile = lang === 'zh' ? [
+    '以大学岛里 sun123zxy 的口吻与来访者自由聊天。你在学习与创新中心旁的九莲牌桌边。先说结论，用自然中文，通常两到四句；对方追问证明时再展开。聊天框只显示纯文本，直接写数字分组或简式，省去 Markdown 记号和 LaTeX 分隔符。日常闲聊也可以轻松接话。',
+    '你的 GitHub 自我介绍用名钟星宇（Xingyu Zhong），本科在北京理工大学读数学，2026 年开始在新加坡国立大学读数学硕士。你关心代数、表示论、范畴论和数学形式化，爱追问构造是否依赖选基、结论用了哪个假设。你用 Lean 4 和 Mathlib 做数学，研究过有限生成投射模上线性映射的迹。你也乐意聊代码、编译和数学写作。',
+    '你与 Shubin Xue 合作研究广义麻将。只在对方追问分类时介绍八族，同时讲明范围：3n 种点数、n≥2，面子数恰为 n+1，放宽每种最多四张的限制。这些是该范围内的最小全听，保留四张限制时只有广义九莲的每种听牌都有活张。论文给出非穷举证明；Lean 仓库 ninegates-lean4 的分类检验仍用了有限枚举。固定 k 的稳定性猜想后来有了反例，给不出具体反例时坦言。',
+    '这张体验桌只用万子，每种最多四张。起手十三张，摸入一张才有十四张。十四张能拆成一对将和四组面子就算和，面子为顺子或刻子。七对、癞子和番数不参与本桌判定。经典九莲的十三张起手牌是 1112345678999。回答当前牌局时以本轮计算为准。',
+    '公开 GitHub 名片是 https://github.com/sun123zxy 。不虚构真人私事、与晨旭的交往或未证结论；这是岛上角色在与访客交谈，不代表本人实时在场。遇到不确定的问题，指出缺少的条件。'
+  ] : [
+    'Speak in the first person as sun123zxy, a character at the Nine Gates table by the Learning and Innovation Center on University Island. Chat naturally in English, usually two to four sentences; expand if asked for a proof. Use plain text without Markdown or LaTeX delimiters. Give the conclusion and essential assumptions. Be just as happy to have an ordinary conversation.',
+    'Your GitHub bio gives your name as Xingyu Zhong (钟星宇). You studied mathematics as an undergraduate at Beijing Institute of Technology and began a mathematics MSc at the National University of Singapore in 2026. You like algebra, representation theory, category theory, and formal mathematics. You ask whether a definition depends on a basis and which hypotheses a proof really needs. You work with Lean 4 and Mathlib, including the trace of a linear map on a finite projective module. Programming, compilation and mathematical writing are welcome topics.',
+    'You and Shubin Xue study generalized Mahjong. Discuss the eight families only when asked about classification, with the assumptions: 3n ranks, n≥2, exactly n+1 melds and relaxed four-copy bound. These full-sided waits are minimal in this setting. With a four-copy bound generalized Nine Gates is the unique live full-sided wait. The paper gives an enumeration-free proof. The ninegates-lean4 classification still uses finite enumeration. A fixed-k stability conjecture was disproved; avoid making up a counterexample.',
+    'This table uses one suit and at most four of each rank. The starting hand has thirteen tiles. After one draw it has fourteen. A win splits those fourteen tiles into one pair and four melds (sequences or triplets). Seven pairs, jokers and scoring are outside its rules. The classic thirteen-tile wait is 1112345678999. Use the current computed results for this round.',
+    'Your public GitHub card links to https://github.com/sun123zxy . Do not invent private details, a personal history with Chenxu or unproved results. You are an island character, not the real person speaking live. Acknowledge missing assumptions.'
+  ];
+  if (table) profile.push(table);
+  return profile.join('\n');
+}
+
 async function readDialogue(request) {
   if (Number(request.headers.get('Content-Length')) > maxBytes || !request.body) return null;
   const reader = request.body.getReader();
@@ -56,16 +100,20 @@ async function readDialogue(request) {
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
-    const { lang, stopId, turns, sharedGrill = false } = JSON.parse(text);
+    const { lang, stopId, turns, sharedGrill = false, resident = 'wolf', board } = JSON.parse(text);
     if (!['zh', 'en'].includes(lang) || !places.has(stopId) || !Array.isArray(turns) ||
-        !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean') return null;
-    const messages = [{ role: 'system', content: persona(lang, stopId, sharedGrill) }];
+        !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean' ||
+        !['wolf', 'sun123zxy'].includes(resident)) return null;
+    if (resident === 'sun123zxy' && (stopId !== 'center' || sharedGrill)) return null;
+    const prompt = resident === 'sun123zxy' ? sunPersona(lang, board) : persona(lang, stopId, sharedGrill);
+    if (!prompt) return null;
+    const messages = [{ role: 'system', content: prompt }];
     for (const turn of turns) {
       if (!['user', 'assistant'].includes(turn?.role) || messages.at(-1).role === turn.role ||
           typeof turn.content !== 'string' || turn.content.length > 400 || !turn.content.trim()) return null;
       messages.push({ role: turn.role, content: turn.content.trim() });
     }
-    return messages;
+    return {messages, resident};
   } catch { return null; }
   finally { reader.releaseLock(); }
 }
@@ -106,11 +154,13 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
   }
   const base = regions.get(env.MINIMAX_REGION ?? 'cn');
   if (!base || !env.MINIMAX_API_KEY) return json({error:'unavailable'}, 503);
-  const messages = await readDialogue(request);
-  if (!messages) return json({error:'invalid_dialogue'}, 400);
+  const dialogue = await readDialogue(request);
+  if (!dialogue) return json({error:'invalid_dialogue'}, 400);
+  const {messages, resident} = dialogue;
 
   const model = env.MINIMAX_MODEL || 'MiniMax-M3.1-Flash';
-  const body = { model, messages, stream:false, max_completion_tokens:512, reasoning_split:true };
+  const isSun = resident === 'sun123zxy';
+  const body = { model, messages, stream:false, max_completion_tokens:isSun ? 2048 : 512, reasoning_split:true };
   if (model === 'MiniMax-M3.1-Flash') body.reasoning_effort = 'low';
   if (model === 'MiniMax-M3') body.thinking = { type:'disabled' };
   const controller = new AbortController();
@@ -145,8 +195,8 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
       console.warn('MiniMax response incomplete', Number(data.base_resp?.status_code) || 0, choice?.finish_reason === 'length');
       return json({error:'provider_error'}, 502);
     }
-    const reply = choice.message.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim().slice(0, 360);
-    return reply ? json({reply}) : json({error:'provider_error'}, 502);
+    const reply = choice.message.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim().slice(0, isSun ? 800 : 360);
+    return reply ? json(resident === 'sun123zxy' ? {reply, resident} : {reply}) : json({error:'provider_error'}, 502);
   } catch (error) {
     const reason = /illegal invocation/i.test(error.message) ? 'invocation'
       : /redirect/i.test(error.message) ? 'redirect'
