@@ -81,7 +81,7 @@ async function clientBucket(address, secret) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function handleChat(request, env, upstream = fetch) {
+export async function handleChat(request, env, upstream = (url, options) => fetch(url, options)) {
   const headers = new Headers({ 'Cache-Control': 'no-store', 'Vary': 'Origin' });
   const json = (body, status = 200) => Response.json(body, { status, headers });
   if (new URL(request.url).pathname !== '/api/wolf-chat') return json({error:'not_found'}, 404);
@@ -118,22 +118,43 @@ export async function handleChat(request, env, upstream = fetch) {
   const body = { model, messages, stream:false, max_completion_tokens:512, reasoning_split:true };
   if (model === 'MiniMax-M3.1-Flash') body.reasoning_effort = 'low';
   if (model === 'MiniMax-M3') body.thinking = { type:'disabled' };
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, 40_000);
+  if (request.signal.aborted) abort();
+  else request.signal.addEventListener('abort', abort, { once:true });
   try {
     const answer = await upstream(base + '/v1/chat/completions', {
-      method:'POST', redirect:'error',
+      method:'POST', redirect:'manual',
       headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + env.MINIMAX_API_KEY },
       body:JSON.stringify(body),
-      signal:AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
+      signal:controller.signal,
     });
-    if (!answer.ok) return json({error:'provider_error'}, 502);
+    if (!answer.ok) {
+      console.warn('MiniMax HTTP status', answer.status);
+      return json({error:'provider_error'}, 502);
+    }
     const data = await answer.json();
     const choice = data.choices?.[0];
     if (data.base_resp?.status_code || choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') {
+      console.warn('MiniMax response incomplete', Number(data.base_resp?.status_code) || 0, choice?.finish_reason === 'length');
       return json({error:'provider_error'}, 502);
     }
     const reply = choice.message.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim().slice(0, 360);
     return reply ? json({reply}) : json({error:'provider_error'}, 502);
-  } catch { return json({error:'provider_error'}, 502); }
+  } catch (error) {
+    const reason = /illegal invocation/i.test(error.message) ? 'invocation'
+      : /redirect/i.test(error.message) ? 'redirect'
+      : /aborted|cancel/i.test(error.message) ? 'aborted'
+      : /ssl|tls|certif/i.test(error.message) ? 'tls'
+      : /fetch|network|connect/i.test(error.message) ? 'network'
+      : /header/i.test(error.message) ? 'header' : 'runtime';
+    console.warn('MiniMax request failed', error.name, reason);
+    return json({error:'provider_error'}, 502);
+  } finally {
+    clearTimeout(timeout);
+    request.signal.removeEventListener('abort', abort);
+  }
 }
 
 export default { fetch: (request, env) => handleChat(request, env) };
