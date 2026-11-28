@@ -10,7 +10,7 @@ const root = path.resolve(source, '..');
 const output = path.join(root, 'dist');
 const assets = path.join(output, 'assets', 'harbor');
 await mkdir(path.join(output, 'zh'), { recursive: true });
-await cp(path.join(root, 'assets', 'harbor'), assets, { recursive: true });
+await cp(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: true });
 await cp(path.join(root, 'favicon.svg'), path.join(output, 'favicon.svg'));
 await cp(path.join(source, 'node_modules', 'three', 'LICENSE'), path.join(assets, 'three-license.txt'));
 await build({
