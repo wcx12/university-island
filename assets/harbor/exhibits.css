@@ -1,0 +1,78 @@
+.exhibit {
+  margin: 12px 0 22px;
+  padding: 14px;
+  border: 1px solid #bdc8b8;
+  border-radius: 11px;
+  color: #24493b;
+  background: #f2f1e5;
+}
+.ex-type {
+  display: block;
+  color: #6a5a47;
+  font-size: 10px;
+  font-family: var(--mono);
+  letter-spacing: .04em;
+}
+.ex-title {
+  margin: 4px 0 9px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.ex-figure {
+  display: grid;
+  place-items: center;
+  min-height: 84px;
+  padding: 6px;
+  background: #eaf0e4;
+  border: 1px solid #cbd6c6;
+  border-radius: 6px;
+}
+.ex-figure > svg {
+  display: block;
+  width: 100%;
+  height: 110px;
+  overflow: visible;
+}
+/* The reference and two candidate images share a single SVG coordinate system. */
+.ex-figure svg svg {width: 88px; height: 66px}
+.ex-controls {margin: 10px 0 6px}
+.ex-choices {display: flex; flex-wrap: wrap; gap: 5px}
+.ex-option {
+  border-radius: 7px;
+  border: 1px solid #8ca590;
+  padding: 5px 9px;
+  min-width: 34px;
+  min-height: 32px;
+  color: #234b3e;
+  background: #fffcf0;
+  font: 600 12px/1.2 var(--sans);
+}
+.ex-option[aria-pressed="true"] {
+  color: #fffaed;
+  background: #28594b;
+  border-color: #28594b;
+}
+.ex-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ex-range input {
+  flex: 1 0 100px;
+  min-width: 0;
+  height: 27px;
+  accent-color: #ad4625;
+}
+.ex-range input:focus-visible {
+  outline: 2px solid #b14825;
+  outline-offset: 2px;
+}
+.ex-caption {font-size: 12px; line-height: 1.55; color: #3b5748}
+@media(max-width: 440px) {
+  .exhibit {padding: 11px}
+  .ex-figure > svg {height: 91px}
+  .ex-option {min-height: 38px}
+}

@@ -1,0 +1,109 @@
+@font-face { font-family: Space; src: url(../fonts/space-grotesk-latin.woff2) format("woff2"); font-weight: 300 700; font-display: swap }
+@font-face { font-family: Jet; src: url(../fonts/jetbrains-mono-latin.woff2) format("woff2"); font-display: swap }
+:root {
+  --paper: #faf8ef; --ink: #183d36; --quiet: #52665b; --orange: #cb4e31; --line: #cdd1c4;
+  --field: #9cc8a7; --retrieval: #e9a486; --studio: #e9c36f;
+  --mono: Jet, Consolas, monospace; --sans: Space, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --gutter: clamp(16px, 3.7vw, 76px);
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--sans); -webkit-font-smoothing: antialiased }
+a { color: inherit; text-decoration: none }
+button { color: inherit; font: inherit; cursor: pointer }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #ae4529; outline-offset: 3px }
+svg { width: 18px; height: 18px; display: inline-block; vertical-align: middle; flex-shrink: 0 }
+.mast, main, footer, .no-script { width: min(100%, 1800px); margin-inline: auto; padding-inline: var(--gutter) }
+.mast, .brand, .toplinks, .github, .intro, .primary, .district-nav, .district-nav button,
+.drive-hud, .scene-tools, .map-tag, .dock header, .ticket, .panel-head, .eyebrow, .panel-sub,
+footer, .key-help { display: flex; align-items: center }
+.mast { min-height: 62px; justify-content: space-between; border-bottom: 1px solid var(--line) }
+.brand { gap: 13px }.brand b { font-size: 24px; letter-spacing: -1.9px; line-height: 1 }
+.brand-rule { height: 19px; width: 1px; background: #abbbab }
+.wordmark, .map-tag, .dock-hint, .ticket-info small, .artifact, .eyebrow, .panel-sub, .key-help, #speed { font-family: var(--mono) }
+.wordmark { font-size: 10px; font-weight: 650; letter-spacing: 1.6px }
+.flag-logo { width: 22px; height: 24px; display: grid; place-items: center; transform: rotate(-8deg) }
+.flag-logo i { width: 21px; height: 14px; display: block; position: relative; transform: skew(-11deg); background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) left top / 10px 10px; border-left: 2px solid var(--ink) }
+.flag-logo i:after { content: ""; position: absolute; width: 2px; height: 6px; background: var(--ink); top: 100%; left: -2px }
+.toplinks { gap: 22px; font-size: 13px; font-weight: 600 }
+.toplinks a:hover, footer a:hover, .stop-link:hover strong, .no-script a:hover { text-decoration: underline }
+.lang { font: 12px var(--mono) }.github { gap: 6px; padding: 7px 13px; border: 1px solid var(--ink); border-radius: 24px }.github svg { width: 13px }
+.intro { justify-content: space-between; gap: 22px; margin: 25px 0 20px }
+.intro h1 { font-size: clamp(33px, 3.7vw, 67px); font-weight: 650; letter-spacing: -.067em; line-height: 1.07; margin: 0; text-wrap: balance }
+.intro h1 em { font: italic 600 1.03em/.95 Georgia, "Times New Roman", serif; letter-spacing: -.06em }
+html[lang="zh-CN"] .intro h1 em { font: 550 .80em/1.15 var(--sans); letter-spacing: -.045em }
+.intro p { font-size: clamp(12px, .98vw, 15px); color: var(--quiet); margin: 8px 0 0; line-height: 1.6; max-width: 770px; text-wrap: pretty }
+.primary { flex-shrink: 0; gap: 9px; background: var(--ink); color: var(--paper); border: none; border-radius: 40px; padding: 12px 17px; font-size: 13px; font-weight: 650 }
+.primary svg:last-child { width: 15px; margin-left: 5px }.primary:hover,#park-here:hover { background: #2f6151 }
+.atlas-sheet { border: 1px solid #9cae9e; border-radius: 13px; overflow: clip; background: #edeedf }
+.district-nav { column-gap: 5px; padding: 6px 9px; border-bottom: 1px solid #acb9a8; background: #f2f2e8; flex-wrap: wrap }
+.district-nav button { gap: 7px; flex-shrink: 0; font-size: 12px; line-height: 1; height: 31px; padding: 0 11px; border: 1px solid transparent; background: transparent; border-radius: 20px; font-weight: 550 }
+.district-nav button[aria-pressed="true"] { background: var(--ink); color: #fffdf1; border-color: var(--ink) }
+.district-nav button:hover:not([aria-pressed="true"]) { border-color: var(--line); background: var(--paper) }
+.district-nav button svg { width: 14px; height: 14px }
+.district-nav button i { width: 9px; height: 9px; border-radius: 100%; border: 1px solid #173d3759; background: var(--badge) }
+[data-district="field"], [data-zone="field"], .d-field, .s-campus, .s-vpr, .s-medical, .s-fusion { --badge: var(--field) }
+[data-district="retrieval"], [data-zone="retrieval"], .d-retrieval, .s-major, .s-tiger { --badge: var(--retrieval) }
+[data-district="studio"], [data-zone="studio"], .d-studio, .s-geometry, .s-classroom { --badge: var(--studio) }
+main:has(.stage.driving) .intro .primary { visibility: hidden }
+.stage { position: relative; isolation: isolate; overflow: hidden; height: clamp(440px,72svh,930px); background: #89cabc }
+.scene, .pins { position: absolute; inset: 0 }.scene { z-index: 0; background: #89cabc url(atlas.webp) center/cover no-repeat }
+.stage:not(.driving, .static-mode) .scene { touch-action: none; cursor: grab; user-select: none }
+.stage.panning .scene { cursor: grabbing }.scene:focus-visible { outline: 3px solid #ab5939; outline-offset: -4px }
+.map-controls { position: absolute; z-index: 3; display: flex; align-items: stretch; top: 12px; right: 13px; background: #fcfaefef; border: 1px solid #3d62536e; border-radius: 8px; box-shadow: 0 2px 6px #19453620 }
+.map-controls button { display: flex; align-items: center; justify-content: center; padding: 0; width: 37px; height: 37px; border: 0; background: transparent; font: 500 22px/1 var(--sans) }
+.map-controls button:first-child { border-radius: 7px 0 0 7px }.map-controls button + button { border-left: 1px solid #b8c4b4 }
+.map-controls #fit-world { width: auto; padding: 0 11px; gap: 5px; border-radius: 0 7px 7px 0; font: 650 12px/1 var(--sans) }.map-controls svg { width: 14px; height: 14px }
+.map-controls button:hover { background: #e3e8d7 }.map-controls button:disabled { cursor: default; opacity: .42 }.stage.driving .map-controls, .stage.static-mode .map-controls { display: none }
+.scene canvas { width: 100%; height: 100%; display: block }.pins { z-index: 1; pointer-events: none }
+.pin { display: flex; align-items: center; gap: 5px; pointer-events: auto; position: absolute; left: 0; top: 0; border: 1.25px solid #264338; padding: 3px 6px; min-width: 23px; min-height: 20px; border-radius: 5px; background: #fbf7e9; color: var(--ink); font: 650 10px var(--mono); white-space: nowrap; box-shadow: 1px 2px 0 #24483dc4; transform: translate(-50%,-100%); will-change: top,left }
+.pin .pin-text { padding-left: 5px; border-left: 1px solid #a6b3a4; font: 650 11px var(--sans); max-width: 136px; overflow: hidden; text-overflow: ellipsis }
+.pin:before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--badge,#acbb9d) }
+.pin:after { content: ""; position: absolute; top: 100%; left: 50%; width: 1.5px; height: 6px; background: var(--ink) }
+.pin:hover, .pin:focus-visible { background: #fff6c9; z-index: 2; box-shadow: 1px 3px 0 var(--ink) }
+.map-tag, .scene-tools, .drive-hud, #mini-map, .interact, .touch { position: absolute; z-index: 2 }
+.map-tag { left: 14px; bottom: 15px; gap: 8px; padding: 5px 9px; border-radius: 4px; background: #fcf9e4d9; font-size: 9px; letter-spacing: 1px; line-height: 1 }
+.crosshair { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 50%; position: relative }
+.crosshair:before,.crosshair:after { position: absolute; content: ""; background: currentColor }.crosshair:before { left: 3px; top: -2px; width: 1px; height: 11px }.crosshair:after { top: 3px; left: -2px; width: 11px; height: 1px }
+.scene-tools { gap: 6px; right: 13px; bottom: 12px }.scene-tools button,.panel-head button,.touch button { display: grid; place-items: center; background: #faf8efed; border: 1px solid #173d3745; border-radius: 50%; width: 36px; height: 36px; padding: 0 }
+.scene-tools button:hover,.panel-head button:hover { background: #fff }.scene-tools .on,#audio[aria-pressed="true"] .off { display:none }#audio[aria-pressed="true"] .on { display:block }
+.drive-hud { top: 14px; left: 14px; gap: 9px }.drive-hud button,.interact { background: var(--paper); border: 1px solid var(--ink); border-radius: 25px; padding: 9px 13px; font-size: 12px; font-weight: 650 }
+.drive-hud button svg { width: 15px; margin-right: 4px }#speed { font-size: 11px; background: #faf8e9e6; padding: 6px; border-radius: 4px }
+.interact { bottom: 19px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); box-shadow: 0 4px 15px #163c3740 }
+.stage.driving .map-tag { display: none }.stage:not(.driving) #mini-map { display: none }
+#mini-map { width: clamp(98px,12vw,164px); height: auto; pointer-events: none; right: 14px; top: 14px; border-radius: 6px; border: 1px solid #3557447a; background: #faf8edeb }
+.touch { display: none; left: 10px; right: 10px; bottom: 11px; justify-content: space-between; pointer-events: none }.touch div { display: flex; gap: 7px }.touch button { pointer-events: auto; width: 45px; height: 45px; touch-action: none; user-select: none; -webkit-user-select: none }.touch button:active { background: #f2be75 }
+.dock { padding: 24px 0 0 }.dock header { gap: 9px; margin-bottom: 12px }.dock h2 { margin: 0; font-weight: 650; font-size: clamp(17px,1.6vw,24px); letter-spacing: -.04em }.route-line { width: 20px; height: 4px; transform: skew(-26deg); background: var(--orange) }
+.dock-hint { margin-left: auto; color: var(--quiet); font-size: 10px; letter-spacing: .25px }.tickets { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px }
+.ticket { width: 100%; min-width: 0; gap: 11px; padding: 13px; text-align: left; background: #f4f1e6; border: 1px solid #cfd1c3; border-radius: 8px; transition: background .15s, border-color .15s }
+.ticket:hover { background: #f0ebdc; border-color: #96a88f }.station-number { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border: 1px solid #173d3752; border-radius: 50%; background: var(--badge,#c7d5af); font: italic 650 18px Georgia,serif; letter-spacing: -1px }
+.ticket-info { display: grid; gap: 3px; min-width: 0 }.ticket-info small { color: #56675d; font-size: 9px; line-height: 1.3 }.ticket-info b { font-size: clamp(14px,1.12vw,19px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em }.ticket-info .artifact { font-size: 9px; color: var(--quiet); line-height: 1.4 }.ticket-arrow { margin-left: auto; align-self: flex-start }.ticket-arrow svg { width: 14px; height: 14px; transform: rotate(-33deg) }
+footer { justify-content: space-between; gap: 8px; padding-block: 21px; font-size: 11px; color: var(--quiet) }footer i { opacity: .55; margin: 0 4px; font-style: normal }.key-help { gap: 3px; font-size: 9px }.key-help kbd { font: 9px var(--mono); padding: 0 3px; border: 1px solid #b7bbae; border-radius: 3px; color: var(--ink); background: #f4f1e7 }.key-help kbd:nth-child(4) { margin-right: 4px }
+dialog { padding: 0; border: 1px solid #234739; border-radius: 13px; background: var(--paper); color: var(--ink); width: min(565px,calc(100% - 26px)); max-height: min(90dvh,1000px); overflow: auto; overscroll-behavior: contain; box-shadow: 0 22px 85px #153c3863 }
+dialog::backdrop { background: #143b385e; backdrop-filter: blur(3px) }.panel-head { position: sticky; z-index: 2; top: 0; padding: 11px 19px; justify-content: space-between; border-bottom: 1px solid var(--line); background: var(--paper) }.panel-head button { width: 31px; height: 31px }
+.eyebrow { gap: 7px; font-size: 9px; font-weight: 650; letter-spacing: 1.4px }.signal { width: 8px; height: 8px; border-radius: 50%; background: var(--orange) }#panel-body { padding: 20px 24px 22px }.panel-sub { gap: 8px; font-size: 11px; color: var(--quiet) }.panel-sub .station-number { width: 27px; height: 27px; font-size: 15px }
+#panel-title { margin: 12px 0 8px; font-size: clamp(23px,3vw,34px); line-height: 1.15; letter-spacing: -.045em }#panel-body > p { color: var(--quiet); font-size: 14px; line-height: 1.65; margin: 0 0 15px }
+.stop-link { display: block; position: relative; padding: 12px 20px 12px 0; border-top: 1px solid var(--line) }.stop-link:after { content: "↗"; position: absolute; right: 3px; top: 12px }.stop-link strong,.stop-link small { display: block }.stop-link small { font-size: 12px; line-height: 1.5; margin-top: 3px; color: var(--quiet) }
+.all-link, #park-here { display: inline-flex; align-items: center; gap: 7px; margin: 9px 8px 0 0; border: 1px solid var(--ink); border-radius: 22px; padding: 9px 15px; font: 600 12px var(--sans) }.all-link { background: transparent }.all-link:hover { background: #f2eee0 }#park-here { background: var(--ink); color: var(--paper) }
+.no-script { display: grid; grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); gap: 9px; padding-block: 15px }.no-script a { padding: 10px; border: 1px solid var(--line) }
+.skip,.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }.skip:focus { position: fixed; top: 10px; left: 10px; z-index: 30; width: auto; height: auto; clip-path: none; background: white; padding: 12px }[hidden] { display:none!important }
+@media (pointer:coarse) {
+  .driving .touch:not([hidden]) { display:flex }.driving .scene-tools { top:60px; bottom:auto; left: 13px; right:auto }.driving .interact { bottom: 65px }.key-help { display:none }
+}
+@media (max-width:1050px) {
+  .tickets { grid-template-columns: repeat(2,minmax(0,1fr)) }.pin .pin-text { font-size: 10px; max-width: 86px }.ticket-info b { font-size: 15px }
+}
+@media (max-width:700px) {
+  :root { --gutter: 12px }.mast { min-height: 50px }.brand { gap: 8px }.brand b { font-size: 21px }.wordmark { font-size: 8px; letter-spacing: 1px }.brand-rule { height: 14px }.flag-logo { width: 17px }.flag-logo i { width: 17px; height: 12px; background-size: 8px 8px }
+  .toplinks { gap: 11px; font-size: 11px }.github { padding: 6px 9px }.lang { font-size: 10px }.intro { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; margin: 17px 0 13px }
+  .intro h1 { font-size: clamp(25px,5.9vw,37px) }.intro p { font-size: 11px; margin: 4px 0 0; line-height: 1.45; max-width: 420px }.primary { gap: 5px; padding: 9px 11px; font-size: 11px }.primary svg { width: 14px; height: 14px }.primary svg:last-child { display:none }
+  .atlas-sheet { border-radius: 9px }.district-nav { gap: 1px; padding: 5px 4px }.district-nav button { padding: 0 7px; gap: 4px; height: 30px; font-size: 10px }.district-nav button i { width: 7px; height: 7px }
+  .stage { height: clamp(335px,56svh,590px) }.scene { background-image: url(atlas-mobile.webp) }.pin .pin-text,.pin:before { display:none }.pin { min-height: 18px; min-width: 22px; font-size: 9px; justify-content: center; padding: 1px 4px }.pin:after { height: 4px }
+  .map-controls { top: 8px; right: 8px }.map-controls button { width: 33px; height: 33px }.map-controls #fit-world { padding-inline: 8px; font-size: 11px }
+  .map-tag { left: 9px; bottom: 10px; font-size: 8px }.scene-tools { bottom: 8px; right: 8px }.scene-tools button { width: 29px; height: 29px }.scene-tools svg { width: 15px }.drive-hud { top: 8px; left: 8px; gap: 4px }.drive-hud button,.interact { padding: 7px 9px; font-size: 11px }#speed { font-size: 9px }#mini-map { top: 8px; right: 8px }
+  .dock { padding-top: 16px }.dock header { gap: 7px; margin-bottom: 9px }.dock h2 { font-size: 16px }.dock-hint { font-size: 8px }.route-line { width: 16px }.tickets { gap: 6px }.ticket { align-items: flex-start; gap: 7px; padding: 10px 8px }.ticket .station-number { width: 23px; height: 23px; font-size: 13px }.ticket-info { gap: 3px }.ticket-info b { font-size: 12px }.ticket-info small,.ticket-info .artifact { font-size: 8px }.ticket-arrow,.key-help { display:none }
+  footer { font-size: 10px; padding-block: 15px }#panel-body { padding: 16px }
+}
+@media (max-width:365px) {
+  .wordmark,.brand-rule { display:none }.district-nav button { padding: 0 5px }.intro { grid-template-columns: 1fr; gap: 7px }.intro .primary { justify-self: start }
+}
+@media (prefers-reduced-motion:reduce) { *,*:before,*:after { transition:none!important; scroll-behavior:auto!important } }

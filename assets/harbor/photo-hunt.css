@@ -1,0 +1,101 @@
+.hunt-tab {
+  position: absolute;
+  z-index: 3;
+  top: clamp(112px, calc(9.2vw + 26px), 170px);
+  right: max(16px, env(safe-area-inset-right));
+  display: none;
+  align-items: center;
+  justify-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #52695e;
+  border-radius: 4px;
+  background: #fbf6e8;
+  color: #243f37;
+  box-shadow: 2px 2px 0 #27483b42;
+  font: 650 12px/1.2 var(--sans);
+}
+.driving .hunt-tab { display: inline-grid; grid-auto-flow: column }
+.driving .hunt-tab.has-clue {
+  width: clamp(100px, 10vw, 128px);
+  padding: 4px 4px 6px;
+  grid-auto-flow: row;
+}
+.hunt-tab img { width: 100%; aspect-ratio: 1.65; object-fit: cover }
+.hunt-tab.has-clue .hunt-tab-label { font: 650 10px/1.2 var(--mono) }
+.hunt-camera {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 12px;
+  border: 1.7px solid currentColor;
+  border-radius: 2px;
+  position: relative;
+}
+.hunt-camera::before { content: ''; position: absolute; width: 7px; height: 2px; top: -4px; background: currentColor }
+.hunt-camera::after { content: ''; width: 5px; height: 5px; border: 1.4px solid currentColor; border-radius: 50% }
+
+.hunt-dialog {
+  width: min(700px, calc(100% - 28px));
+  max-height: min(91dvh, 850px);
+  padding: 0;
+  color: #243b34;
+  background: #f7f3e7;
+  border: 1px solid #516357;
+  border-radius: 6px;
+}
+.hunt-dialog::backdrop { background: #18392f86; backdrop-filter: blur(3px) }
+.hunt-dialog-head {
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 1;
+  padding: 10px 17px; background: #f7f3e7;
+  border-bottom: 1px solid #cbcbb9;
+}
+.hunt-dialog-head h2 { margin: 0; font: 700 clamp(19px, 3vw, 26px)/1.2 var(--serif) }
+.hunt-close {
+  display: grid; place-items: center; min-width: 37px; min-height: 37px;
+  color: #29453b; border: 1px solid #9ca89a; border-radius: 3px;
+  background: transparent; font: 26px/1 var(--sans);
+}
+.hunt-sheet { padding: clamp(12px, 2.4vw, 23px) }
+.hunt-prints { display: grid; gap: clamp(7px, 1.4vw, 14px) }
+.hunt-prints.hunt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.hunt-print {
+  margin: 0; padding: 5px 5px 0; background: #fffdf4;
+  border: 1px solid #c4c5b4; box-shadow: 0 2px 0 #bcbfae86;
+}
+.hunt-print img { display: block; width: 100%; max-height: 42dvh; object-fit: contain; background: #e4e3d5 }
+.hunt-pair .hunt-print img { height: auto; aspect-ratio: 1.55 }
+.hunt-print figcaption { font: 600 12px/1.45 var(--sans); padding: 7px 3px; color: #425c4e }
+.hunt-dialog .hunt-instruction, .hunt-feedback, .hunt-hint { margin: 15px 0 0; font: 14px/1.55 var(--sans) }
+.hunt-feedback { font-weight: 650; color: #813c2c }
+.hunt-feedback.success { color: #215444 }
+.hunt-hint summary { width: fit-content; cursor: pointer; font-size: 13px; color: #395e4b }
+.hunt-hint p { margin: 5px 0 0 }
+.hunt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 17px }
+.hunt-actions button, .hunt-launch {
+  min-height: 40px; padding: 8px 13px; border: 1px solid #a6af9e;
+  border-radius: 4px; color: #294d3f; background: #fcf9ef; font: 650 13px/1.2 var(--sans);
+}
+.hunt-actions .hunt-primary, .hunt-invite .hunt-launch { background: #234e43; border-color: #234e43; color: #fffdf2 }
+.hunt-actions .hunt-end { margin-left: auto; padding-inline: 5px; border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px }
+.hunt-invite { margin: 12px 0 20px; border-left: 3px solid #bb693d; background: #ebeede; padding: 15px 18px }
+.hunt-invite h3 { margin: 0; font: 700 17px/1.35 var(--serif) }
+.hunt-invite p { font: 13px/1.55 var(--sans); margin: 8px 0 12px }
+#panel-body > .hunt-launch { margin: 10px 8px 4px 0 }
+.hunt-dialog button:focus-visible, .hunt-launch:focus-visible, .hunt-tab:focus-visible { outline: 3px solid #a64a29; outline-offset: 2px }
+@media (max-width: 700px) {
+  .hunt-tab { right: max(10px, env(safe-area-inset-right)); top: clamp(86px, calc(16.7vw + 20px), 120px); font-size: 11px }
+  .driving .hunt-tab.has-clue { width: 87px }
+  .hunt-close, .hunt-actions button { min-height: 42px }
+  .hunt-sheet { padding: 12px }
+  .hunt-print figcaption { padding: 5px 1px; font-size: 11px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .hunt-tab { top: 94px }
+  .driving .hunt-tab.has-clue { width: 76px }
+  .hunt-dialog .hunt-print img { max-height: 36dvh }
+  .hunt-sheet { padding: 9px 14px }
+  .hunt-instruction, .hunt-actions { margin-top: 8px }
+}

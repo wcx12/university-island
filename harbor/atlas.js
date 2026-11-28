@@ -1,0 +1,456 @@
+import * as THREE from 'three';
+import { createCar } from './car.js';
+import { portfolioUrl } from './portfolio.js';
+import { createExplorer } from './explorer.js';
+
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities }) {
+  const { canDriveOnLand, landContours, roads, scenicStops } = geography;
+  const $ = (selector) => document.querySelector(selector);
+  const lang = document.body.dataset.lang;
+  const cn = lang === 'zh';
+  const t = (en, zh) => cn ? zh : en;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const panel = $('#panel');
+  const stage = $('.stage');
+  const mount = $('#scene');
+  const keys = new Set();
+  const touchKeys = new Set();
+  const modes = { ArrowUp:'forward', KeyW:'forward', ArrowDown:'back', KeyS:'back',
+    ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'brake' };
+  let driving = false;
+  let nearStop = null;
+  let district = 'all';
+  let explorer, requestedView = 'landing', activePreset = 'landing';
+  let car, renderer, activities;
+  let context, oscillator, gain;
+  let sound = false;
+  function driveLabel(atHome) {
+    if (!campus) return;
+    const label = document.querySelector('#drive span');
+    if (label) label.textContent = atHome ? t('Drive from home','从小窝出发') : t('Resume driving','继续驾驶');
+  }
+
+  function clearInput() { keys.clear(); touchKeys.clear(); }
+  function el(tag, className, value) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value) node.textContent = value;
+    return node;
+  }
+  function pageLink(label, href, style, description) {
+    const link = el('a',style);
+    link.href = portfolioUrl(href);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    if (description) link.append(el('strong','',label),el('small','',description));
+    else link.textContent = label + '  →';
+    return link;
+  }
+  function openStop(stop, workId) {
+    if (!stop) return;
+    clearInput();
+    activities?.stopMouse();
+    const info = stop[lang];
+    const body = $('#panel-body');
+    body.className = 's-' + stop.id;
+    const sub = el('div','panel-sub');
+    sub.append(el('span','station-number',stop.number), el('span','',info.category));
+    const heading = el('h2','',info.name); heading.id = 'panel-title';
+    const exhibit = stop.workIds?.length
+      ? createRoom(stop, lang, workId, {
+        pageLink,
+        openHunt: activities?.openHunt,
+        onSelectWork(id) {
+          if (location.hash.startsWith('#work-') && location.hash !== '#work-' + id) {
+            history.replaceState(history.state, '', '#work-' + id);
+          }
+        },
+      })
+      : createExhibit(stop.id,lang);
+    body.replaceChildren(sub, heading, el('p','',info.intro), exhibit,
+      ...info.items.map(item => pageLink(item.title,item.href,'stop-link',item.description)));
+    if (info.all) body.append(pageLink(info.all.title,info.all.href,'all-link'));
+    if (car) {
+      const park = el('button','park-link',t('Drive from this stop','从这一站出发'));
+      park.id = 'park-here';
+      park.onclick = () => {
+        panel.close();
+        activities?.reset();
+        car.reset(stop.parkX,stop.parkZ);
+        setDriving(true);
+        stage.scrollIntoView({block:'center',behavior:reduced.matches ? 'instant':'smooth'});
+      };
+      body.append(park);
+      activities?.addPanelActions(stop,body);
+    }
+    if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
+    const selectedTab = workId && body.querySelector('[role="tab"][aria-selected="true"]');
+    (selectedTab || $('#close')).focus({ preventScroll: true });
+  }
+  function openWork(workId) {
+    const stop = stops.find(s => s.workIds?.includes(workId));
+    if (stop) openStop(stop, workId);
+  }
+  function readHash() {
+    if (location.hash.startsWith('#work-')) openWork(location.hash.slice(6));
+    else activities?.openHash(location.hash);
+  }
+  if (createRoom) {
+    panel.addEventListener('close', () => {
+      if (!panel.open && location.hash.startsWith('#work-')) {
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+    });
+    // Let real links handle history, copying, and opening a work in a new tab.
+    document.querySelectorAll('[data-campus-work]').forEach(link => {
+      link.addEventListener('click', event => {
+        if (link.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          openWork(link.dataset.campusWork);
+        }
+      });
+    });
+    window.addEventListener('hashchange', event => {
+      if (panel.open && new URL(event.oldURL).hash.startsWith('#work-')) panel.close();
+      readHash();
+    });
+  }
+  document.querySelectorAll('[data-stop]').forEach(button =>
+    button.addEventListener('click',() => openStop(stops.find(s => s.id === button.dataset.stop))));
+  $('#close').onclick = () => panel.close();
+  panel.addEventListener('click',e => {
+    const b = panel.getBoundingClientRect();
+    if (e.target === panel && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) panel.close();
+  });
+  $('#enter-stop').onclick = () => openStop(nearStop);
+  function selectDistrict(value) {
+    district = value;
+    document.querySelectorAll('[data-district]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.district === district));
+    });
+    document.querySelectorAll('.ticket').forEach(button => {
+      const stop = stops.find(item => item.id === button.dataset.stop);
+      button.hidden = value !== 'all' && stop.district !== value;
+    });
+  }
+  for (const button of document.querySelectorAll('button[data-district]')) {
+    button.addEventListener('click', () => {
+      setDriving(false);
+      selectDistrict(button.dataset.district);
+      requestedView = button.dataset.district;
+      button.focus({preventScroll:true});
+    });
+  }
+
+  function setDriving(value) {
+    if (!car || driving === value) return;
+    clearInput(); driving = value;
+    explorer?.resetInput();
+    if (value) selectDistrict('all');
+    stage.classList.toggle('driving',value);
+    $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
+    if (!value) {
+      activities?.stopMouse();
+      $('#enter-stop').hidden = true; nearStop = null;
+      explorer?.setView(car.root.position.x,car.root.position.z,2.6);
+      requestedView = campus ? 'all' : null; activePreset = null;
+      driveLabel(Math.hypot(car.root.position.x-stops[0].parkX,car.root.position.z-stops[0].parkZ)<1);
+    }
+    (value ? $('#overview') : $('#drive')).focus({preventScroll:true});
+    // Keep the stage in view when the driver starts from a scrolled mobile screen.
+    if (value && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'nearest'});
+  }
+  $('#drive').onclick = () => setDriving(true);
+  $('#overview').onclick = () => setDriving(false);
+  $('#reset').onclick = () => {
+    clearInput(); activities?.reset(); car?.reset(); driveLabel(true);
+    selectDistrict('all');
+    requestedView = 'landing';
+    $('#status').textContent = t('Car returned to the starting line.','小车已回到起点。');
+  };
+  $('#audio').onclick = async () => {
+    try {
+      if (!context) {
+        context = new AudioContext();
+        oscillator = context.createOscillator(); oscillator.type = 'triangle';
+        gain = context.createGain(); gain.gain.value = 0;
+        oscillator.connect(gain).connect(context.destination); oscillator.start();
+      }
+      await context.resume(); sound = !sound;
+      $('#audio').setAttribute('aria-pressed',String(sound));
+      if (!sound) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+    } catch { $('#audio').disabled = true; }
+  };
+  window.addEventListener('keydown',e => {
+    if (panel.open || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
+    if (campus && e.code === 'KeyM' && car && !e.repeat) {
+      e.preventDefault();
+      setDriving(!driving);
+      return;
+    }
+    if (e.code === 'Escape') { setDriving(false); return; }
+    if (!car) return;
+    if (e.code === 'KeyE' && driving && !e.repeat) { openStop(nearStop); return; }
+    if (!modes[e.code] || (!driving && (e.code === 'Space' || e.target.closest('.tickets,.map-controls,nav,dialog')))) return;
+    if (e.code === 'Space' && e.target.closest('button') && e.target !== $('#overview')) return;
+    e.preventDefault();
+    if (!driving) setDriving(true);
+    activities?.takeOver();
+    keys.add(e.code);
+  });
+  window.addEventListener('keyup',e => keys.delete(e.code));
+  window.addEventListener('blur',() => { clearInput(); activities?.stopMouse(); });
+  document.addEventListener('visibilitychange',() => {
+    clearInput();
+    if (document.hidden) activities?.stopMouse();
+    if (document.hidden && gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+  });
+  for (const button of document.querySelectorAll('[data-control]')) {
+    button.addEventListener('pointerdown',e => {
+      e.preventDefault(); activities?.takeOver(); button.setPointerCapture(e.pointerId); touchKeys.add(button.dataset.control);
+    });
+    const release = () => touchKeys.delete(button.dataset.control);
+    button.addEventListener('pointerup',release); button.addEventListener('lostpointercapture',release);
+  }
+
+  function fallback() {
+    activities?.dispose(); activities = null;
+    delete mount.dataset.ready;
+    renderer?.setAnimationLoop(null); mount.replaceChildren(); $('#pins').replaceChildren();
+    stage.classList.remove('driving'); stage.classList.add('static-mode');
+    $('.drive-hud').hidden = $('.touch').hidden = $('.scene-tools').hidden = $('#enter-stop').hidden = true;
+    car = null; driving = false; clearInput();
+    $('#drive').textContent = t('Explore destinations ↓','浏览岛上目的地 ↓');
+    $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };
+    $('.map-tag').textContent = t('Illustrated map','海岛地图');
+  }
+  function init() {
+    renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.setAttribute('aria-hidden','true');
+    renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
+    mount.append(renderer.domElement);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color('#89cabc');
+    scene.add(new THREE.HemisphereLight(0xfff7e5,0xffcd9c,1.63));
+    const sun = new THREE.DirectionalLight(0xffeed7,2.15);
+    sun.position.set(-90,155,94); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+    Object.assign(sun.shadow.camera,{left:-136,right:136,top:115,bottom:-115,near:1,far:390});
+    sun.shadow.normalBias = .025; sun.shadow.bias = -.00021;
+    scene.add(sun, sun.target);
+    let shadowX = Infinity, shadowZ = Infinity, shadowSpan = 0;
+    function updateCampusLight() {
+      const span = Math.min(263, Math.max(32, viewW*.78));
+      const snap = Math.max(1,span/15);
+      const x = Math.round(center.x/snap)*snap, z = Math.round(center.z/snap)*snap;
+      if (Math.abs(span-shadowSpan) < 1 && x === shadowX && z === shadowZ) return;
+      sun.position.set(x-125,235,z+115); sun.target.position.set(x,0,z);
+      Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,far:630});
+      sun.shadow.camera.updateProjectionMatrix();
+      shadowX=x; shadowZ=z; shadowSpan=span;
+    }
+    const points = landContours.flat();
+    const xsWorld = points.map(p => p[0]), zsWorld = points.map(p => p[1]);
+    const bounds = { left: Math.min(...xsWorld)-5, right: Math.max(...xsWorld)+5,
+      top: Math.min(...zsWorld)-5, bottom: Math.max(...zsWorld)+5 };
+    const world = buildWorld(scene);
+    car = createCar(scene,world.obstacles,canDriveOnLand,stops[0]);
+    const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,700);
+    const wideView = new THREE.Vector3(14,34,46).normalize().multiplyScalar(235);
+    const portraitView = new THREE.Vector3(41,51,32).normalize().multiplyScalar(235);
+    const offset = wideView.clone();
+    const center = new THREE.Vector3(0,0,0);
+    const look = new THREE.Vector3();
+    const projected = new THREE.Vector3();
+    let width = 0, height = 0, viewW = 0, previous = 0;
+    let speedText = '', oldNear = null, elapsed = 0;
+    const pins = stops.map(s => {
+      const button = el('button','pin');
+      button.append(el('span','pin-number',s.number),el('span','pin-text',s[lang].short));
+      button.dataset.zone = s.district; button.dataset.stopId = s.id;
+      button.title = s[lang].name;
+      button.setAttribute('aria-label',s[lang].name + ' · ' + s[lang].category);
+      button.onclick = () => openStop(s); $('#pins').append(button);
+      return {button, stop:s, position:new THREE.Vector3(s.x,s.y,s.z)};
+    });
+    const radar = $('#mini-map');
+    const map = radar.getContext('2d');
+    const mapScale = Math.min(radar.width/(bounds.right-bounds.left),radar.height/(bounds.bottom-bounds.top));
+    const xs = x => radar.width/2 + (x-(bounds.left+bounds.right)/2)*mapScale;
+    const zs = z => radar.height/2 + (z-(bounds.top+bounds.bottom)/2)*mapScale;
+    const baseMap = document.createElement('canvas');
+    baseMap.width = radar.width; baseMap.height = radar.height;
+    const bg = baseMap.getContext('2d');
+    bg.fillStyle = '#83beb1'; bg.fillRect(0,0,radar.width,radar.height);
+    bg.fillStyle = '#e9e3c5';
+    function trace(ctx, points) {
+      ctx.beginPath();
+      points.forEach(([x,z],i) => i ? ctx.lineTo(xs(x),zs(z)) : ctx.moveTo(xs(x),zs(z)));
+    }
+    for (const contour of landContours) { trace(bg,contour); bg.closePath(); bg.fill(); }
+    bg.strokeStyle = '#92937b'; bg.lineWidth = 1.25;
+    for (const road of roads) { trace(bg,road); bg.stroke(); }
+    const zoneColors = { life: '#a5432c', campus: '#28654f', research: '#3e6078' };
+    for (const stop of stops) {
+      bg.fillStyle = zoneColors[stop.district] || '#244d46';
+      bg.beginPath(); bg.arc(xs(stop.x),zs(stop.z),2.15,0,Math.PI*2); bg.fill();
+    }
+    function drawPosition() {
+      map.drawImage(baseMap,0,0);
+      activities?.drawMap(map,xs,zs);
+      map.save();
+      map.translate(xs(car.root.position.x),zs(car.root.position.z)); map.rotate(-car.root.rotation.y);
+      map.beginPath(); map.moveTo(6,0); map.lineTo(-4,3.7); map.lineTo(-2,0); map.lineTo(-4,-3.7); map.closePath();
+      map.fillStyle='#e15529'; map.strokeStyle='#faf8ef'; map.lineWidth=1.1; map.fill(); map.stroke(); map.restore();
+    }
+    const miniPoint = (x,y) => [
+      (x-radar.width/2)/mapScale + (bounds.left+bounds.right)/2,
+      (y-radar.height/2)/mapScale + (bounds.top+bounds.bottom)/2,
+    ];
+    activities = createDriveActivities?.({ stage, mount, panel, lang, stops, geography,
+      car, world, scene, camera, renderer, radar, miniPoint,
+      startDriving() { if (panel.open) panel.close(); setDriving(true); },
+      clearInput,
+    });
+    const place = el('span','drive-place');
+    $('.drive-hud').append(place);
+    place.hidden = true;
+    let extent = 240;
+    function screenAxes(vector) {
+      const horizontal = Math.hypot(vector.x,vector.z);
+      const pitch = vector.y/vector.length();
+      return { rightX:vector.z/horizontal,rightZ:-vector.x/horizontal,
+        downX:vector.x/(horizontal*pitch),downZ:vector.z/(horizontal*pitch),pitch };
+    }
+    explorer = createExplorer(stage, {
+      bounds, maxZoom: campus ? 14 : 6,
+      isDriving: () => driving,
+      getFrame: () => ({width,height,spanX:viewW,...screenAxes(offset)}),
+      onChange() { requestedView = activePreset = null; if (district !== 'all') selectDistrict('all'); },
+      onFit() { selectDistrict('all'); requestedView = 'all'; }
+    });
+    const coastPoints = points;
+    function fit(points, vector, ratio, padding) {
+      const a = screenAxes(vector);
+      const forwardX = -a.rightZ, forwardZ = a.rightX;
+      let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+      for (const [x,z] of points) {
+        const across=x*a.rightX+z*a.rightZ;
+        const down=(x*forwardX+z*forwardZ)*a.pitch;
+        left=Math.min(left,across);right=Math.max(right,across);
+        top=Math.min(top,down-6);bottom=Math.max(bottom,down);
+      }
+      const midX=(left+right)/2, midZ=(top+bottom)/(2*a.pitch);
+      return {x:midX*a.rightX+midZ*forwardX,z:midX*a.rightZ+midZ*forwardZ,
+        span:Math.max(right-left+padding,(bottom-top+padding)*ratio)};
+    }
+    function frame(time) {
+      if (document.hidden) { previous = 0; return; }
+      const interval = driving ? 1000/61 : 1000/31;
+      if (previous && time-previous < interval) return;
+      const dt = previous ? Math.min(.08,(time-previous)/1000) : 1/60;
+      previous = time; elapsed += dt;
+      const w = mount.clientWidth, h = mount.clientHeight;
+      if (!w || !h) return;
+      const resized = w !== width || h !== height;
+      if (resized) { width=w; height=h; renderer.setSize(w,h,false); }
+      const ratio = w/h;
+      const portraitMap = window.innerWidth <= 700 && ratio < 1.5;
+      const atlasAngle = portraitMap ? portraitView : wideView;
+      if (resized || requestedView) {
+        const full = fit(coastPoints,atlasAngle,ratio,15);
+        extent = full.span;
+        if (requestedView || (resized && activePreset)) {
+          const key = requestedView || activePreset;
+          activePreset = key; requestedView = null;
+          if (key === 'landing' && (!campus || portraitMap)) {
+            const openingSpan = portraitMap ? landing.portrait : Math.max(landing.width,landing.height*ratio);
+            explorer.setView(landing.x,landing.z,full.span/openingSpan);
+          } else {
+            const region = (key === 'all' || key === 'landing') ? full : fit(stops.filter(s=>s.district===key)
+              .map(s=>[s.x,s.z]),atlasAngle,ratio,35);
+            explorer.setView(region.x,region.z,full.span/region.span);
+          }
+        }
+      }
+      const overviewWidth = extent/explorer.view.zoom;
+      const parked = driving && nearStop && Math.abs(car.speed) < 2;
+      const goalW = driving ? Math.max(22,(parked ? 19 : 16)*ratio) : overviewWidth;
+      const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
+      viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
+      const paused = panel.open || activities?.hasModal();
+      const controls = driving && !paused && activities ? activities.controls(dt) : {};
+      if (driving && !paused) {
+        for (const k of keys) controls[modes[k]] = true;
+        for (const k of touchKeys) controls[k] = true;
+      }
+      if (!paused && (driving || car.speed)) car.update(dt,controls);
+      if (driving && !paused) activities?.update(dt);
+      look.set(explorer.view.x,0,explorer.view.z);
+      if (driving) {
+        look.copy(car.root.position);
+        if (parked) {
+          look.x = THREE.MathUtils.lerp(look.x,nearStop.x,.30);
+          look.z = THREE.MathUtils.lerp(look.z,nearStop.z,.36);
+          look.y = 1.4;
+        }
+      }
+      center.lerp(look,blend);
+      offset.lerp(driving ? wideView : atlasAngle,blend);
+      camera.position.copy(center).add(offset); camera.lookAt(center);
+      const viewH = viewW/ratio;
+      Object.assign(camera,{left:-viewW*.5,right:viewW*.5,top:viewH*.50,bottom:-viewH*.50});
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      if (!reduced.matches) world.animate(elapsed,dt);
+      if (campus) updateCampusLight();
+      renderer.render(scene,camera);
+      for (const pin of pins) {
+        projected.copy(pin.position).project(camera);
+        const x = (projected.x+1)*w/2, y = (1-projected.y)*h/2;
+        pin.button.hidden = (!driving && district !== 'all' && district !== pin.stop.district) || x < 20 || x > w-20 || y < 24 || y > h-28;
+        pin.button.style.left = x.toFixed(1)+'px'; pin.button.style.top = y.toFixed(1)+'px';
+      }
+      if (driving) {
+        drawPosition();
+        const position = car.root.position;
+        const nearby = scenicStops.find(s => Math.hypot(position.x-s.x,position.z-s.z)<(s.radius || 11));
+        let placeName = nearby?.[lang];
+        if (campus && !placeName) {
+          let closest = stops[0], shortest = Infinity;
+          for (const stop of stops) {
+            const distance = Math.hypot(position.x-stop.parkX,position.z-stop.parkZ);
+            if (distance < shortest) { closest = stop; shortest = distance; }
+          }
+          placeName = closest[lang].short + t(' vicinity','一带');
+        }
+        place.hidden = !placeName;
+        if (placeName && place.textContent !== placeName) place.textContent = placeName;
+        let best = 4.8; nearStop = null;
+        for (const s of stops) {
+          const d = Math.min(Math.hypot(position.x-s.x, position.z-s.z),
+            Math.hypot(position.x-s.parkX, position.z-s.parkZ));
+          if (d < best) { best = d; nearStop = s; }
+        }
+        const action = $('#enter-stop');
+        action.hidden = !nearStop;
+        if (nearStop && oldNear !== nearStop) action.textContent = '[E]  ' + t('Visit ','参观') + nearStop[lang].name;
+        oldNear = nearStop;
+        const value = Math.round(Math.abs(car.speed)*3.6) + ' km/h';
+        if (value !== speedText) { $('#speed').textContent = value; speedText = value; }
+      }
+      if (sound && !document.hidden) {
+        const at = context.currentTime;
+        oscillator.frequency.setTargetAtTime(37 + Math.abs(car.speed)*6,at,.065);
+        gain.gain.setTargetAtTime(driving && !paused ? .029 : 0,at,.08);
+      }
+    }
+    mount.dataset.ready = 'true';
+    frame(0);
+    renderer.setAnimationLoop(frame);
+  }
+  try { init(); } catch (error) { console.warn('Interactive atlas could not start.',error); fallback(); }
+  readHash();
+}

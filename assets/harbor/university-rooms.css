@@ -1,0 +1,36 @@
+.uni-room {
+  margin: 1.15rem 0 1rem;
+  --room-accent: #44634e;
+}
+.s-studio .uni-room { --room-accent: #355d69; }
+.uni-room-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  border-bottom: 1px solid #bdc6b8;
+}
+.uni-room-tab {
+  flex: 0 1 auto;
+  min-height: 42px;
+  margin-bottom: -1px;
+  padding: .55rem .65rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--quiet);
+  background: transparent;
+  font: 600 13px/1.3 var(--sans);
+  text-align: start;
+}
+.uni-room-tab[aria-selected="true"] { border-color: var(--room-accent); color: var(--room-accent); }
+.uni-room-tab:hover { background: #e9ebe1; }
+.uni-room-tab:focus-visible, .uni-room-panel:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
+.uni-room-panel { padding: 1.05rem 0 .4rem; }
+.uni-work-heading small { color: var(--room-accent); font: 600 11px/1.45 var(--sans); }
+.uni-work-heading h3 { margin: .2rem 0 .55rem; font: 700 clamp(19px, 3vw, 24px)/1.25 var(--serif); }
+.uni-work-intro { margin: 0 0 .9rem; color: var(--quiet); font: 400 14px/1.65 var(--sans); }
+.uni-room-invite { padding: 10px 14px; }
+.uni-room-invite p { margin-top: 0; }
+@media (max-width: 430px) {
+  .uni-room-tabs { gap: 2px; }
+  .uni-room-tab { padding-inline: .42rem; font-size: 12px; }
+}

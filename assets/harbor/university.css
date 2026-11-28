@@ -1,0 +1,219 @@
+.university {
+  --paper: #f7f4e9;
+  --ink: #1d3933;
+  --quiet: #52635a;
+  --line: #c5c6b5;
+  --orange: #ad442b;
+  --campus: #87ad8e;
+  --research: #8db5c3;
+  --life: #e5b06c;
+  --gutter: clamp(19px, 4.5vw, 84px);
+  --serif: Georgia, "Songti SC", SimSun, "Noto Serif CJK SC", serif;
+}
+.university .mast, .university main, .university footer { max-width: 1790px }
+.university .mast { min-height: 54px }
+.university .brand { gap: 11px }
+.university .atlas-mark {
+  display: grid; place-items: center; width: 27px; height: 29px;
+  border-radius: 4px; background: var(--ink); color: var(--paper);
+}
+.atlas-mark svg { width: 18px; height: 18px; stroke-width: 1.5 }
+.university .brand b { font-size: 24px; letter-spacing: -.07em }
+.university .wordmark { font-size: 11px; font-weight: 450; letter-spacing: .015em }
+.university .toplinks { gap: clamp(14px, 1.8vw, 30px); font-size: 12px }
+.university .lang {
+  display: grid; place-items: center; min-width: 37px; min-height: 29px;
+  border: 1px solid #b9bcad; border-radius: 4px;
+}
+.university .intro { margin: clamp(19px, 2vw, 33px) 0 clamp(18px, 1.65vw, 27px); gap: 22px }
+.island-period {
+  display: flex; align-items: center; gap: 10px; color: var(--quiet);
+  font: 600 11px/1.3 var(--sans); letter-spacing: .045em;
+}
+.island-period span { width: 23px; height: 1px; background: #9caa97 }
+.island-period time { font: 500 10px/1 var(--mono); letter-spacing: .03em }
+.university .intro h1 {
+  display: flex; align-items: baseline; gap: clamp(12px, 1.4vw, 25px);
+  margin: 5px 0 6px; font: 700 clamp(40px, 4.8vw, 82px)/1.12 var(--serif); letter-spacing: -.065em;
+}
+html[lang="zh-CN"] .university .intro h1 { font-weight: 750; letter-spacing: -.045em }
+html .university .intro h1 em {
+  font: italic 400 clamp(20px, 2.45vw, 42px)/1.1 var(--serif);
+  letter-spacing: -.062em; color: #71806c; white-space: nowrap;
+}
+html[lang="en"] .university .intro h1 em { font-style: normal; letter-spacing: 0; font-size: .46em }
+.university .intro p { margin: 0; max-width: 72ch; font-size: clamp(12px, 1vw, 15px); line-height: 1.65 }
+.university .primary {
+  padding: 13px 19px; border-radius: 5px; border: 1px solid #953a27;
+  background: var(--orange); color: #fff9eb; font-size: 14px; gap: 9px;
+}
+.university .primary:hover { background: #933822 }
+.university .primary svg:first-child { width: 20px; height: 20px }
+.island-actions { display:flex; align-items:center; gap:13px; flex:none }
+.hunt-shortcut { border:1px solid #aab1a1; background:transparent; color:var(--ink); border-radius:5px; padding:12px 14px; font:600 13px var(--sans); cursor:pointer }
+.hunt-shortcut:hover { background:#ebe9dc; border-color:var(--ink) }
+.island-actions [hidden] { display:none }
+.drive-guide .rmb-tip { padding-right:6px; border-right:1px solid #aeb5a6 }
+#island-destination {
+  position:absolute; z-index:2; top:12px; left:12px; max-width:min(186px,43%);
+  color:var(--ink); background:var(--paper); border:1px solid #859b8d; border-radius:5px;
+  padding:5px 7px; min-height:35px; font:600 12px var(--sans); cursor:pointer
+}
+.driving #island-destination, .static-mode #island-destination { display:none }
+@media (pointer:coarse) { .map-tag .context-hint { display:none } }
+.university .stage:not(.driving) .uni-route-stack:has(.uni-mouse-status[data-state="invalid"]:not([hidden])) {
+  display:grid; position:absolute; z-index:3; left:12px; bottom:48px; pointer-events:none
+}
+.university .stage:not(.driving) .uni-route-card { display:none }
+@media (max-width:700px) {
+  .island-actions { flex-direction:column-reverse; align-items:stretch; gap:5px }
+  .hunt-shortcut { font-size:11px; padding:7px 9px }
+}
+.university .atlas-sheet {
+  border: 1px solid #98a496; border-radius: 6px; background: #d5dfcb;
+  box-shadow: 0 2px 0 #c4c8b9;
+}
+.university .district-nav {
+  min-height: 41px; padding: 4px 10px; gap: 5px; background: #efeee2;
+  border-bottom: 1px solid #a5b5a5;
+}
+.university .district-nav button { border-radius: 4px; padding-inline: 13px; height: 30px; font-size: 12px }
+.university .district-nav button i, .university .pin:before { background: var(--badge); border-radius: 2px }
+.university [data-district="life"], .university [data-zone="life"], .university .d-life,
+.university .s-home, .university .s-grill, .university .s-fish { --badge: var(--life) }
+.university [data-district="campus"], .university [data-zone="campus"], .university .d-campus,
+.university .s-center, .university .s-library, .university .s-teaching { --badge: var(--campus) }
+.university [data-district="research"], .university [data-zone="research"], .university .d-research,
+.university .s-studio { --badge: var(--research) }
+.map-edition { margin-left: auto; padding-inline: 7px; color: var(--quiet); font: 11px var(--sans) }
+.university .stage { height: clamp(390px, 65svh, 880px); background: #83c8bc }
+.university .scene { background: #83c8bc url(university-view.webp) center center/cover no-repeat }
+.university .pin {
+  border-color: #284339; border-radius: 3px; padding: 3px 6px;
+  box-shadow: 0 2px 0 #274438b3; background: #faf6e8;
+}
+.university .pin .pin-text { max-width: 106px; font-weight: 650 }
+.university .pin:after { height: 7px }
+.university .map-controls { border-radius: 5px; box-shadow: 0 1px 3px #37543d22 }
+.university .scene-tools button, .university .drive-hud button { border-radius: 5px }
+.university .map-tag { letter-spacing: .04em }
+.university .drive-guide { display: none }
+.university:has(.stage.driving) { overflow: hidden }
+.university .stage.driving {
+  position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%;
+  height: 100dvh; border-radius: 0; overscroll-behavior: none; touch-action: none;
+}
+.university .stage.driving .drive-hud {
+  top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
+}
+.university .drive-hud button { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 7px 10px }
+.university #speed, .university .drive-place { white-space: nowrap }
+.university .drive-hud kbd, .drive-guide kbd {
+  color: var(--ink); font: 10px/1.1 var(--mono); background: #faf8ee; padding: 3px 5px;
+  border: 1px solid #aeb5a6; border-bottom-width: 2px; border-radius: 3px;
+}
+.university .drive-hud kbd { margin-left: 3px }
+.university .stage.driving .drive-guide {
+  position: absolute; z-index: 2; display: flex; align-items: center; gap: 6px;
+  bottom: max(14px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left));
+  margin: 0; padding: 7px 10px; background: #f7f4e9ed; border: 1px solid #68847375;
+  border-radius: 5px; font: 11px var(--sans); pointer-events: none;
+}
+.drive-guide span + kbd { margin-left: 6px }
+.university .stage.driving #mini-map {
+  width: clamp(130px, 14vw, 210px); top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right)); border: 2px solid var(--paper); outline: 1px solid #476350;
+  border-radius: 4px;
+}
+.university .interact { padding: 10px 17px; border-radius: 5px; background: var(--ink); color: white }
+.university .dock { padding-top: 27px }
+.university .dock header { margin-bottom: 11px }
+.university .dock h2 { font-family: var(--serif); font-size: clamp(20px, 1.8vw, 29px); letter-spacing: -.035em }
+.university .dock-hint { display: flex; align-items: center; gap: 6px; font-family: var(--sans); font-size: 11px }
+.university .dock-hint svg { width: 12px; height: 12px; transform: rotate(90deg) }
+.university .tickets { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 18px; border-block: 1px solid var(--line) }
+.university .ticket { padding: 13px 2px; background: transparent; border: none; border-radius: 0; align-items: flex-start; gap: 9px }
+.university .ticket:hover { background: #eeecdf }
+.university .station-number {
+  width: 23px; height: 23px; margin-top: 2px; border-radius: 4px; border-color: #52654d5e;
+  background: var(--badge, var(--campus)); color: var(--ink); font: 650 11px var(--mono); letter-spacing: -.05em;
+}
+.university .ticket-info { gap: 4px }
+.university .ticket-info small { color: var(--quiet); font: 10px/1.2 var(--sans) }
+.university .ticket-info b { font-size: clamp(13px, 1.12vw, 18px); overflow-wrap: anywhere }
+.university .artifact { font: 11px/1.4 var(--sans) }
+.university .ticket-arrow { opacity: .75 }
+.work-index { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px 25px; margin-top: 17px }
+.work-index h3 { margin: 0; font: 650 14px var(--serif) }
+.work-index dl { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; min-width: 0 }
+.work-group { display: flex; gap: 10px; align-items: baseline; min-width: 0; font: 12px/1.5 var(--sans) }
+.work-group dt { color: var(--quiet); flex: none }
+.work-group dd { display: flex; flex-wrap: wrap; gap: 0 13px; margin: 0; min-width: 0 }
+.work-index a { padding: 4px 0; text-decoration: underline; text-underline-offset: .26em; text-decoration-color: #9bab9b }
+.work-index a:hover { color: var(--orange); text-decoration-color: currentColor }
+.university footer { min-height: 65px; padding-block: 14px }
+.university footer svg { width: 12px; height: 12px }
+.university #panel { border-radius: 8px }
+.university .panel-head { background: #efeee2 }
+.university .panel-head .eyebrow { letter-spacing: .04em; font: 600 12px var(--sans) }
+.university .panel-head svg { width: 16px; height: 16px }
+.text-stops details { padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.6 }
+.text-stops a { text-decoration: underline; margin-right: 12px }
+
+@media (max-width: 1020px) {
+  .university .tickets { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 700px) {
+  .university { --gutter: clamp(12px, 3.9vw, 23px) }
+  .university .mast { min-height: 49px }
+  .university .brand { gap: 8px }
+  .university .brand b { font-size: 22px }
+  .university .brand .wordmark, .university .brand .brand-rule { display: none }
+  .university .atlas-mark { width: 23px; height: 25px }
+  .university .toplinks { gap: 13px; font-size: 11px }
+  .university .lang { min-width: 30px; min-height: 27px }
+  .university .intro { display: grid; grid-template-columns: 1fr auto; gap: 9px; align-items: center; margin: 18px 0 14px }
+  .island-period { gap: 7px; font-size: 10px }
+  .island-period span { width: 14px }.island-period time { font-size: 9px }
+  .university .intro h1 { font-size: clamp(36px, 8vw, 51px); margin: 3px 0 5px; gap: 9px }
+  html .university .intro h1 em { display: none }
+  .university .intro p { font-size: 12px; line-height: 1.55 }
+  .university .primary { padding: 9px 11px; font-size: 12px; gap: 5px }
+  .university .primary svg:first-child { width: 16px; height: 16px }
+  .university .district-nav { min-height: 37px; padding: 3px 5px; gap: 2px }
+  .university .district-nav button { height: 29px; padding-inline: 8px; gap: 5px; font-size: 11px }
+  .university .district-nav .map-edition { padding: 0 3px; font-size: 9px }
+  .university .district-nav .map-edition span { display: none }
+  .university .stage { height: clamp(360px, 59svh, 630px) }
+  .university .stage.driving { height: 100dvh }
+  .university .pin { min-width: 23px; min-height: 20px; padding: 2px 4px }
+  .university .stage.driving .pin .pin-text { display: block; max-width: 110px; font-size: 10px }
+  .university .stage.driving #mini-map { width: clamp(104px, 25vw, 146px); right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)) }
+  .university .stage.driving .drive-hud { left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)) }
+  .university .drive-hud button { min-height: 32px }
+  .university .drive-hud kbd { display: none }
+  .university .stage.driving .drive-guide { display: none }
+  .university .touch { bottom: max(17px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)) }
+  .university .touch button { width: clamp(42px, 12vw, 55px); height: clamp(42px, 12vw, 55px); border-radius: 11px }
+  .university .dock { padding-top: 21px }
+  .university .dock h2 { font-size: 20px }
+  .university .dock-hint { font-size: 10px }
+  .university .tickets { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px }
+  .university .ticket { padding: 11px 0; gap: 7px }
+  .university .ticket-info b { font-size: 13px }
+  .university .ticket-info small { font-size: 9px }
+  .university .ticket-info .artifact { font-size: 10px }
+  .work-index { display: grid }
+  .work-index dl { display: grid; gap: 4px }
+  .university footer { min-height: 48px }
+}
+@media (pointer: coarse) {
+  .university .stage.driving .drive-guide, .university .drive-hud kbd { display: none }
+  .university .interact { bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px)) }
+  .university .stage.driving .scene-tools { left: max(12px, env(safe-area-inset-left)); top: max(58px, calc(env(safe-area-inset-top) + 48px)) }
+}
+@media (max-width: 375px) {
+  .university .intro { grid-template-columns: 1fr }
+  .university .primary { justify-self: start }
+  html[lang="en"] .university .map-edition { display: none }
+}
