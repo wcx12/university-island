@@ -98,7 +98,9 @@ export function createMouseDriver(car, obstacles = []) {
       return {brake:true};
     }
 
-    const aim = pointAt(Math.min(length, along+2.3+speed*.22));
+    // A pedestrian can turn tightly around a car door, a counter or a grill table.
+    const lookahead = car.mode === 'walk' ? .40+speed*.04 : 2.3+speed*.22;
+    const aim = pointAt(Math.min(length, along+lookahead));
     const desired = Math.atan2(z-aim[1], aim[0]-x);
     const forwardAngle = angleDifference(car.root.rotation.y,desired);
     if (car.mode === 'walk' || car.mode === 'bike') {

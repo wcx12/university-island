@@ -91,16 +91,19 @@ function studentBody() {
 }
 
 function arm(side, riding) {
-  const arm = new THREE.Group();
+  const shoulder = new THREE.Group(), forearm = new THREE.Group();
   const elbow = riding ? [.155,-.253,side*.04] : [-.041,-.272,side*.034];
   const palm = riding ? [.392,-.299,side*.036] : [.048,-.444,side*.047];
-  rod(arm,jacket,[0,0,0],elbow,.098);
-  piece(arm,round,jacket,...elbow,.089,.089,.089);
-  rod(arm,jade,elbow,palm,.074);
-  piece(arm,round,skin,...palm,.069,.074,.064);
-  batchStatic(arm);
-  arm.position.set(-.003,.523,side*.217);
-  return arm;
+  const wrist = palm.map((v,i)=>v-elbow[i]);
+  rod(shoulder,jacket,[0,0,0],elbow,.098);
+  piece(shoulder,round,jacket,...elbow,.089,.089,.089);
+  rod(forearm,jade,[0,0,0],wrist,.074);
+  piece(forearm,round,skin,...wrist,.069,.074,.064);
+  batchStatic(shoulder); batchStatic(forearm);
+  forearm.position.set(...elbow);
+  shoulder.add(forearm);
+  shoulder.position.set(-.003,.523,side*.217);
+  return {shoulder,forearm};
 }
 
 const thighLength = .44, shinLength = .44;
@@ -130,7 +133,7 @@ function poseLeg({thigh,shin,shoe}, dx, dy, footAngle = 0) {
 function student(riding) {
   const hips=new THREE.Group(), body=studentBody();
   const arms=[arm(-1,riding),arm(1,riding)], legs=[leg(-1),leg(1)];
-  body.add(...arms);
+  body.add(...arms.map(a=>a.shoulder));
   hips.add(body,...legs.map(l=>l.thigh));
   return {hips,body,arms,legs};
 }
@@ -216,20 +219,22 @@ export function createTravelModels() {
   walk.scale.setScalar(1.14); bike.scale.setScalar(1.14);
   let stride=0, gait=0, crank=-.53, roll=0, steerAngle=0;
 
-  function animate(mode, dt, speed, steer=0) {
+  function animate(mode, dt, speed, steer=0, reach=0) {
     if (mode==='walk') {
       gait=THREE.MathUtils.damp(gait, Math.min(1,Math.abs(speed)/1.25),11,dt);
       stride+=Math.PI*2*speed*dt/1.45;
-      const hipY=.927+.014*gait*Math.cos(2*stride);
+      const hipY=.927+.014*gait*Math.cos(2*stride)-.06*reach;
       walker.hips.position.y=hipY;
       walker.body.rotation.x=.04*gait*Math.sin(stride);
-      walker.body.rotation.z=-.046*gait;
+      walker.body.rotation.z=-.046*gait-.16*reach;
       for (let i=0;i<2;i++) {
         const angle=stride+i*Math.PI;
         const forward=Math.sin(angle)*gait;
         const lift=Math.max(0,Math.cos(angle))**1.8*gait;
         poseLeg(walker.legs[i],-.014+.232*forward,.096+.14*lift-hipY,.13*lift);
-        walker.arms[i].rotation.z=-.47*forward;
+        const workingArm = i===1;
+        walker.arms[i].shoulder.rotation.z=-.47*forward+(workingArm ? .99 : .18)*reach;
+        walker.arms[i].forearm.rotation.z=(workingArm ? .25 : .10)*reach;
       }
     } else if (mode==='bike') {
       steerAngle=THREE.MathUtils.damp(steerAngle,steer,12,dt);

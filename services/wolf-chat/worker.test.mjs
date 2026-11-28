@@ -60,6 +60,23 @@ test('preflight and unavailable credentials send no upstream requests', async ()
   assert.equal((await handleChat(post(dialogue,source,url),{})).status, 503);
 });
 
+test('locates a walking companion in the current place in either language', async () => {
+  const scenes = [
+    ['fish','麻辣渔夫','Mala Yufu'], ['north-lake','北湖边','North Lake'],
+    ['teaching','教学楼前','the teaching building'], ['studio','研究工作室','research studio'],
+    ['trail','大学岛的小路上','a path on University Island'],
+  ];
+  for (const [stopId,zh,en] of scenes) {
+    for (const [lang,phrase] of [['zh',zh], ['en',en]]) {
+      const response = await handleChat(post({...dialogue,lang,stopId}), environment, async (_url,options) => {
+        assert.ok(JSON.parse(options.body).messages[0].content.split('\n')[0].includes(phrase));
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'OK'}}]});
+      });
+      assert.equal(response.status,200);
+    }
+  }
+});
+
 test('forwards every valid turn from the same address on the same day', async () => {
   let calls = 0;
   for (let index = 0; index < 101; index++) {

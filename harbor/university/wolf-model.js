@@ -143,37 +143,57 @@ function makeHead() {
   return head;
 }
 
+const thighLength = .445, shinLength = .302;
+function makeLeg(side) {
+  const hip = new THREE.Group(), knee = new THREE.Group(), shoe = new THREE.Group();
+  const trousers = '#c8c6ce';
+  // Overlapping trouser cuffs keep the knee covered as the shin swings back.
+  tailored(hip,[[side*.012,-.482,.009,.166,.155],[side*.012,-.447,.009,.172,.163],
+    [side*.014,-.312,.002,.182,.16],[0,-.117,-.003,.179,.172],[0,.058,-.007,.151,.158]],trousers);
+  tailored(knee,[[0,-.314,0,.142,.139],[side*.017,-.232,.004,.168,.157],
+    [side*.016,-.102,-.012,.154,.153],[side*.012,-.002,.009,.171,.162],[side*.012,.064,.009,.153,.145]],trousers);
+  const fold=relief(knee,[[-.115,.040],[.107,.012],[.142,-.022],[.007,-.010]],
+    .011,'#a5a2b1',0,-.230,.156);
+  fold.rotation.z=side*.15;
+  const pocket = new THREE.Group();
+  pocket.position.set(side*.13,-.307,.095);
+  pocket.rotation.y=side*.72;
+  hip.add(pocket);
+  tailored(pocket,[[0,-.119,0,.088,.056],[0,-.080,.013,.108,.064],
+    [0,.104,.012,.107,.064],[0,.136,.007,.107,.061]],'#b5b2c1');
+  relief(pocket,[[-.109,.125],[.111,.125],[.103,.058],[.006,.040],[-.100,.056]],
+    .024,'#d6d4db',0,0,.071);
+  box(pocket,.048,.087,.098,.022,.019,.008,'#9391a0');
+  tailored(shoe,[[0,-.121,.061,.165,.222],[0,-.069,.061,.172,.226]],'#d2cfd4');
+  tailored(shoe,[[0,-.072,.055,.166,.223],[0,-.021,.045,.158,.218],[0,.028,-.008,.143,.151]],charcoal);
+  box(shoe,0,-.008,.194,.204,.034,.094,'#424252');
+  for (const offset of [0,.038]) {
+    const lace=box(shoe,0,.014+offset*.19,.102-offset,.112,.012,.018,'#898794');
+    lace.rotation.z=side*.065;
+  }
+  for (const joint of [hip,knee,shoe]) batchStatic(joint);
+  hip.position.set(side*.19,.887,side*.037);
+  knee.position.y = -thighLength;
+  shoe.position.y = -shinLength;
+  hip.add(knee); knee.add(shoe);
+  return {hip,knee,shoe};
+}
+
+function placeFoot({hip,knee,shoe}, forward, lift, pelvisDrop) {
+  // Two-link inverse kinematics keeps the sole on the pavement during stance.
+  const down = thighLength + shinLength - lift - pelvisDrop;
+  const reach = Math.min(thighLength + shinLength, Math.hypot(forward, down));
+  const thighAngle = Math.atan2(forward,down) + Math.acos(THREE.MathUtils.clamp(
+    (thighLength**2 + reach**2 - shinLength**2) / (2*thighLength*reach), -1, 1));
+  const bend = Math.PI - Math.acos(THREE.MathUtils.clamp(
+    (thighLength**2 + shinLength**2 - reach**2) / (2*thighLength*shinLength), -1, 1));
+  hip.rotation.x = -thighAngle;
+  knee.rotation.x = bend;
+  shoe.rotation.x = thighAngle - bend - lift*.65;
+}
+
 function makeTorso() {
   const body = new THREE.Group();
-  const trousers='#c8c6ce', folded='#a5a2b1', soles='#d2cfd4';
-  for (const side of [-1, 1]) {
-    const x=side*.19, z=side*.037;
-    tailored(body,[[x,.128,z,.142,.139],[x+side*.017,.21,z+.004,.168,.157],
-      [x+side*.016,.34,z-.012,.154,.153],[x+side*.012,.44,z+.009,.172,.163],
-      [x+side*.014,.575,z+.002,.182,.16],[x,.77,z-.003,.179,.172],
-      [x,.945,z-.007,.151,.158]],trousers);
-    const fold=relief(body,[[-.115,.040],[.107,.012],[.142,-.022],[.007,-.010]],
-      .011,folded,x,.212,z+.156);
-    fold.rotation.z=side*.15;
-    const pocket = new THREE.Group();
-    pocket.position.set(x+side*.13,.58,z+.095);
-    pocket.rotation.y=side*.72;
-    body.add(pocket);
-    tailored(pocket,[[0,-.119,0,.088,.056],[0,-.080,.013,.108,.064],
-      [0,.104,.012,.107,.064],[0,.136,.007,.107,.061]],'#b5b2c1');
-    relief(pocket,[[-.109,.125],[.111,.125],[.103,.058],[.006,.040],[-.100,.056]],
-      .024,'#d6d4db',0,0,.071);
-    box(pocket,.048,.087,.098,.022,.019,.008,'#9391a0');
-    // Black uppers, grey toe cap and a pale, stepped sole.
-    tailored(body,[[x,.019,z+.061,.165,.222],[x,.071,z+.061,.172,.226]],soles);
-    tailored(body,[[x,.068,z+.055,.166,.223],[x,.119,z+.045,.158,.218],
-      [x,.168,z-.008,.143,.151]],charcoal);
-    box(body,x,.132,z+.194,.204,.034,.094,'#424252');
-    for (const offset of [0,.038]) {
-      const lace=box(body,x,.154+offset*.19,z+.102-offset,.112,.012,.018,'#898794');
-      lace.rotation.z=side*.065;
-    }
-  }
   tailored(body,[[-.008,.852,.001,.342,.212],[-.014,.892,.004,.375,.232],
     [-.013,1.011,.010,.366,.219],[.002,1.225,.003,.32,.193],
     [0,1.455,.012,.345,.206],[0,1.551,.006,.362,.171],
@@ -209,10 +229,8 @@ function makeArm(side) {
   const hand=part(lower,pebble,skin,0,-.332,.013);
   hand.scale.set(.084,.111,.094);
   part(lower,pebble,skin,side*-.062,-.321,.062).scale.set(.041,.057,.040);
-  if (side===1) {
-    batchStatic(upper);
-    batchStatic(lower);
-  }
+  batchStatic(upper);
+  batchStatic(lower);
   upper.position.set(side*.349,1.520,.010);
   lower.position.set(0,-.308,0);
   upper.add(lower);
@@ -226,11 +244,14 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   head.position.set(0,1.733,.013);
   head.rotation.y=-.06;
   const left = makeArm(-1), right = makeArm(1);
+  const pelvis = new THREE.Group(), shoulders = new THREE.Group();
+  const legs = [makeLeg(-1),makeLeg(1)];
   left.upper.rotation.set(-.12,0,-.11);
   left.lower.rotation.x=-.10;
-  body.add(left.upper);
   batchStatic(body);
-  wolf.add(body,head,right.upper);
+  shoulders.add(body,head,right.upper,left.upper);
+  pelvis.add(shoulders,...legs.map(leg => leg.hip));
+  wolf.add(pelvis);
   // Each encounter stands on its landmark's existing porch or paved terrace.
   const terrace = {home:.18,library:.37,center:.325,grill:.22}[stopId] ?? .019;
   wolf.position.set(x,terrace-.019,z);
@@ -243,23 +264,45 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   const aim = (x,y,z) => new THREE.Quaternion().setFromUnitVectors(down,new THREE.Vector3(x,y,z).normalize());
   const elbowLow=aim(.064,-.295,.037), elbowHigh=aim(.19,.18,.163);
   const handLow=aim(-.017,-.33,.023), handHigh=aim(-.176,.324,.179);
+  const elbowThinking=aim(.16,.14,.20), handThinking=aim(-.244,.271,.012);
   const wristWorld = new THREE.Quaternion();
   right.upper.quaternion.copy(elbowLow);
   right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
+  let stride = 0, gait = 0;
   return {
-    animate(elapsed) {
-      // Pause at the rim of the glasses before lowering the hand.
-      const phase=(elapsed+2.4)%10.8;
-      const gesture=THREE.MathUtils.smoothstep(phase,5.5,6.16)*
-        (1-THREE.MathUtils.smoothstep(phase,6.67,7.50));
-      const elbow=THREE.MathUtils.smoothstep(phase,5.43,6.11)*
-        (1-THREE.MathUtils.smoothstep(phase,6.73,7.52));
-      right.upper.quaternion.slerpQuaternions(elbowLow,elbowHigh,elbow);
-      wristWorld.slerpQuaternions(handLow,handHigh,gesture);
+    root:wolf,
+    animate(elapsed, dt=0, motion) {
+      const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false} = motion || {};
+      const seconds = Math.min(.12,Math.max(0,dt));
+      const velocity = Math.abs(speed);
+      gait = reducedMotion ? 0 : THREE.MathUtils.damp(gait, Math.min(1,velocity/1.45), 12, seconds);
+      if (!reducedMotion) stride = (stride + velocity*seconds*2*Math.PI/1.48) % (2*Math.PI);
+      const wave = Math.sin(stride) * gait;
+      const drop = gait*(.073-.012*Math.cos(2*stride));
+      pelvis.position.set(.018*wave,-drop,0);
+      shoulders.rotation.y=.082*wave;
+      for (let i=0;i<legs.length;i++) {
+        const angle = stride + i*Math.PI;
+        const lift = Math.max(0,Math.cos(angle))**1.6 * .157 * gait;
+        placeFoot(legs[i],.25*Math.sin(angle)*gait,lift,drop);
+      }
+      // The inspection render calls animate(elapsed) without a world controller.
+      const auto = motion == null;
+      const phase = auto ? ((elapsed+2.4)%10.8)-5.43 : gestureTime;
+      const envelope = THREE.MathUtils.smoothstep(phase,0,.64)*(1-THREE.MathUtils.smoothstep(phase,1.9,2.66));
+      const weight = reducedMotion ? 0 : envelope*(1-gait);
+      const think = gesture === 'think';
+      const armPose = auto || gesture === 'glasses' || think ? weight : 0;
+      right.upper.quaternion.slerpQuaternions(elbowLow,think ? elbowThinking : elbowHigh,armPose);
+      wristWorld.slerpQuaternions(handLow,think ? handThinking : handHigh,armPose);
       right.lower.quaternion.copy(right.upper.quaternion).invert().multiply(wristWorld);
-      head.rotation.x=.047*gesture + .014*Math.sin(elapsed*1.20);
-      head.rotation.z=.036*Math.sin(elapsed*.54);
-      head.rotation.y=-.06 + .063*Math.sin(elapsed*.43);
+      right.upper.rotateX(-.38*wave);
+      left.upper.rotation.x = -.12+.38*wave;
+      const scan = gesture === 'look' ? weight*Math.sin(gestureTime*2.18) : 0;
+      const breath = reducedMotion ? 0 : 1-gait;
+      head.rotation.x=(think ? .17 : .047)*armPose + .014*breath*Math.sin(elapsed*1.20);
+      head.rotation.z=(think ? -.10*weight : 0) + .036*breath*Math.sin(elapsed*.54);
+      head.rotation.y=-.06 + .063*breath*Math.sin(elapsed*.43) + .53*scan - .047*wave;
     },
   };
 }

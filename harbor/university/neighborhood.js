@@ -163,13 +163,11 @@ function barbecue(kit) {
   box(host,0,2.46,-.26,1.80,.67,.17,oxblood);
   sign(host,'等位取号',0,2.46,-.16,1.66,.54,cream,coal);
 
-  student(kit,g,5.51,-.12,-1.00,'#5a817e','#503e34','#cd956d',false);
-  const waiting = group(g,6.15,0,1.21,-1.12);
-  student(kit,waiting,0,0,0,'#c8874e','#4e423b','#d6a579',true);
-  box(waiting,.35,1.51,.45,.24,.22,.032,cream).rotation.z=-.22;
   block(g,-.42,-1.04,4.43,2.79);
   block(g,-5.75,-.14,.82,.50);
-  block(g,5.10,.62,1.43,.99);
+  block(g,4.24,.85,.67,.46);
+  // The grill is drawn by the live restaurant. Keep its street-facing edge free.
+  block(g,-4.10,3.20,1.72,.72);
 }
 
 function fishHouse(kit) {
@@ -198,6 +196,11 @@ function fishHouse(kit) {
   box(g,-.92,3.13,.55,6.30,.57,.19,indigo);
   sign(g,'麻 辣 渔 夫',-.92,3.13,.66,4.37,.50,foam,indigo);
   for(const x of [-4.54,2.51]) cyl(g,x,1.49,1.56,.075,.075,2.49,timber,8);
+  // The spice jars sit at the ordering window, separate from the table on the terrace.
+  const counter = group(g,-1.85,.28,1.04);
+  box(counter,0,.50,0,1.65,.92,.65,sea);
+  box(counter,0,1.02,0,1.80,.13,.81,'#bd995f');
+  sign(counter,'点 鱼',0,.62,.334,1.03,.41,foam,indigo);
   for(const x of [3.64,5.96]){
     box(g,x,1.54,-2.23,.14,2.49,.14,sea);
     box(g,x,1.36,.67,.14,2.11,.14,sea);
@@ -210,24 +213,8 @@ function fishHouse(kit) {
   for (const x of [-1.22,1.22]) box(meal,x,.62,0,.14,.65,1.05,sea);
   const pan = cyl(meal,0,1.19,.03,1.00,.88,.20,indigo,24);
   pan.scale.z*=.46;
-  const broth = cyl(meal,0,1.295,.03,.92,.92,.025,'#a7472b',24);
-  broth.scale.z*=.44;
   for (const x of [-1.02,1.02]) box(meal,x,1.22,.03,.24,.09,.19,indigo);
-  // Flattened fillet and a flared tail give the whole grilled fish its outline.
-  const tail = group(meal,-.56,1.35,.02);
-  tail.rotation.x=-Math.PI/2;
-  relief(kit,tail,[[0,-.04],[-.28,-.23],[-.22,0],[-.30,.22],[.02,.09]],.07,'#9b5939',0,0,0);
-  leaf(kit,meal,.005,1.37,.03,.67,.12,.22,'#dc994d');
-  leaf(kit,meal,.55,1.41,.025,.18,.12,.17,'#c88244');
-  leaf(kit,meal,.60,1.51,.09,.043,.025,.043,indigo);
-  for (const x of [-.33,-.09,.15]) {
-    beam(meal,[x-.05,1.469,.13],[x+.07,1.479,-.065],.024,'#995633');
-  }
-  for (const [x,z] of [[-.55,.23],[-.26,-.24],[.18,.28],[.55,-.18]]) {
-    const pepper = cyl(meal,x,1.33,z,.068,.068,.038,'#d85935',8);
-    pepper.scale.z*=.65;
-    box(meal,x+.15,1.344,z,.10,.043,.056,'#65975d').rotation.y=.48;
-  }
+  // The contents are separate moving meshes so map orders and leftovers can change.
   for (const [x,z] of [[-1.20,-.40],[1.18,.39]]) {
     cyl(meal,x,1.17,z,.19,.10,.18,foam,12);
     cyl(meal,x,1.267,z,.145,.145,.008,'#d9b992',12);
@@ -288,13 +275,9 @@ function discussionRoom(kit) {
   box(g,-2.13,2.48,-3.46,6.59,2.55,.26,timber);
   box(g,-2.13,2.48,-3.30,6.28,2.26,.09,green);
   box(g,-2.13,1.24,-3.22,6.63,.115,.30,ivory);
-  const graph=[[-4.44,2.49],[-3.70,3.18],[-2.67,2.73],[-2.94,1.86],[-1.63,1.99],[-.79,2.89]];
-  for (const [a,b] of [[0,1],[0,3],[1,2],[2,3],[2,4],[3,4],[4,5],[2,5]]) {
-    beam(g,[...graph[a],-3.20],[...graph[b],-3.20],.032,chalk);
-  }
-  for(const [x,y] of graph) {
-    cyl(g,x,y,-3.17,.095,.095,.048,ivory,9).rotation.x=Math.PI/2;
-  }
+  // The playable diagram is drawn on this board by world-chalk.js.
+  box(g,.37,1.33,-3.18,.32,.067,.07,chalk);
+  box(g,.75,1.33,-3.19,.22,.067,.07,'#eab865');
   // Side wall: timber bookshelves and alternating book spines.
   for(const x of [1.68,4.45]) box(g,x,1.80,-3.10,.16,2.89,.68,timber);
   for(const y of [.47,1.32,2.18,3.12]) box(g,3.06,y,-3.12,2.94,.13,.69,'#a27350');

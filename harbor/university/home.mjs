@@ -58,6 +58,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <link rel="stylesheet" href="${base}assets/harbor/mobility.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/lake-observation.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/discussion-table.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/field-activities.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
@@ -93,7 +94,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       </div>
       <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button><span id="speed">0 km/h</span></div>
       <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
-      <p class="drive-guide"><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
+      <p class="drive-guide"><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
       <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
       <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>

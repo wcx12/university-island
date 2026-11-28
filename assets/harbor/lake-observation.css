@@ -57,6 +57,17 @@
 .lake-thumbnail { aspect-ratio: 1080 / 568; }
 .lake-print.is-empty { border-style: dashed; background: transparent; color: #626b5f; }
 .lake-download { margin: .65rem 0 0; }
+.lake-instant-print {
+  position: absolute; z-index: 5; top: 4rem; right: .9rem; width: clamp(104px, 19vw, 186px);
+  margin: 0; padding: 5px 5px 3px; border: 1px solid #bcb7a4; box-shadow: 1px 3px 8px #23352a30;
+  border-radius: 2px; background: #fffdf5; color: #365140; transform: rotate(2deg); pointer-events: none;
+}
+.lake-instant-print[hidden], .lake-instant-print img[hidden] { display: none; }
+.lake-instant-print img { display: block; width: 100%; height: auto; }
+.lake-instant-print figcaption { padding: 3px 2px 0; font: 600 12px/1.4 var(--serif); }
+@media(max-width: 600px) {
+  .lake-instant-print { top: 5.5rem; right: .45rem; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .lake-viewfinder img { transition: transform .25s ease-out; }
 }

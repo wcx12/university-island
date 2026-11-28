@@ -214,5 +214,111 @@ export function createRoadNavigator(geography, obstacles = []) {
     const roadPath = pathBetween(start,end);
     return roadPath ? makeRoute([from,...roadPath,to],junctions) : null;
   }
-  return { plan, isRoadPoint };
+  // Link distant walks through the campus lanes, with pedestrian-sized approaches at either end.
+  function walkingSpine(from,to,localPath) {
+    function approach(p) {
+      const tried = [];
+      for (const anchor of projections(p)) {
+        if (anchor.offset > 40 || tried.length >= 14) break;
+        if (tried.some(previous => distance(previous,anchor.point) < 1.1)) continue;
+        tried.push(anchor.point);
+        const steps = localPath(p,anchor.point);
+        if (steps) return {anchor,steps};
+      }
+      return null;
+    }
+    const start = approach(from), end = approach(to);
+    if (!start || !end) return null;
+    const spine = pathBetween(start.anchor,end.anchor);
+    return spine ? [...start.steps,...spine,...end.steps.reverse()] : null;
+  }
+  return { plan, isRoadPoint, walkingSpine };
+}
+
+export function createFootNavigator(roads, canWalkAt) {
+  const gridSize = .52;
+  function clearLine(a,b) {
+    const length = distance(a,b), steps = Math.max(1,Math.ceil(length/.20));
+    for (let i=0; i<=steps; i++) {
+      const t = i/steps;
+      const margin = Math.min(.14, length*t*.7, length*(1-t)*.7);
+      if (!canWalkAt(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,margin)) return false;
+    }
+    return true;
+  }
+  // Search the small part of the pavement around a building, table or parked vehicle.
+  function localPath(from,to) {
+    if (!canWalkAt(...from) || !canWalkAt(...to)) return null;
+    if (clearLine(from,to)) return [from,to];
+    const pad = 5.5;
+    const x0 = Math.min(from[0],to[0])-pad, z0 = Math.min(from[1],to[1])-pad;
+    const cols = Math.ceil((Math.abs(to[0]-from[0])+2*pad)/gridSize)+1;
+    const rows = Math.ceil((Math.abs(to[1]-from[1])+2*pad)/gridSize)+1;
+    const pointAt = id => [x0+(id%cols)*gridSize, z0+Math.floor(id/cols)*gridSize];
+    const costs = new Float64Array(cols*rows).fill(Infinity);
+    const parents = new Int32Array(cols*rows).fill(-1);
+    const open = new Map();
+    const sx = Math.round((from[0]-x0)/gridSize), sz = Math.round((from[1]-z0)/gridSize);
+    for (let iz=sz-1; iz<=sz+1; iz++) for (let ix=sx-1; ix<=sx+1; ix++) {
+      const id = iz*cols+ix, point = pointAt(id);
+      if (!canWalkAt(...point,.14) || !clearLine(from,point)) continue;
+      costs[id] = distance(from,point);
+      open.set(id,costs[id]+distance(point,to));
+    }
+    while (open.size) {
+      let id, lowest = Infinity;
+      for (const [candidate,f] of open) if (f < lowest) { lowest=f; id=candidate; }
+      open.delete(id);
+      const point = pointAt(id);
+      if (distance(point,to) < gridSize*2 && clearLine(point,to)) {
+        const path = [to];
+        for (let p=id; p!==-1; p=parents[p]) path.push(pointAt(p));
+        path.push(from);
+        path.reverse();
+        const smooth = [from];
+        for (let i=0; i<path.length-1;) {
+          let j = path.length-1;
+          while (j>i+1 && !clearLine(path[i],path[j])) j--;
+          smooth.push(path[j]);
+          i=j;
+        }
+        return smooth;
+      }
+      const x = id%cols, z = Math.floor(id/cols);
+      for (let dz=-1; dz<=1; dz++) for (let dx=-1; dx<=1; dx++) {
+        const nx=x+dx, nz=z+dz;
+        if ((!dx && !dz) || nx<0 || nx>=cols || nz<0 || nz>=rows) continue;
+        const nextId=nz*cols+nx, cost=costs[id]+gridSize*Math.hypot(dx,dz);
+        if (cost+.00001 >= costs[nextId]) continue;
+        const next=pointAt(nextId);
+        if (!canWalkAt(...next,.14) || !clearLine(point,next)) continue;
+        costs[nextId]=cost;
+        parents[nextId]=id;
+        open.set(nextId,cost+distance(next,to));
+      }
+    }
+    return null;
+  }
+  function plan(from,to) {
+    if (!valid(from) || !valid(to) || !canWalkAt(...from) || !canWalkAt(...to)) return null;
+    if (distance(from,to) <= 32) {
+      const path = localPath(from,to);
+      if (path) return makeRoute(path,[]);
+    }
+    const spine = roads.walkingSpine(from,to,localPath);
+    if (!spine) return null;
+    const path = [from];
+    for (const point of spine) {
+      const last = path[path.length-1];
+      if (distance(last,point) < .015 || !canWalkAt(...point)) continue;
+      if (clearLine(last,point)) path.push(point);
+      else {
+        const detour = localPath(last,point);
+        if (!detour) return null;
+        path.push(...detour.slice(1));
+      }
+    }
+    return makeRoute(path,[]);
+  }
+  return {plan};
 }

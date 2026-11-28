@@ -15,10 +15,10 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     back: ['↶', t('Turn around when clear', '安全时掉头')],
   };
   const mouseMessages = {
-    driving: t('On the way to your marker', '正在前往右键落点'),
-    arrived: t('Reached your marker', '已到右键落点'),
-    blocked: t('Path blocked. Pick another spot.', '前方受阻，请另选路面'),
-    invalid: t('Pick a reachable point on the road.', '请选择可到达的路面'),
+    driving: t('Heading to the selected spot', '正在前往选定位置'),
+    arrived: t('Reached the selected spot', '已到达选定位置'),
+    blocked: t('Path blocked. Pick another spot.', '前方受阻，请另选位置'),
+    invalid: t('Pick a spot you can reach.', '请选择可以到达的位置'),
   };
 
   const rail = make('div', 'uni-driving-rail');

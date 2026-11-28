@@ -1,15 +1,4 @@
-// Solid edges join acquaintances. A missing edge is drawn as a dashed chalk line.
-const tables = [
-  'AB AD AE BD BF CE CF',
-  'AB AC BC BE CF DE',
-  'AC AD AE BC CD BF EF',
-  'AB BC BE BD CF EF CE',
-];
-
-const seats = [
-  ['A', 118, 35], ['B', 282, 35], ['C', 348, 102],
-  ['D', 282, 169], ['E', 118, 169], ['F', 52, 102],
-];
+import { createSixPuzzle, drawSixLines, seats } from './six-puzzle.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -49,37 +38,13 @@ export function createDiscussionTable(lang) {
   )));
   section.append(title, rule, board, legend, actions, hint);
 
-  let round = 0;
-  let known = new Set(tables[round].split(' '));
-  let selected = [];
+  const puzzle = createSixPuzzle();
   const buttons = [];
-  function know(a, b) {
-    return known.has(a < b ? a + b : b + a);
-  }
-
-  function draw() {
-    chalk.clearRect(0, 0, 400, 204);
-    for (let i = 0; i < seats.length; i++) {
-      const [a, ax, ay] = seats[i];
-      for (const [b, bx, by] of seats.slice(i + 1)) {
-        const solid = know(a, b);
-        const active = selected.includes(a) && selected.includes(b);
-        chalk.strokeStyle = active ? '#ffdc91' : solid ? '#dedec0' : '#8fb5ab';
-        chalk.globalAlpha = selected.length > 1 && !active ? .55 : 1;
-        chalk.lineWidth = active ? 3 : 1.6;
-        chalk.lineCap = 'round';
-        chalk.setLineDash(solid ? [] : [3.4, 4.6]);
-        chalk.beginPath();
-        chalk.moveTo(ax, ay);
-        chalk.lineTo(bx, by);
-        chalk.stroke();
-      }
-    }
-    chalk.globalAlpha = 1;
-  }
 
   function update() {
-    draw();
+    chalk.clearRect(0, 0, 400, 204);
+    drawSixLines(chalk, puzzle);
+    const selected = puzzle.selected;
     seats.forEach(([label], i) => buttons[i].setAttribute('aria-pressed', String(selected.includes(label))));
     delete status.dataset.result;
     const labels = selected.join(' · ');
@@ -87,15 +52,14 @@ export function createDiscussionTable(lang) {
       status.textContent = selected.length ? t(labels + ' is in. Pick two more.', '已选 ' + labels + '，再选两个座位。') : t('Choose a seat to start.', '先选一个座位。');
       return;
     }
-    const [a, b, c] = selected;
+    const [a, b] = selected;
     if (selected.length === 2) {
-      status.textContent = know(a, b) ? t(a + ' and ' + b + ' know each other. Pick a third.', a + ' 和 ' + b + ' 认识，再选一人。') : t(a + ' and ' + b + ' are strangers. Pick a third.', a + ' 和 ' + b + ' 不认识，再选一人。');
+      status.textContent = puzzle.know(a, b) ? t(a + ' and ' + b + ' know each other. Pick a third.', a + ' 和 ' + b + ' 认识，再选一人。') : t(a + ' and ' + b + ' are strangers. Pick a third.', a + ' 和 ' + b + ' 不认识，再选一人。');
       return;
     }
-    const count = Number(know(a, b)) + Number(know(b, c)) + Number(know(a, c));
-    if (count === 0 || count === 3) {
+    if (puzzle.result !== 'mixed') {
       status.dataset.result = 'solved';
-      status.textContent = labels + (count === 3 ? t(' all know one another. Three solid lines!', ' 两两认识，连成了实线三角形！') : t(' are mutual strangers. Three dashed lines!', ' 两两都不认识，连成了虚线三角形！'));
+      status.textContent = labels + (puzzle.result === 'friends' ? t(' all know one another. Three solid lines!', ' 两两认识，连成了实线三角形！') : t(' are mutual strangers. Three dashed lines!', ' 两两都不认识，连成了虚线三角形！'));
     } else {
       status.dataset.result = 'mixed';
       status.textContent = t('The lines differ. Tap a selected seat to take it out, then try another.', '这三条线有实有虚。点一下选中的座位，换个人试试。');
@@ -109,8 +73,7 @@ export function createDiscussionTable(lang) {
     button.style.top = (y / 204 * 100) + '%';
     button.dataset.seat = label;
     button.addEventListener('click', () => {
-      if (selected.includes(label)) selected = selected.filter(id => id !== label);
-      else selected = [...selected.slice(0, 2), label];
+      puzzle.pick(label);
       update();
     });
     buttons.push(button);
@@ -118,14 +81,12 @@ export function createDiscussionTable(lang) {
   }
   function describeSeats() {
     seats.forEach(([label], i) => {
-      const friends = seats.map(([other]) => other).filter(other => know(label, other));
+      const friends = puzzle.friendsOf(label);
       buttons[i].setAttribute('aria-label', t('Seat ' + label + '. Knows ' + friends.join(', ') + '.', '座位 ' + label + '。认识 ' + friends.join('、') + '。'));
     });
   }
   next.addEventListener('click', () => {
-    round = (round + 1) % tables.length;
-    known = new Set(tables[round].split(' '));
-    selected = [];
+    puzzle.next();
     describeSeats();
     update();
     buttons[0].focus({preventScroll: true});

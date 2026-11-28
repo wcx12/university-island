@@ -1,0 +1,209 @@
+import * as THREE from 'three';
+import { createWorldGrill } from './world-grill.js';
+import { createWorldDiscoveries } from './world-discoveries.js';
+import { createWorldChalk } from './world-chalk.js';
+import { createWorldKeepsakes } from './world-keepsakes.js';
+import { createWorldTeaching } from './world-teaching.js';
+
+function element(tag, cls, parent) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (parent) parent.append(node);
+  return node;
+}
+
+export function createFieldActivities(ctx) {
+  const {stage, mount, traveler, activities, lang, camera, changeTransport, clearInput} = ctx;
+  const t = (en,zh) => lang === 'zh' ? zh : en;
+  const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
+  const layer = element('div','field-pins',stage);
+  const dock = element('div','field-dock',stage);
+  const card = element('section','field-card',dock);
+  card.hidden = true;
+  const title = element('h3','field-title',card);
+  title.id='field-activity-title';
+  card.setAttribute('aria-labelledby',title.id);
+  const hint = element('p','field-hint',card);
+  hint.setAttribute('aria-live','polite');
+  const buttons = element('div','field-actions',card);
+  const main = element('button','field-main',buttons);
+  main.type='button'; main.dataset.fieldMain='';
+  element('kbd','',main).textContent='F';
+  const mainLabel=element('span','',main);
+  const choices = element('div','field-choices',buttons);
+  const shortcuts = element('div','field-shortcuts',dock);
+  shortcuts.append(stage.querySelector('#enter-stop'),stage.querySelector('#wolf-nearby'));
+  const pins = new Map();
+  const projected = new THREE.Vector3();
+  const actionPoint = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  const cursor = new THREE.Vector2();
+  let sites=[], nearby=null, active=false, lastScan=-1, message='', messageUntil=0;
+  let signature='', lastChoiceIds='', pointer=null;
+  const distance = s => Math.hypot(traveler.root.position.x-s.x,traveler.root.position.z-s.z);
+  const inReach = s => traveler.mode==='walk' && distance(s)<=s.radius;
+  const localLimit = 22;
+
+  function readSites() {
+    sites=systems.flatMap(system => system.interactions());
+    let best=Infinity;
+    nearby=null;
+    for (const site of sites) {
+      const d=distance(site);
+      // An actionable object takes precedence over a closer object still out of reach.
+      const score=d-(inReach(site) ? localLimit : 0);
+      if (d<=localLimit && score<best) { nearby=site; best=score; }
+    }
+  }
+  function announce(value) {
+    if (typeof value!=='string' || !value) return;
+    message=value; messageUntil=performance.now()+3600;
+  }
+  function trigger(site, choiceId) {
+    if (!active || !site) return false;
+    if (traveler.mode!=='walk') {
+      changeTransport('walk');
+      if (traveler.mode!=='walk') return false;
+      refresh(); return true;
+    }
+    if (!inReach(site)) {
+      if (!activities.walkTo([site.x,site.z])) announce(t('Try approaching from the path.','从旁边的小路再靠近一点。'));
+      refresh(); return true;
+    }
+    const choice = site.choices?.find(c=>c.id===choiceId && !c.disabled);
+    const action = choiceId==null ? site.act : choice?.act;
+    if (!action) return false;
+    clearInput(); activities.stopMouse(); traveler.stop();
+    if (choice?.mesh) choice.mesh.getWorldPosition(actionPoint);
+    else actionPoint.set(site.pinX??site.x,0,site.pinZ??site.z);
+    traveler.reachToward?.(actionPoint.x,actionPoint.z);
+    message='';
+    announce(action());
+    refresh();
+    return true;
+  }
+  function press(id, choiceId) {
+    if (!active || stage.ownerDocument.querySelector('dialog[open]')) return false;
+    readSites();
+    const site = id ? sites.find(s=>s.id===id && distance(s)<=localLimit) : nearby;
+    return trigger(site,choiceId);
+  }
+  function refresh() {
+    readSites();
+    const site=active && nearby;
+    card.hidden=!site;
+    stage.classList.toggle('has-field',Boolean(site));
+    if (!site) { signature=''; return; }
+    const walk=traveler.mode==='walk', reached=inReach(site);
+    const available=reached ? (site.choices || []).filter(c=>c.act!==site.act || c.mesh) : [];
+    const primary = !walk ? t('Explore on foot','下车步行') : !reached ? t('Walk here','走到这里') : site.act ? site.label : '';
+    const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
+    const details=JSON.stringify([site.id,site.title,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
+    if (details===signature) return;
+    signature=details;
+    title.textContent=site.title||site.label;
+    if (hint.textContent!==explanation) hint.textContent=explanation;
+    hint.hidden=!explanation;
+    main.hidden=!primary;
+    if (primary) mainLabel.textContent=primary;
+    const identity=JSON.stringify(available.map(c=>c.id));
+    if (identity!==lastChoiceIds) {
+      choices.replaceChildren(...available.map(c=>{
+        const button=element('button');
+        button.type='button'; button.dataset.fieldChoice=c.id;
+        return button;
+      }));
+      lastChoiceIds=identity;
+    }
+    available.forEach((c,i)=>{
+      const b=choices.children[i];
+      b.textContent=c.label; b.disabled=Boolean(c.disabled);
+      const selected=c.selected??c.pressed;
+      if (selected===undefined) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed',String(selected));
+    });
+    choices.hidden=!available.length;
+  }
+  main.onclick=()=>press(nearby?.id);
+  choices.onclick=event=>{
+    const button=event.target.closest('[data-field-choice]');
+    if (button) press(nearby?.id,button.dataset.fieldChoice);
+  };
+  function activatePin(id) {
+    // A map marker is also a destination. Stop there before performing its action.
+    if (traveler.mode!=='walk') {
+      changeTransport('walk');
+      if (traveler.mode!=='walk') return;
+      readSites();
+      const site=sites.find(s=>s.id===id);
+      if (site && !inReach(site)) trigger(site);
+      else refresh();
+    } else press(id);
+  }
+  function project(camera,w,h) {
+    const visible=new Set();
+    if (active) for (const site of sites) {
+      if (distance(site)>localLimit) continue;
+      projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
+      const x=(projected.x+1)*w/2, y=(1-projected.y)*h/2;
+      if (x<18||x>w-18||y<28||y>h-20||Math.abs(projected.z)>1) continue;
+      let pin=pins.get(site.id);
+      if (!pin) {
+        pin=element('button','field-pin',layer);
+        pin.type='button'; pin.dataset.station=site.id;
+        pin.onclick=()=>activatePin(site.id);
+        pins.set(site.id,pin);
+      }
+      const label=site.title||site.label;
+      if (pin.textContent!==label) pin.textContent=label;
+      if (site.id===nearby?.id && inReach(site)) pin.setAttribute('aria-current','true');
+      else pin.removeAttribute('aria-current');
+      pin.style.left=x.toFixed(1)+'px'; pin.style.top=y.toFixed(1)+'px';
+      pin.hidden=false; visible.add(site.id);
+    }
+    for (const [id,pin] of pins) if (!visible.has(id)) pin.hidden=true;
+  }
+  function onDown(event) {
+    pointer=event.button===0 ? [event.clientX,event.clientY] : null;
+  }
+  function onUp(event) {
+    const start=pointer; pointer=null;
+    if (!active || !start || !nearby || !inReach(nearby) || Math.hypot(start[0]-event.clientX,start[1]-event.clientY)>6) return;
+    const site=nearby;
+    const targets=new Map();
+    if (site.mesh && site.act) targets.set(site.mesh,null);
+    for (const choice of site.choices||[]) if (choice.mesh && !choice.disabled) targets.set(choice.mesh,choice.id);
+    if (!targets.size) return;
+    const b=mount.getBoundingClientRect();
+    cursor.set((event.clientX-b.left)/b.width*2-1,1-(event.clientY-b.top)/b.height*2);
+    ray.setFromCamera(cursor,camera);
+    const hit=ray.intersectObjects([...targets.keys()],true)[0];
+    for (let obj=hit?.object; obj; obj=obj.parent) {
+      if (targets.has(obj)) { press(site.id,targets.get(obj)); return; }
+    }
+  }
+  mount.addEventListener('pointerdown',onDown);
+  mount.addEventListener('pointerup',onUp);
+  function hide() {
+    active=false; nearby=null; message=''; signature=''; lastScan=-1;
+    card.hidden=true; stage.classList.remove('has-field');
+    for (const pin of pins.values()) pin.hidden=true;
+  }
+  return {
+    update(elapsed,dt,options) {
+      const p=traveler.root.position;
+      const player={...options,x:p.x,z:p.z,yaw:traveler.root.rotation.y,mode:traveler.mode,speed:traveler.speed};
+      for (const system of systems) system.update?.(elapsed,dt,player);
+      if (!options.active || options.paused) { if (active) hide(); return; }
+      active=true;
+      if (lastScan<0 || elapsed-lastScan>.09) { refresh(); lastScan=elapsed; }
+    },
+    get view() { return active && nearby && inReach(nearby) ? nearby.view : null; },
+    covers(stop) { return active && nearby && Math.hypot(stop.x-nearby.x,stop.z-nearby.z)<14; },
+    act:()=>press(), project, hide,
+    dispose() {
+      hide(); mount.removeEventListener('pointerdown',onDown); mount.removeEventListener('pointerup',onUp);
+      for (const system of systems) system.dispose?.();
+      layer.remove(); stage.append(...shortcuts.children); dock.remove();
+    },
+  };
+}

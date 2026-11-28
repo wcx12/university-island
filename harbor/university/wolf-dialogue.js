@@ -87,6 +87,11 @@ const openings = {
   center: { text: ['来得正好。纸上画六个点，就能讲今天这道题了。你想先猜，还是我先说？', 'Just in time. Six dots on a piece of paper are all we need for this problem. Want to guess first?'], next: ['ramsey', 'friday', 'dinner'] },
   home: { text: ['哦，你也出门了。想约晨旭去火炉火，还是先去探探图？', 'Oh, you’re heading out too. Shall we meet Chenxu for dinner, or explore a bit first?'], next: ['dinner', 'home', 'map'] },
   grill: { text: ['火炉火到了。要不要一起吃烤肉？要是你更想吃鱼，我们就去麻辣渔夫。', 'Here we are at Huo Lu Huo. Want to share some barbecue? If you’d prefer fish, we can head over to Mala Yufu.'], next: ['dinner', 'map', 'maths'] },
+  fish: { text: ['闻到烤鱼了。你点的时候，帮我问问能不能少放点辣椒？', 'I can smell the fish from here. When you order, could you ask them to go easy on the chilli?'], next: ['dinner', 'home', 'map'] },
+  'north-lake': { text: ['看见水中间那间小屋了吗？先别说，猜猜谁住在里面。', 'See the little house out on the water? Take a guess who lives there.'], next: ['lake', 'map', 'dinner'] },
+  teaching: { text: ['六个点，一支笔。下课后有空的话，我给你出道题？', 'Six dots and a pen. Got time for a puzzle after class?'], next: ['ramsey', 'maths', 'friday'] },
+  studio: { text: ['晨旭的研究工作室到了。你去翻翻他的论文吧，我在这儿等你。', 'Here’s Chenxu’s research studio. Take a look at his papers if you like. I’ll wait here.'], next: ['maths', 'friday', 'map'] },
+  trail: { text: ['前面有个岔路。今天想往哪儿走？', 'There’s a fork up ahead. Which way do you feel like going?'], next: ['map', 'lake', 'dinner'] },
 };
 
 function element(tag, className, text) {
@@ -102,7 +107,13 @@ export function createWolfDialogue(lang, appearance = {}) {
   const localize = pair => pair[zh ? 0 : 1];
   const name = t('狼二夏', 'Lang Erxia');
   const opening = openings[appearance.stopId] || openings.library;
-  const location = {home: t('小窝附近', 'Near home'), center: t('学习与创新中心', 'Learning and Innovation Center'), library: t('学校图书馆', 'University library'), grill: t('火炉火', 'Huo Lu Huo')}[appearance.stopId];
+  const location = {
+    home: t('小窝附近', 'Near home'), center: t('学习与创新中心', 'Learning and Innovation Center'),
+    library: t('学校图书馆', 'University library'), grill: t('火炉火', 'Huo Lu Huo'),
+    fish: t('麻辣渔夫', 'Mala Yufu'), 'north-lake': t('北湖', 'North Lake'),
+    teaching: t('教学楼', 'Teaching Building'), studio: t('研究工作室', 'Research Studio'),
+    trail: t('大学岛的小路上', 'On an island path'),
+  }[appearance.stopId];
   const section = element('section', 'wolf-conversation');
   section.dataset.wolfDialogue = '';
   const header = element('header', 'wolf-profile');

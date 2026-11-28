@@ -5,13 +5,33 @@ const sights = [
   { id: 'alpaca', en: 'Alpaca', zh: '羊驼', x: .77, y: .70, zoom: 3.0 },
 ];
 const storePrefix = 'wcx12.university.lake-photo.v1.';
-const currentVisit = new Set();
+const imagePrefix = 'wcx12.university.lake-frame.v1.';
+const currentVisit = new Map();
 
-function hasPhoto(id) {
+export function hasLakePhoto(id) {
   if (currentVisit.has(id)) return true;
   try { return localStorage.getItem(storePrefix + id) === '1'; }
   catch { return false; }
 }
+
+function capturedFrame(id) {
+  try {
+    const url = currentVisit.get(id) || localStorage.getItem(imagePrefix + id);
+    return typeof url === 'string' && url.startsWith('data:image/jpeg;base64,') ? url : null;
+  } catch { return currentVisit.get(id) || null; }
+}
+
+export function recordLakePhoto(id, frame) {
+  if (!sights.some(sight => sight.id === id)) return;
+  currentVisit.set(id, frame || capturedFrame(id));
+  try {
+    if (frame) localStorage.setItem(imagePrefix + id, frame);
+    localStorage.setItem(storePrefix + id, '1');
+  } catch { /* This outing can still use the image in memory. */ }
+  window.dispatchEvent(new Event('lakephotochange'));
+}
+
+export const hasAllLakePhotos = () => sights.every(sight => hasLakePhoto(sight.id));
 
 function node(tag, className, text) {
   const el = document.createElement(tag);
@@ -34,7 +54,14 @@ function focusImage(img, sight) {
 }
 
 async function downloadPhotos(photo, t) {
-  await photo.decode();
+  const needsOriginal = sights.some(sight => !capturedFrame(sight.id));
+  if (needsOriginal) {
+    if (!photo) {
+      photo = new Image();
+      photo.src = document.body.dataset.base + 'assets/harbor/north-lake.webp';
+    }
+    await photo.decode();
+  }
   const card = document.createElement('canvas');
   card.width = 1248; card.height = 456;
   const ctx = card.getContext('2d');
@@ -45,18 +72,21 @@ async function downloadPhotos(photo, t) {
   ctx.textAlign = 'right'; ctx.fillText(t('University Island', '大学岛'), 1212, 60);
   ctx.textAlign = 'left';
   for (const [index, sight] of sights.entries()) {
-    const {left, top, span} = cropFor(sight);
     const x = 36 + index * 398, width = 380, height = 244;
-    const sh = photo.naturalHeight * span;
+    const live = capturedFrame(sight.id);
+    const image = live ? new Image() : photo;
+    if (live) { image.src = live; await image.decode(); }
+    const {left, top, span} = live ? {left:0, top:0, span:1} : cropFor(sight);
+    const sh = image.naturalHeight * span;
     const sw = sh * width / height;
-    const sx = (left + span / 2) * photo.naturalWidth - sw / 2;
+    const sx = (left + span / 2) * image.naturalWidth - sw / 2;
     ctx.fillStyle = '#fffcf4'; ctx.fillRect(x - 5, 89, width + 10, height + 61);
-    ctx.drawImage(photo, sx, top * photo.naturalHeight, sw, sh, x, 95, width, height);
+    ctx.drawImage(image, sx, top * image.naturalHeight, sw, sh, x, 95, width, height);
     ctx.fillStyle = '#2e4b3d'; ctx.font = 'bold 23px Georgia, "Microsoft YaHei", serif';
     ctx.fillText(t(sight.en, sight.zh), x + 9, 375);
   }
   ctx.fillStyle = '#78836e'; ctx.font = '18px Georgia, "Microsoft YaHei", serif';
-  ctx.fillText(t('From the south bank', '摄于北湖南岸'), 36, 427);
+  ctx.fillText(t('From the lakeshore', '摄于北湖岸边'), 36, 427);
   const blob = await new Promise(resolve => card.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Image export failed');
   const url = URL.createObjectURL(blob);
@@ -64,6 +94,11 @@ async function downloadPhotos(photo, t) {
   link.href = url; link.download = 'north-lake-field-notes.png';
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function saveLakeStrip(lang) {
+  if (!hasAllLakePhotos()) return Promise.reject(new Error('Incomplete photo strip'));
+  return downloadPhotos(null, (en, zh) => lang === 'zh' ? zh : en);
 }
 
 export function lakeObservation(lang) {
@@ -100,25 +135,28 @@ export function lakeObservation(lang) {
   let subject = null;
 
   function updateAlbum() {
-    const total = sights.filter(s => hasPhoto(s.id)).length;
+    const total = sights.filter(s => hasLakePhoto(s.id)).length;
     count.textContent = t(total + ' / 3 photos', '已拍 ' + total + ' / 3');
     strip.hidden = total === 0;
     save.hidden = total !== sights.length;
     strip.replaceChildren(...sights.map(s => {
       const item = node('li', 'lake-print');
-      const collected = hasPhoto(s.id);
+      const collected = hasLakePhoto(s.id);
       if (collected) {
         const thumb = node('div', 'lake-thumbnail');
         const img = node('img');
-        img.src = photoURL; img.alt = '';
-        focusImage(img, s); thumb.append(img); item.append(thumb);
+        const live = capturedFrame(s.id);
+        img.src = live || photoURL; img.alt = '';
+        if (!live) focusImage(img, s);
+        else { img.style.height = '100%'; img.style.objectFit = 'cover'; }
+        thumb.append(img); item.append(thumb);
       }
       item.classList.toggle('is-empty', !collected);
       item.append(node('span', '', collected ? t(s.en, s.zh) : t('Unexposed', '待拍')));
       return item;
     }));
     for (const marker of marks.children) {
-      marker.classList.toggle('is-collected', hasPhoto(marker.dataset.subject));
+      marker.classList.toggle('is-collected', hasLakePhoto(marker.dataset.subject));
     }
   }
 
@@ -128,7 +166,7 @@ export function lakeObservation(lang) {
     marks.hidden = !!sight;
     finder.hidden = !sight;
     actions.hidden = !sight;
-    shutter.hidden = !sight || hasPhoto(sight.id);
+    shutter.hidden = !sight || hasLakePhoto(sight.id);
     help.textContent = caption || (sight ? t(sight.en, sight.zh) :
       t('Pick a subject in the viewfinder.', '点湖景中的取景框，选一处拍照。'));
     if (sight) {
@@ -153,11 +191,10 @@ export function lakeObservation(lang) {
   shutter.onclick = () => {
     if (!subject || !photo.naturalWidth) return;
     const id = subject.id, label = t(subject.en, subject.zh);
-    currentVisit.add(id);
-    try { localStorage.setItem(storePrefix + id, '1'); } catch { /* Available for this visit. */ }
+    recordLakePhoto(id);
     updateAlbum();
     setView(null, t(label + ' recorded.', '拍到了' + label + '。'));
-    const next = [...marks.children].find(m => !hasPhoto(m.dataset.subject));
+    const next = [...marks.children].find(m => !hasLakePhoto(m.dataset.subject));
     (next || save).focus({preventScroll:true});
   };
   save.onclick = async () => {

@@ -22,34 +22,100 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
   const bodywork = new Group();
   bodywork.add(...root.children.slice());
   root.add(bodywork);
+  const parkedCar = new Group();
+  parkedCar.name = 'Parked rally car';
+  scene.add(parkedCar);
   root.name = 'Campus traveller';
   let models;
   let mode = 'car', speed = 0, steering = 0;
+  let reach = null;
 
   function stop() {
+    reach = null;
     speed = steering = 0;
     car.stop();
     if (mode !== 'car') models.animate(mode, 0, 0, 0);
   }
-  function reset(x, z, yaw = 0) {
-    car.reset(x, z, yaw);
+  function touchesParkedCar(x,z,yaw,footprint) {
+    if (bodywork.parent !== parkedCar) return false;
+    const c = Math.cos(parkedCar.rotation.y), s = Math.sin(parkedCar.rotation.y);
+    for (const offset of footprint.offsets) {
+      const dx = x + Math.cos(yaw)*offset - parkedCar.position.x;
+      const dz = z - Math.sin(yaw)*offset - parkedCar.position.z;
+      const end = Math.max(0, Math.abs(dx*c-dz*s)-1.23);
+      const side = Math.max(0, Math.abs(dx*s+dz*c)-.68);
+      if (Math.hypot(end,side) < footprint.radius) return true;
+    }
+    return false;
+  }
+  function blocked(x,z,yaw,footprint) {
+    return car.blocked(x,z,yaw,footprint) || touchesParkedCar(x,z,yaw,footprint);
+  }
+  function canWalkAt(x,z,margin=0) {
+    const foot = footprints.walk;
+    return !blocked(x,z,0,margin ? {offsets:foot.offsets,radius:foot.radius+margin} : foot);
+  }
+  function reachToward(x,z) {
+    if (mode !== 'walk' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    stop();
+    const dx = x-root.position.x, dz = z-root.position.z;
+    const yaw = Math.hypot(dx,dz) < .01 ? root.rotation.y : Math.atan2(-dz,dx);
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+      root.rotation.y = yaw;
+      return true;
+    }
+    reach = {yaw, elapsed:0, turnTime:Math.abs(turnAngle(root.rotation.y,yaw))/11};
+    return true;
+  }
+  function besideCar(x,z,yaw,footprint) {
+    for (const side of [-1,1]) {
+      for (const along of [0,-.65,.65]) {
+        const dx = side*1.48*Math.sin(yaw) + along*Math.cos(yaw);
+        const dz = side*1.48*Math.cos(yaw) - along*Math.sin(yaw);
+        if ([.33,.67,1].every(t => !car.blocked(x+dx*t,z+dz*t,yaw,footprint))) {
+          return [x+dx,z+dz];
+        }
+      }
+    }
+    return null;
+  }
+  function reset(x = start.parkX, z = start.parkZ, yaw = 0) {
+    if (mode !== 'car' && touchesParkedCar(x,z,yaw,footprints[mode])) {
+      const side = besideCar(parkedCar.position.x,parkedCar.position.z,parkedCar.rotation.y,footprints[mode]);
+      if (side) [x,z] = side;
+    }
+    car.reset(x,z,yaw);
     stop();
   }
   function setMode(next) {
     if (mode === next) return true;
     if (next !== 'car' && !Object.hasOwn(footprints, next)) return false;
-    const {x,z} = root.position;
-    // A pedestrian can stand in gaps too narrow to take out a bicycle or car.
-    if (car.blocked(x, z, root.rotation.y, footprints[next])) return false;
+    let {x,z} = root.position;
+    let yaw = root.rotation.y;
+    if (mode === 'car') {
+      const side = besideCar(x,z,yaw,footprints[next]);
+      if (!side) return false;
+      parkedCar.position.copy(root.position);
+      parkedCar.rotation.y = yaw;
+      parkedCar.add(bodywork);
+      [x,z] = side;
+    } else if (next === 'car') {
+      // Re-enter the parked car at its door; further away the transport control calls it here.
+      if (Math.hypot(x-parkedCar.position.x,z-parkedCar.position.z) < 2.8) {
+        ({x,z} = parkedCar.position);
+        yaw = parkedCar.rotation.y;
+      }
+      if (car.blocked(x,z,yaw)) return false;
+      root.add(bodywork);
+    } else if (blocked(x,z,yaw,footprints[next])) return false;
     if (!models) {
       models = createTravelModels();
       root.add(models.walk, models.bike);
     }
     mode = next;
-    bodywork.visible = next === 'car';
     models.walk.visible = next === 'walk';
     models.bike.visible = next === 'bike';
-    reset(x, z, root.rotation.y);
+    reset(x,z,yaw);
     return true;
   }
   function step(dt, input) {
@@ -80,17 +146,32 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     const nx = root.position.x + Math.cos(heading)*speed*dt;
     const nz = root.position.z - Math.sin(heading)*speed*dt;
     const footprint = footprints[mode];
-    if (!car.blocked(nx,nz,heading,footprint)) {
+    if (!blocked(nx,nz,heading,footprint)) {
       root.position.x = nx;
       root.position.z = nz;
       root.rotation.y = heading;
     } else {
       speed = 0;
-      if (!car.blocked(root.position.x,root.position.z,heading,footprint)) root.rotation.y = heading;
+      if (!blocked(root.position.x,root.position.z,heading,footprint)) root.rotation.y = heading;
     }
   }
   function update(dt, input = {}) {
     if (mode === 'car') { car.update(dt,input); return; }
+    if (reach) {
+      if (input.travelHeading !== undefined || input.forward || input.back || input.left || input.right) {
+        reach = null;
+      } else {
+        const time = Math.min(.15,Math.max(0,dt));
+        root.rotation.y += approach(0,turnAngle(root.rotation.y,reach.yaw),11*time);
+        reach.elapsed += time;
+        const phase = Math.max(0,reach.elapsed-reach.turnTime);
+        const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
+          Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
+        models.animate('walk',time,0,0,pose);
+        if (phase >= .63) reach = null;
+        return;
+      }
+    }
     let remaining = Math.min(.15, Math.max(0,dt));
     while (remaining > .00001) {
       const interval = Math.min(1/60, remaining);
@@ -99,7 +180,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     }
     models.animate(mode, dt, speed, steering);
   }
-  return {root, setMode, update, reset, stop, get mode() { return mode; },
+  return {root, setMode, update, reset, stop, canWalkAt, reachToward, get mode() { return mode; },
     get speed() { return mode === 'car' ? car.speed : speed; },
     get maxSpeed() { return topSpeed[mode] ?? 9; }};
 }

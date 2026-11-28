@@ -11,27 +11,67 @@ export function locateWolf(stops, now = new Date()) {
 
   const stop = stops.find(s => s.id === id);
   const [dx, dz, angle] = {
-    home: [4.35, 2.1, .2], library: [-4.3, 1.65, .23],
-    center: [1.50, 1.60, -.22], grill: [-2.6, 2.35, .22],
+    home: [5.05, 2.1, .2], library: [-4.3, 1.65, .23],
+    center: [1.50, 1.60, -.22], grill: [-1.55, 2.70, .22],
   }[id];
   return {stopId:id, x:stop.x+dx, z:stop.z+dz, angle};
 }
 
-export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo}) {
+export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo, getBehavior = () => null}) {
   const zh = lang === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const dialog = document.querySelector('#wolf-encounter');
   const body = dialog.querySelector('[data-wolf-content]');
   const drive = dialog.querySelector('[data-wolf-drive]');
   const nearby = document.querySelector('#wolf-nearby');
-  const placeName = {
-    home:t('near the apartment','小窝附近'), center:t('the Innovation Center','学习与创新中心'),
+  const names = {
+    home:t('the apartment','小窝'), center:t('the Innovation Center','学习与创新中心'),
     library:t('the library','学校图书馆'), grill:t('Huo Lu Huo','火炉火'),
-  }[appearance.stopId];
-  const where = zh ? '这次可以在' + placeName + '遇见他' : 'This visit · ' + placeName;
-  document.querySelector('[data-wolf-location]').textContent = where;
-  drive.textContent = t('Go meet him', '去找他') + ' · ' + placeName;
-  drive.onclick = () => { dialog.close(); driveTo(appearance.stopId); };
+    fish:t('Mala Yufu','麻辣渔夫'), teaching:t('the Teaching Building','教学楼'),
+    studio:t('the Research Studio','研究工作室'), 'north-lake':t('North Lake','北湖'),
+  };
+  const cardLocation = document.querySelector('[data-wolf-location]');
+  const companion = document.createElement('button');
+  companion.type = 'button';
+  companion.className = 'wolf-stop-link';
+  companion.dataset.wolfCompanion = '';
+  companion.hidden = true;
+  drive.before(companion);
+  let withinReach = false, lastLabel = '';
+
+  function locationLabel() {
+    const behavior = getBehavior();
+    const name = names[behavior?.stopId || appearance.stopId];
+    if (behavior?.state === 'meeting') return t('Meeting you near '+name, '相约在'+name+'附近');
+    if (behavior?.following) return behavior.catchingUp ?
+      t('On foot, catching up with you', '正在沿路赶来') : t('Walking with you', '正在与你同行');
+    if (behavior?.state === 'return') return t('On his way back', '正在沿路返回');
+    if (behavior?.state === 'outing') {
+      const destination = names[behavior.destinationId];
+      return t('Out for a walk to '+destination, '出门散步去了，目的地是'+destination);
+    }
+    return zh ? '这次可以在'+name+'附近遇见他' : 'This visit · '+name;
+  }
+  function syncCard() {
+    const label = locationLabel();
+    if (label !== lastLabel) { cardLocation.textContent = label; lastLabel=label; }
+  }
+  function meetingStop() { return getBehavior()?.requestMeeting() || appearance.stopId; }
+  function goMeet() {
+    const id = meetingStop();
+    if (dialog.open) dialog.close();
+    driveTo(id);
+    syncCard();
+  }
+  drive.onclick = goMeet;
+  companion.onclick = () => {
+    const behavior = getBehavior();
+    if (!behavior || (!behavior.following && !withinReach)) return;
+    behavior.setFollowing(!behavior.following);
+    syncCard();
+    dialog.close();
+  };
+  syncCard();
   nearby.onclick = open;
   dialog.querySelector('[data-wolf-close]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
@@ -48,17 +88,25 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
   function open() {
     if (dialog.open) return;
     onOpen();
-    drive.hidden = !canDrive();
-    body.replaceChildren(createWolfDialogue(lang, appearance));
+    const behavior = getBehavior();
+    const placeId = behavior?.stopId || appearance.stopId;
+    drive.textContent = t('Meet near ', '约在') + names[placeId] + (zh ? '附近见' : '');
+    drive.hidden = !canDrive() || !!behavior && withinReach;
+    companion.hidden = !behavior || (!withinReach && !behavior.following);
+    companion.textContent = behavior?.following ? t('Say goodbye', '告别，让他自己逛') : t('Walk together', '一起走走');
+    body.replaceChildren(createWolfDialogue(lang, {...appearance, stopId:behavior?.dialogueStopId || appearance.stopId}));
     dialog.showModal();
     dialog.scrollTop = 0;
     dialog.querySelector('[data-wolf-close]').focus({preventScroll:true});
   }
-  function setNearby(stop) {
-    nearby.hidden = stop?.id !== appearance.stopId;
+  function setNearby(position) {
+    const behavior = getBehavior();
+    withinReach = !!position && !!behavior && Math.hypot(position.x-behavior.position.x,position.z-behavior.position.z) < 5.4;
+    nearby.hidden = !withinReach;
+    syncCard();
   }
   function addStopAction(stop, panelBody) {
-    if (stop.id !== appearance.stopId) return;
+    if (stop.id !== (getBehavior()?.dialogueStopId || appearance.stopId)) return;
     const talk = document.createElement('button');
     talk.type = 'button';
     talk.className = 'wolf-stop-link';
@@ -66,6 +114,7 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
     talk.onclick = open;
     panelBody.querySelector(':scope > p')?.after(talk);
   }
-  return { open, setNearby, addStopAction, stopId:appearance.stopId,
+  return { open, setNearby, addStopAction, goMeet, meetingStop, nearby:() => withinReach,
+    get stopId() { return getBehavior()?.stopId || appearance.stopId; },
     isOpen:() => dialog.open, close:() => { if (dialog.open) dialog.close(); } };
 }

@@ -3,6 +3,7 @@ import { profileEditions } from './content.js';
 import { lakeObservation } from './lake-observation.js';
 import { createDiscussionTable } from './discussion-table.js';
 import { createDining } from './dining.js';
+import { hasStamp, hasUnsavedStamps, stampPrefix } from './dining-state.js';
 
 const paper = '#f6ecd1';
 const ink = '#233d36';
@@ -199,27 +200,15 @@ const stampPlaces = [
   { id: 'grill', zh: '火炉火', en: 'Huo Lu Huo', color: '#a8462b' },
   { id: 'fish', zh: '麻辣渔夫', en: 'Mala Yufu', color: '#246362' },
 ];
-const stampPrefix = 'wcx12.university.postcard.v1.';
-const sessionStamps = new Set();
-const unsavedStamps = new Set();
-
-function hasStamp(id) {
-  if (unsavedStamps.has(id)) return true;
-  try { return localStorage.getItem(stampPrefix+id) === '1'; }
-  catch { return sessionStamps.has(id); }
-}
-
-function saveStamp(id) {
-  sessionStamps.add(id);
-  // Separate entries preserve both stamps if two tabs visit different restaurants.
-  try { localStorage.setItem(stampPrefix+id, '1'); unsavedStamps.delete(id); }
-  catch { unsavedStamps.add(id); }
-}
-
 function refreshPostcards(event) {
   if (event.key && !event.key.startsWith(stampPrefix)) return;
+  const stampAdded = event.type === 'islanddiningchange' && event.detail.stampAdded;
+  if (event.type === 'islanddiningchange' && !stampAdded) return;
   for (const card of document.querySelectorAll('.uni-postcard')) {
     card.dispatchEvent(new Event('postcardrefresh'));
+    if (stampAdded && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      card.querySelector('.uni-art')?.animate?.([{transform:'scale(1)'},{transform:'scale(.98)'},{transform:'scale(1)'}], {duration:210});
+    }
   }
 }
 
@@ -265,10 +254,11 @@ function postcard(t) {
       count===1 ? t('One stamp collected. Your next stamp is at '+next.en+'.','已经盖了一枚章，还差'+next.zh+'的一枚。') :
       t('Eat at each restaurant to collect its stamp. You can see the same postcard at home.',
         '在两家餐馆各吃一顿，就能各收一枚章。回到小窝也能翻看这张明信片。');
-    status.textContent = message + (unsavedStamps.size ? t(' Stamps are available for this visit only.',' 当前浏览器仅能在本次游玩中保留印章。') : '');
+    status.textContent = message + (hasUnsavedStamps() ? t(' Stamps are available for this visit only.',' 当前浏览器仅能在本次游玩中保留印章。') : '');
   }
   section.addEventListener('postcardrefresh',show);
   window.addEventListener('storage',refreshPostcards);
+  window.addEventListener('islanddiningchange',refreshPostcards);
   show();
   section.append(holder);
   section.append(status);
@@ -406,14 +396,7 @@ export function createExhibit(id,lang) {
   if (id === 'north-lake') return lakeObservation(lang);
   if (id === 'grill' || id === 'fish') {
     const card = postcard(t);
-    const meal = createDining(id, t, () => {
-      if (hasStamp(id)) return;
-      saveStamp(id);
-      refreshPostcards({});
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        card.querySelector('.uni-art')?.animate?.([{transform:'scale(1)'},{transform:'scale(.98)'},{transform:'scale(1)'}], {duration:210});
-      }
-    });
+    const meal = createDining(id, t);
     const table = document.createDocumentFragment();
     table.append(meal, card);
     return table;

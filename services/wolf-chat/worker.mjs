@@ -13,6 +13,11 @@ const places = new Map([
   ['library', ['学校图书馆', 'the university library']],
   ['center', ['学习与创新中心', 'the Learning and Innovation Center']],
   ['grill', ['火炉火', 'Huo Lu Huo']],
+  ['fish', ['麻辣渔夫', 'Mala Yufu']],
+  ['north-lake', ['北湖边', 'North Lake']],
+  ['teaching', ['教学楼前', 'the teaching building']],
+  ['studio', ['晨旭的研究工作室附近', 'Chenxu’s research studio']],
+  ['trail', ['大学岛的小路上', 'a path on University Island']],
 ]);
 
 function persona(lang, stopId) {

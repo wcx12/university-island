@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRoadNavigator, locateOnRoute } from './navigation.js';
+import { createFootNavigator, createRoadNavigator, locateOnRoute } from './navigation.js';
 import { createMouseDriver } from './mouse-driver.js';
 import { createGuidanceUI } from './guidance.js';
 import { createPhotoHunt } from './photo-hunt.js';
@@ -9,12 +9,14 @@ export function createDriveActivities({
   radar, miniPoint, startDriving, clearInput,
 }) {
   const roads = createRoadNavigator(geography, world.obstacles);
+  const footpaths = createFootNavigator(roads,car.canWalkAt);
   const mouse = createMouseDriver(car, world.obstacles);
   const position = () => [car.root.position.x, car.root.position.z];
   const parking = stop => [stop.parkX, stop.parkZ];
   const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
   let destination = null, route = null, mousePoint = null;
   let lastUpdate = 0, nextPlan = 0, routeIndex = 0, lastMouseStatus = 'idle';
+  let lastMode = car.mode;
 
   // An unobtrusive bullseye sits on the actual selected patch of road.
   const marker = new THREE.Group();
@@ -62,6 +64,10 @@ export function createDriveActivities({
   }
 
   function update(dt) {
+    if (lastMode !== car.mode) {
+      lastMode = car.mode;
+      if (mouse.active && mousePoint) moveTo(mousePoint);
+    }
     if (lastMouseStatus !== mouse.status) {
       lastMouseStatus = mouse.status;
       guide.setMouseState(mouse.status);
@@ -142,18 +148,22 @@ export function createDriveActivities({
     if (hunt.hasModal()) return;
     const point = pin ? parking(stops.find(s=>s.id === pin.dataset.stopId)) :
       onMini ? miniAt(event) : groundAt(event);
-    const path = point && roads.plan(position(),point);
+    moveTo(point);
+  }
+  function moveTo(point) {
+    const navigator = car.mode === 'walk' ? footpaths : roads;
+    const path = point && navigator.plan(position(),point);
     if (!path) {
       stopMouse();
       guide.setMouseState('invalid');
-      return;
+      return false;
     }
     clearInput();
     startDriving();
     if (path.length < .55) {
       stopMouse();
       guide.setMouseState('arrived');
-      return;
+      return true;
     }
     mouse.setRoute(path.points);
     mousePoint = point;
@@ -161,6 +171,7 @@ export function createDriveActivities({
     marker.visible = true;
     lastMouseStatus = mouse.status;
     guide.setMouseState(mouse.status);
+    return true;
   }
   stage.addEventListener('contextmenu',clickRoad);
 
@@ -188,6 +199,7 @@ export function createDriveActivities({
       guide.addPanelAction(stop,body);
       if (stop.id === 'home') hunt.addHomeShortcut(body);
     },
+    walkTo:point => car.mode === 'walk' && !hunt.hasModal() && moveTo(point),
     controls:dt => mouse.active ? mouse.update(dt) : {},
     update, takeOver, stopMouse, reset,
     hasModal:hunt.hasModal,
