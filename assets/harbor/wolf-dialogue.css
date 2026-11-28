@@ -56,7 +56,7 @@
   min-height: 33px; background: #f3f4e8; color: var(--wolf-green);
   text-align: left; font: 550 12px/1.4 var(--sans);
 }
-.wolf-topic:hover, .wolf-ai-action:hover { border-color: var(--wolf-green); background: #e4ebdb; }
+.wolf-topic:hover { border-color: var(--wolf-green); background: #e4ebdb; }
 .wolf-form { display: flex; align-items: stretch; gap: 6px; }
 .wolf-form input {
   flex: 1 1 0; min-width: 0; border: 1px solid #8c9d89; border-radius: 3px;
@@ -66,17 +66,16 @@
 .wolf-form input::placeholder { color: #667264; }
 .wolf-send { border: 1px solid var(--wolf-green); border-radius: 3px; padding: 7px 13px; color: white; background: var(--wolf-green); font: 600 14px/1.4 var(--sans); }
 .wolf-send:hover { background: #264538; }
-.wolf-ai-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; }
-.wolf-mode { color: #586654; margin-right: auto; font: 12px/1.4 var(--sans); }
-.wolf-ai-action { padding: 4px 5px; min-height: 30px; border: 1px solid transparent; border-radius: 2px; color: var(--wolf-green); text-decoration: underline; text-underline-offset: 3px; background: transparent; font: 600 12px/1.3 var(--sans); }
-.wolf-ai-action[hidden] { display: none; }
-.wolf-ai-status { flex-basis: 100%; margin: 0; color: #475c4c; font: 12px/1.5 var(--sans); overflow-wrap: anywhere; }
-.wolf-ai-status:empty { display: none; }
+.wolf-status { margin: 5px 0 0; color: #475c4c; font: 12px/1.5 var(--sans); }
+.wolf-status:empty { margin: 0; }
+.wolf-delivery { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 5px; color: #88472c; font: 12px/1.45 var(--sans); }
+.wolf-retry { min-height: 32px; border: 0; padding: 3px; background: transparent; color: var(--wolf-green); text-decoration: underline; text-underline-offset: 3px; font: inherit; }
 .wolf-conversation :is(button, input, .wolf-log):focus-visible { outline: 2px solid #aa492d; outline-offset: 2px; }
 .wolf-conversation button:disabled { opacity: .62; cursor: default; }
 @media (max-width: 430px) {
   .wolf-profile { grid-template-columns: 66px minmax(0, 1fr); gap: 10px; padding-bottom: 10px; }
   .wolf-portrait { height: 73px; }
   .wolf-topic { min-height: 38px; }
+  .wolf-retry { min-height: 40px; }
   .wolf-form input, .wolf-send { min-height: 42px; }
 }

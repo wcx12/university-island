@@ -1,4 +1,7 @@
-export { ChatBudget } from './budget.mjs';
+// Keep the v1 Durable Object namespace intact. The Worker no longer binds to it.
+export class ChatBudget {
+  fetch() { return new Response(null, {status:410}); }
+}
 
 const regions = new Map([
   ['cn', 'https://api.minimax.cn'],
@@ -72,14 +75,8 @@ function allowedOrigin(request) {
   return null;
 }
 
-async function clientBucket(address, secret) {
-  // Only a daily pseudonym goes into the limiter. The address and chats are never stored.
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
-  const day = new Date().toISOString().slice(0, 10);
-  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode('wolf-chat-quota:' + day + ':' + address));
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
+// MiniMax may report throttling in a successful HTTP response or in an error body.
+const providerThrottleCodes = new Set([429, 1002, 1039, 1041, 1045, 2045, 2046, 2047, 2056, 2062, 2067]);
 
 export async function handleChat(request, env, upstream = (url, options) => fetch(url, options)) {
   const headers = new Headers({ 'Cache-Control': 'no-store', 'Vary': 'Origin' });
@@ -99,20 +96,9 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
     return json({error:'invalid_content_type'}, 415);
   }
   const base = regions.get(env.MINIMAX_REGION ?? 'cn');
-  if (!base || !env.MINIMAX_API_KEY || !env.CHAT_BUDGET) return json({error:'unavailable'}, 503);
+  if (!base || !env.MINIMAX_API_KEY) return json({error:'unavailable'}, 503);
   const messages = await readDialogue(request);
   if (!messages) return json({error:'invalid_dialogue'}, 400);
-
-  try {
-    const budget = env.CHAT_BUDGET.get(env.CHAT_BUDGET.idFromName('global'));
-    const bucket = await clientBucket(request.headers.get('CF-Connecting-IP') || 'local', env.MINIMAX_API_KEY);
-    const reservation = await budget.fetch('https://limiter.internal/reserve', {method:'POST', body:bucket});
-    if (reservation.status === 429) {
-      headers.set('Retry-After', reservation.headers.get('Retry-After') || '60');
-      return json({error:'rate_limited'}, 429);
-    }
-    if (reservation.status !== 204) return json({error:'unavailable'}, 503);
-  } catch { return json({error:'unavailable'}, 503); }
 
   const model = env.MINIMAX_MODEL || 'MiniMax-M3.1-Flash';
   const body = { model, messages, stream:false, max_completion_tokens:512, reasoning_split:true };
@@ -130,11 +116,21 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
       body:JSON.stringify(body),
       signal:controller.signal,
     });
-    if (!answer.ok) {
+    const data = answer.status === 429 ? null : await answer.json().catch(() => null);
+    const providerCode = data?.base_resp?.status_code || data?.error?.code || data?.error?.type;
+    if (answer.status === 429 || providerThrottleCodes.has(Number(providerCode)) ||
+        ['rate_limit_exceeded', 'rate_limit_error'].includes(providerCode)) {
+      const retry = answer.headers.get('Retry-After');
+      if (retry) {
+        headers.set('Retry-After', retry);
+        headers.set('Access-Control-Expose-Headers', 'Retry-After');
+      }
+      return json({error:'rate_limited'}, 429);
+    }
+    if (!answer.ok || !data) {
       console.warn('MiniMax HTTP status', answer.status);
       return json({error:'provider_error'}, 502);
     }
-    const data = await answer.json();
     const choice = data.choices?.[0];
     if (data.base_resp?.status_code || choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') {
       console.warn('MiniMax response incomplete', Number(data.base_resp?.status_code) || 0, choice?.finish_reason === 'length');

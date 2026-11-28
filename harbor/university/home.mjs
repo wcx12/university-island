@@ -2,10 +2,11 @@ import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
 import { profileEditions, stops, worksById } from './content.js';
 
-export function home(lang, { wolfApi = '' } = {}) {
+export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   const zh = lang === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const base = zh ? '../' : './';
+  const revision = chatVersion ? '?v=' + encodeURIComponent(chatVersion) : '';
   const title = t('University Island', '大学岛');
   const intro = t(
     'Four years at Beijing Institute of Technology, from my little place off campus to the library and the friends I talked maths with.',
@@ -46,7 +47,7 @@ export function home(lang, { wolfApi = '' } = {}) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
 <link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
-<link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css">
+<link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
@@ -105,6 +106,6 @@ export function home(lang, { wolfApi = '' } = {}) {
 <footer><span>© Chenxu Wang · wcx12</span><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
 <dialog id="wolf-encounter" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button></div></dialog>
-<script src="${base}assets/harbor/university.js" defer></script>
+<script src="${base}assets/harbor/university.js${revision}" defer></script>
 </body></html>`;
 }

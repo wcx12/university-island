@@ -1,4 +1,5 @@
-import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -24,6 +25,11 @@ await build({
   legalComments: 'eof',
 });
 
+const chatAssets = await Promise.all(['university.js', 'wolf-dialogue.css'].map(name => readFile(path.join(assets, name))));
+const version = createHash('sha256');
+for (const asset of chatAssets) version.update(asset);
+const chatVersion = version.digest('hex').slice(0, 12);
+
 // Keep links that opened the older local preview with ?v=archipelago working.
 const legacyMap = "<script>if(new URLSearchParams(location.search).get('v')==='archipelago')location.replace('./archipelago.html'+location.hash)</script>";
 // This is the public address of our chat server. Its MiniMax key stays on the server.
@@ -38,7 +44,7 @@ if (wolfApi) {
 }
 for (const lang of ['en', 'zh']) {
   const folder = lang === 'zh' ? path.join(output, 'zh') : output;
-  await writeFile(path.join(folder, 'index.html'), university(lang, { wolfApi }).replace('</head>', legacyMap + '</head>'));
+  await writeFile(path.join(folder, 'index.html'), university(lang, { wolfApi, chatVersion }).replace('</head>', legacyMap + '</head>'));
   await writeFile(path.join(folder, 'archipelago.html'), archipelago(lang, { archive: true }));
 }
 console.log('Built both maps and languages in dist/.');

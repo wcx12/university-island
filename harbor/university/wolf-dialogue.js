@@ -134,30 +134,24 @@ export function createWolfDialogue(lang, appearance = {}) {
   send.type = 'submit'; send.dataset.wolfSend = '';
   form.append(input, send);
 
-  const controls = element('div', 'wolf-ai-controls');
-  const stateLabel = element('span', 'wolf-mode', t('预写对话', 'Scripted dialogue'));
-  const action = element('button', 'wolf-ai-action');
-  action.type = 'button'; action.dataset.wolfAiEnable = '';
-  const secondary = element('button', 'wolf-ai-action', t('取消', 'Cancel'));
-  secondary.type = 'button'; secondary.hidden = true;
-  const status = element('p', 'wolf-ai-status');
+  const status = element('p', 'wolf-status');
   status.setAttribute('role', 'status');
-  controls.append(stateLabel, action, secondary, status);
-  section.append(header, log, choices, form, controls);
+  section.append(header, log, choices, form, status);
+
   const endpoint = wolfApiEndpoint();
-  let aiTurns = [];
+  const greeting = localize(opening.text);
+  let history = [{role: 'assistant', content: greeting}];
   let lastTopic = '';
   let suggested = opening.next;
-  let phase = 'scripted', pending = null, watching = null;
+  let pending = null;
 
-  function line(role, content, generated = false) {
+  function line(role, content) {
     const entry = element('div', 'wolf-line');
     entry.dataset.speaker = role;
-    const speaker = role === 'user' ? t('你', 'You') : generated ? name + ' · ' + t('MiniMax 即兴', 'MiniMax') : name;
-    entry.append(element('small', '', speaker), element('p', '', content));
+    entry.append(element('small', '', role === 'user' ? t('你', 'You') : name), element('p', '', content));
     log.append(entry);
-    if (log.childElementCount > 24) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
+    return entry;
   }
   function setTopics(ids) {
     suggested = ids;
@@ -168,13 +162,16 @@ export function createWolfDialogue(lang, appearance = {}) {
       return b;
     }));
   }
-  function scriptedReply(text, explicitTopic) {
+  function matchTopic(text, explicitTopic) {
     // Match named concepts and locations before broad words like “maths” or “eat”.
     const priority = ['proof', 'jump', 'example', 'pagerank', 'cut', 'phase', 'ramsey', 'lake', 'friday', 'map', 'home', 'dinner', 'maths'];
     let id = explicitTopic || priority.find(key => topics[key].match.test(text));
     if (!id && /然后|讲下去|继续|为什么|举个例|比如|how so|why|example|tell me more|go on/i.test(text)) {
       id = lastTopic ? topics[lastTopic].next[0] : suggested[0];
     }
+    return id;
+  }
+  function scriptedReply(text, id) {
     if (id) {
       lastTopic = id;
       line('assistant', localize(topics[id].say));
@@ -186,89 +183,84 @@ export function createWolfDialogue(lang, appearance = {}) {
       setTopics(greeting ? opening.next : ['pagerank', 'dinner', 'map']);
     }
   }
-  function displayMode(note = '') {
-    const live = phase === 'live' || phase === 'answering';
-    stateLabel.textContent = live ? t('MiniMax 即兴对话', 'MiniMax dialogue') : t('预写对话', 'Scripted dialogue');
-    action.hidden = !endpoint;
-    action.textContent = {
-      scripted: t('试用 MiniMax 聊天', 'Try MiniMax chat'),
-      consent: t('同意并开启', 'Agree and enable'),
-      live: t('回到预写对话', 'Switch to scripted dialogue'),
-      answering: t('停止生成', 'Stop generating'),
-    }[phase];
-    secondary.hidden = phase !== 'consent';
-    status.textContent = note;
-    send.disabled = phase === 'answering';
-    for (const b of choices.children) b.disabled = send.disabled;
-    form.setAttribute('aria-busy', String(send.disabled));
+  function setBusy(busy) {
+    send.disabled = busy;
+    for (const button of section.querySelectorAll('.wolf-topic, .wolf-retry')) button.disabled = busy;
+    form.setAttribute('aria-busy', String(busy));
+    status.textContent = busy ? t('狼二夏在想…', 'Lang Erxia is thinking…') : '';
   }
-  function stopAI(note = '') {
-    pending?.abort(); pending = null;
-    aiTurns = [];
-    watching?.(); watching = null;
-    phase = 'scripted'; displayMode(note);
-  }
-  function lifecycle() {
-    if (watching) return;
+  function cancelOnLeave(request) {
     const modal = section.closest('dialog');
-    const leave = () => stopAI();
+    const leave = () => request.abort();
     const observer = new MutationObserver(() => { if (!section.isConnected) leave(); });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {childList: true, subtree: true});
     modal?.addEventListener('close', leave);
     window.addEventListener('pagehide', leave);
-    watching = () => {
+    return () => {
       observer.disconnect();
       modal?.removeEventListener('close', leave);
       window.removeEventListener('pagehide', leave);
     };
   }
-  async function submit(raw, topic) {
-    const message = raw.trim().slice(0,300);
-    if (!message || phase === 'answering') return;
-    line('user', message);
-    if (phase !== 'live') { scriptedReply(message, topic); return; }
+  function showRetry(entry, message, topic) {
+    const delivery = element('div', 'wolf-delivery');
+    const failed = element('span', '', t('消息没发出去。', 'Message didn’t send.'));
+    const retry = element('button', 'wolf-retry', t('再试一次', 'Try again'));
+    retry.type = 'button';
+    retry.dataset.wolfRetry = '';
+    retry.addEventListener('click', () => {
+      if (pending) return;
+      input.focus({preventScroll: true});
+      delivery.remove();
+      log.append(entry);
+      log.scrollTop = log.scrollHeight;
+      deliver(entry, message, topic);
+    });
+    delivery.append(failed, retry);
+    entry.append(delivery);
+    log.scrollTop = log.scrollHeight;
+  }
+  async function deliver(entry, message, topic) {
     const request = pending = new AbortController();
-    const history = [...aiTurns, {role: 'user', content: message}];
-    phase = 'answering'; displayMode(t('狼二夏在想…', 'Lang Erxia is thinking…'));
+    const cleanup = cancelOnLeave(request);
+    const turns = [...history, {role: 'user', content: message}];
+    setBusy(true);
     try {
-      const response = await requestWolfReply({endpoint, lang, stopId: appearance.stopId, turns: history, signal: request.signal});
-      if (request.signal.aborted) return;
-      line('assistant', response, true);
-      aiTurns = [...history, {role: 'assistant', content: response.slice(0,300)}].slice(-4);
-      if (topic) setTopics(topics[topic].next);
-      pending = null; phase = 'live'; displayMode();
-    } catch (error) {
-      if (request.signal.aborted) return;
-      let note = t('暂时连不上 MiniMax，已切回预写对话。', 'MiniMax is unavailable. Scripted dialogue is ready.');
-      if (error.status === 429) note = t('这会儿聊天额度已用完。可以稍后再试，或先继续预写对话。', 'The chat limit has been reached. Try again later or continue with scripted dialogue.');
-      if (error.name === 'TimeoutError' || error.status === 504) note = t('MiniMax 回复超时，已切回预写对话。', 'MiniMax took too long to respond. Scripted dialogue is ready.');
-      stopAI(note);
-      scriptedReply(message, topic);
+      const reply = await requestWolfReply({endpoint, lang, stopId: appearance.stopId, turns, signal: request.signal});
+      if (request.signal.aborted || !section.isConnected) return;
+      line('assistant', reply);
+      history = [...turns, {role: 'assistant', content: reply.slice(0, 400)}].slice(-4);
+      if (topic) {
+        lastTopic = topic;
+        setTopics(topics[topic].next);
+      }
+    } catch {
+      if (!request.signal.aborted && section.isConnected) showRetry(entry, message, topic);
+    } finally {
+      cleanup();
+      pending = null;
+      setBusy(false);
     }
+  }
+  function submit(raw, explicitTopic) {
+    const message = raw.trim().slice(0, input.maxLength);
+    if (!message || pending) return;
+    const entry = line('user', message);
+    const topic = matchTopic(message, explicitTopic);
+    if (endpoint) deliver(entry, message, topic);
+    else scriptedReply(message, topic);
   }
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (!input.value.trim() || phase === 'answering') return;
-    const value = input.value; input.value = '';
+    if (!input.value.trim() || pending) return;
+    const value = input.value;
+    input.value = '';
     submit(value);
   });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.isComposing) event.preventDefault();
   });
-  action.addEventListener('click', () => {
-    if (phase === 'scripted' && endpoint) {
-      phase = 'consent';
-      displayMode(t('开启后，每次会把本次 AI 对话中最近最多 5 条消息经大学岛服务发送给 MiniMax。先前的预写对话只留在这里。', 'If you enable chat, the island service sends up to five recent messages from this AI conversation to MiniMax per reply. Earlier scripted messages stay here.'));
-    } else if (phase === 'consent') {
-      lifecycle();
-      phase = 'live'; displayMode(t('可以自由提问。MiniMax 会以游戏角色的口吻回答。', 'Ask a question. MiniMax will improvise in character.'));
-    } else {
-      stopAI();
-    }
-  });
-  secondary.addEventListener('click', () => stopAI());
-  line('assistant', localize(opening.text));
+  line('assistant', greeting);
   setTopics(opening.next);
-  displayMode();
   return section;
 }

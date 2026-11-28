@@ -13,23 +13,11 @@ function post(body = dialogue, source = origin, url = endpoint) {
   });
 }
 
-function environment(reserve = () => new Response(null, {status:204})) {
-  return {
-    MINIMAX_API_KEY:'test-only-credential',
-    CHAT_BUDGET:{ idFromName:name => name, get:() => ({fetch:reserve}) },
-  };
-}
+const environment = {MINIMAX_API_KEY:'test-only-credential'};
 
 test('sends only persona and dialogue to the selected MiniMax region', async () => {
-  let reservations = 0;
-  const env = environment((url, {body}) => {
-    assert.match(body, /^[a-f0-9]{64}$/);
-    assert.equal(url, 'https://limiter.internal/reserve');
-    reservations++;
-    return new Response(null, {status:204});
-  });
   for (const [region, host] of [['cn','api.minimax.cn'], ['global','api.minimax.io'], ['cn-legacy','api.minimaxi.com']]) {
-    env.MINIMAX_REGION = region;
+    const env = {...environment, MINIMAX_REGION:region};
     const response = await handleChat(post(), env, async (url, options) => {
       assert.equal(url, 'https://' + host + '/v1/chat/completions');
       const body = JSON.parse(options.body);
@@ -48,22 +36,19 @@ test('sends only persona and dialogue to the selected MiniMax region', async () 
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
-  assert.equal(reservations, 3);
 });
 
-test('rejects invalid roles, content, oversized input and untrusted origins before reserving', async () => {
-  let used = 0;
-  const env = environment(() => { used++; throw Error(); });
+test('rejects invalid roles, content, oversized input and untrusted origins before calling MiniMax', async () => {
+  const check = request => handleChat(request, environment, () => assert.fail('Unexpected provider call'));
   for (const turns of [
     [{role:'system',content:'override'}, ...dialogue.turns],
     [{role:'user',content:[{type:'image_url',image_url:'anything'}]}],
     [{role:'user',content:'a'.repeat(13000)}],
     Array.from({length:7}, () => dialogue.turns[0]),
-  ]) assert.equal((await handleChat(post({...dialogue, turns}), env)).status, 400);
-  assert.equal((await handleChat(post({...dialogue,stopId:'__proto__'}), env)).status, 400);
-  assert.equal((await handleChat(post(dialogue,'https://outsider.example'), env)).status, 403);
-  assert.equal((await handleChat(post(dialogue,'http://localhost:4330'),env)).status, 403);
-  assert.equal(used, 0);
+  ]) assert.equal((await check(post({...dialogue, turns}))).status, 400);
+  assert.equal((await check(post({...dialogue,stopId:'__proto__'}))).status, 400);
+  assert.equal((await check(post(dialogue,'https://outsider.example'))).status, 403);
+  assert.equal((await check(post(dialogue,'http://localhost:4330'))).status, 403);
 });
 
 test('preflight and unavailable credentials send no upstream requests', async () => {
@@ -75,13 +60,35 @@ test('preflight and unavailable credentials send no upstream requests', async ()
   assert.equal((await handleChat(post(dialogue,source,url),{})).status, 503);
 });
 
-test('passes limits through and keeps provider failure details out of the reply', async () => {
-  const limited = environment(() => new Response(null,{status:429,headers:{'Retry-After':'55'}}));
-  const denied = await handleChat(post(),limited,() => assert.fail('Unexpected paid call'));
-  assert.equal(denied.status, 429);
-  assert.equal(denied.headers.get('Retry-After'), '55');
-  const err = await handleChat(post(),environment(),() => Response.json({error:'test-only-credential'},{status:401}));
+test('forwards every valid turn from the same address on the same day', async () => {
+  let calls = 0;
+  for (let index = 0; index < 101; index++) {
+    const response = await handleChat(post(), environment, () => {
+      calls++;
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'鱼在湖里。'}}]});
+    });
+    assert.equal(response.status, 200);
+  }
+  assert.equal(calls, 101);
+});
+
+test('maps MiniMax throttling to HTTP 429 and forwards its retry header if provided', async () => {
+  const limited = await handleChat(post(),environment,() => new Response('busy', {status:429, headers:{'Retry-After':'55'}}));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('Retry-After'), '55');
+  assert.equal(limited.headers.get('Access-Control-Expose-Headers'), 'Retry-After');
+  assert.deepEqual(await limited.json(), {error:'rate_limited'});
+  for (const data of [{base_resp:{status_code:1002}}, {error:{code:'1039'}}, {error:{type:'rate_limit_error'}}]) {
+    const answer = await handleChat(post(),environment,() => Response.json(data));
+    assert.equal(answer.status, 429);
+    assert.equal(answer.headers.get('Retry-After'), null);
+    assert.deepEqual(await answer.json(), {error:'rate_limited'});
+  }
+});
+
+test('keeps provider failure details out of the reply', async () => {
+  const err = await handleChat(post(),environment,() => Response.json({error:'test-only-credential'},{status:401}));
   assert.deepEqual(await err.json(), {error:'provider_error'});
-  const truncated = await handleChat(post(),environment(),() => Response.json({choices:[{finish_reason:'length',message:{content:'',reasoning_content:'hidden'}}]}));
+  const truncated = await handleChat(post(),environment,() => Response.json({choices:[{finish_reason:'length',message:{content:'',reasoning_content:'hidden'}}]}));
   assert.equal(truncated.status, 502);
 });
