@@ -135,6 +135,62 @@ test('routes the Nine Gates NPC separately and derives examples from the selecte
   }
 });
 
+function tableChat(lang, roundId, draw, question, history = []) {
+  return post({resident:'sun123zxy', stopId:'center', lang, board:{roundId, draw},
+    turns:[...history, {role:'user', content:question}]});
+}
+
+test('current draw and decomposition come from the live hand even after discussing a different hand', async () => {
+  const history = [{role:'user',content:'你怎样用 Lean 检验经典九莲？'},
+    {role:'assistant',content:'经典九莲即 1112345678999。'}];
+  const noUpstream = () => assert.fail('Round facts must come from the game');
+  const examples = [
+    ['zh', 'swap', 5, '我在这一局刚摸到了几万？从牌桌上读出手牌，最好给出这一摸的一种合法拆法。',
+      [/1112344678999/, /刚摸了 5 万/, /将牌是 99/, /111、234、456、789/]],
+    ['en', 'swap', 5, 'Read me my starting hand and show me one legal decomposition of the fourteen.',
+      [/1112344678999/, /Drawing 5 wins/, /pair is 99/, /111, 234, 456, 789/, /11123445678999/]],
+    ['zh', 'swap', 6, '这张能和吗，实际听哪些？', [/摸 6 万不能和/, /听 1、4、5 万/]],
+    ['en', 'swap', 5, 'What about a six?', [/Drawing 6 does not win/]],
+    ['zh', 'swap', 6, '那五呢？', [/摸 5 万可以和/]],
+    ['zh', 'swap', null, '本局我刚刚摸了哪张？', [/还没摸牌/]],
+    ['en', 'classic', null, 'Which tiles am I waiting for?', [/1, 2, 3, 4, 5, 6, 7, 8, 9/]],
+    ['zh', 'classic', 5, '我刚摸牌了，这手怎么拆？', [/摸 5 万可以和/, /将牌是 55/]],
+  ];
+  for (const [lang, roundId, draw, question, patterns] of examples) {
+    const response = await handleChat(tableChat(lang, roundId, draw, question, history), environment, noUpstream);
+    const {resident,reply} = await response.json();
+    assert.equal(resident,'sun123zxy',question);
+    for (const pattern of patterns) assert.match(reply,pattern);
+    if (roundId === 'swap') assert.doesNotMatch(reply,/1112345678999/);
+  }
+  const handOnly = await handleChat(tableChat('zh', 'swap', 5, '只读一下起手的十三张'), environment, noUpstream);
+  assert.equal((await handOnly.json()).reply, '桌上的十三张起手牌是 1112344678999。');
+  const hint = await handleChat(tableChat('zh', 'swap', null, '这局给我一个提示'), environment, noUpstream);
+  assert.doesNotMatch((await hint.json()).reply, /1、4、5/);
+});
+
+test('preserves free conversation at the table and checks unsolicited numerical board claims', async () => {
+  for (const [lang,question,modelReply,expected] of [
+    ['zh','你喜欢怎么学代数？','我喜欢先算一个具体的模。','我喜欢先算一个具体的模。'],
+    ['zh','你研究的经典九莲与 Lean 有什么关系？','经典手牌 1112345678999 是一个例子。','经典手牌 1112345678999 是一个例子。'],
+    ['zh','你觉得这张地图怎么样？当前你在做什么？','我挺喜欢北湖，在这儿坐着很安静。','我挺喜欢北湖，在这儿坐着很安静。'],
+    ['en','Can you draw a duck?','I would start with an oval and a little beak.','I would start with an oval and a little beak.'],
+    ['zh','你再说一遍？','是这样的，当前手牌 １１１２３４５６７８９９９。', /1112344678999/],
+  ]) {
+    let calls = 0;
+    const result = await handleChat(tableChat(lang,'swap',5,question),environment,() => {
+      calls++;
+      return Response.json({choices:[{finish_reason:'stop',message:{content:modelReply}}]});
+    });
+    assert.equal(calls,1);
+    const {reply} = await result.json();
+    if (expected instanceof RegExp) {
+      assert.match(reply,expected);
+      assert.doesNotMatch(reply.normalize('NFKC'),/1112345678999/);
+    } else assert.equal(reply,expected);
+  }
+});
+
 test('maps MiniMax throttling to HTTP 429 and forwards its retry header if provided', async () => {
   const limited = await handleChat(post(),environment,() => new Response('busy', {status:429, headers:{'Retry-After':'55'}}));
   assert.equal(limited.status, 429);
