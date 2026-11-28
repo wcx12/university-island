@@ -1,10 +1,11 @@
 import { getMeal, advanceMeal, tableTurn } from './dining-state.js';
 import { createGrillPatio } from './grill-patio.js';
 
-export function createWorldGrill({scene, lang, stops, activities}) {
+export function createWorldGrill({scene, lang, stops, activities, world}) {
   const site = stops.find(stop => stop.id === 'grill');
   const t = (en, zh) => lang === 'zh' ? zh : en;
   const patio = createGrillPatio(scene, site);
+  const companion = world?.companion;
   // The standing positions clear both the furniture and the pedestrian/cycle approach.
   const host = {
     id:'grill-host', mode:'walk', x:site.x+4.25, z:site.z+2.6, radius:1.55,
@@ -19,6 +20,7 @@ export function createWorldGrill({scene, lang, stops, activities}) {
     view:{x:site.x-4.10,y:.86,z:site.z+3.65,width:7.4,height:5.5},
   };
   const locations = [t('left','左边'), t('middle','中间'), t('right','右边')];
+  const sharedView = {x:site.x-4.25,y:1.10,z:site.z+3.20,width:8.1,height:6.05};
   let meal, nextCallAt = -Infinity;
   function invalidate() { nextCallAt = -Infinity; }
   function onOrderChange(event) {
@@ -40,16 +42,65 @@ export function createWorldGrill({scene, lang, stops, activities}) {
     return changed;
   }
   const doAtGrill = action => () => order(action);
-  function update(elapsed) {
+  function update(elapsed, dt, player) {
     const now = Date.now();
     readMeal(now);
-    patio.update(elapsed, meal, meal.waiting, now);
+    if (companion?.diningState && (meal.stage === 'door' || meal.stage === 'queue' ||
+        (player && (player.mode !== 'walk' || Math.hypot(player.x-table.x,player.z-table.z) > 6)))) {
+      companion.leaveTable();
+    }
+    patio.update(elapsed, meal, meal.waiting, now, meal.sharedPiece);
+  }
+  function canInvite() {
+    return companion?.following && !companion.diningState &&
+      Math.hypot(companion.position.x-table.x,companion.position.z-table.z) <= 4.75;
+  }
+  function inviteWolf() {
+    if (canInvite() && companion.inviteToTable(patio.seat)) {
+      return t('Lang Erxia is coming around to the empty seat.', '狼二夏正绕到桌对面的空位。');
+    }
+  }
+  function sharePiece(index) {
+    const current = readMeal(Date.now());
+    if (companion?.diningState !== 'seated' || current.sharedPiece !== -1 ||
+        !['grilling','served'].includes(current.stage) || !(current.flipped & (1 << index))) return;
+    if (companion.serveAtTable() && order('share-'+index)) {
+      window.dispatchEvent(new Event('wolfsuppermemory'));
+      return t('Lang Erxia takes the bite. “That piece was just right.”', '狼二夏接过你夹的烤肉。「这块烤得刚好。」');
+    }
+  }
+  function tableAction(label, act, hint, choices = []) {
+    const descriptor = {...table, label, act, hint, choices};
+    if (!companion?.following) return descriptor;
+    const dining = companion.diningState;
+    if (dining) descriptor.view=sharedView;
+    if (canInvite() && meal.stage !== 'finished') {
+      choices.push({id:'grill-invite-wolf',label:t('Eat together','招呼狼二夏一起吃'),act:inviteWolf});
+    } else if (dining === 'walking') {
+      descriptor.hint=t('Lang Erxia is walking around the grill.', '狼二夏正在绕过烤桌。');
+    } else if (dining && meal.stage === 'finished') {
+      choices.push({id:'grill-leave-together',label:t('Set off together','一起出发'),act:()=>companion.leaveTable()});
+    } else if (dining === 'seated' && meal.sharedPiece === -1) {
+      const shareable = ['grilling','served'].includes(meal.stage) && meal.flipped;
+      if (shareable) {
+        locations.forEach((name,i) => {
+          if (meal.flipped & (1 << i)) choices.push({id:'grill-share-'+i,mesh:patio.meats[i],
+            label:t('Give him the '+name+' piece','夹'+name+'这块给他'),act:()=>sharePiece(i)});
+        });
+        descriptor.hint=t('Tap a browned piece to share it, or finish cooking.', '点有焦纹的肉可以夹给狼二夏，生肉还可以继续翻。');
+        if (meal.stage === 'served') descriptor.hint=t('Pick a piece for him, or start eating.', '点一块烤肉夹给狼二夏，也可以自己开吃。');
+      } else {
+        descriptor.hint=t('Lang Erxia is seated. You can pass him a piece once you have turned it.',
+          '狼二夏坐好了。翻好一块肉，就能夹给他。');
+      }
+    }
+    return descriptor;
   }
   function interactions() {
     readMeal(Date.now());
     switch (meal.stage) {
       case 'door':
-        return [{...host, label:t('Take a number','领等位号'), act:doAtGrill('ticket'),
+        return [{...host, label:t('Take a number','领等位号'), dismountLabel:t('Get out for a ticket','下车去取号'), act:doAtGrill('ticket'),
           hint:t('Two diners are ahead of you at the door.', '门口有两位客人在等位。')}];
       case 'queue': {
         if (meal.waiting) {
@@ -70,23 +121,24 @@ export function createWorldGrill({scene, lang, stops, activities}) {
         ];
       }
       case 'seated':
-        return [{...table, label:t('Lay the meat on the grate','把肉铺上烤炉'), act:doAtGrill('lay-meat'),
-          hint:t('The coals are glowing. The tongs are on the table.', '炭火亮了。烤夹就在手边。')}];
+        return [tableAction(t('Lay the meat on the grate','把肉铺上烤炉'),doAtGrill('lay-meat'),
+          t('The coals are glowing. The tongs are on the table.', '炭火亮了。烤夹就在手边。'))];
       case 'grilling': {
         const choices = locations.flatMap((name,i) => meal.flipped & (1 << i) ? [] : [{
           id:'grill-flip-'+i, label:t('Flip '+name, '翻'+name+'这块'), act:doAtGrill('flip-'+i), mesh:patio.meats[i],
         }]);
-        return [{...table, label:t('Turn the next piece','翻一块肉'), act:choices[0]?.act, choices,
-          hint:t('Tap a piece on the grate to turn it. '+(3-choices.length)+' / 3 turned.',
-            '点烤网上的肉翻面，已翻 '+(3-choices.length)+' / 3 块。')}];
+        return [tableAction(t('Turn the next piece','翻一块肉'),choices[0]?.act,
+          t('Tap a piece on the grate to turn it. '+(3-choices.length)+' / 3 turned.',
+            '点烤网上的肉翻面，已翻 '+(3-choices.length)+' / 3 块。'), choices)];
       }
       case 'served':
-        return [{...table, label:t('Taste the grilled meat','夹起烤肉开吃'), act:doAtGrill('eat-meat'),
-          hint:t('All three pieces have browned.', '三块肉都烤出了焦纹。')}];
+        return [tableAction(t('Taste the grilled meat','夹起烤肉开吃'),doAtGrill('eat-meat'),
+          t('All three pieces have browned.', '三块肉都烤出了焦纹。'))];
       case 'finished':
         return [
-          {...table, label:t('Meal complete','用餐结束'), title:t('Flame stamp collected','已盖火苗章'),
-            hint:t('Your island postcard now bears the flame stamp.', '火苗章已经盖在你的大学岛明信片上。')},
+          {...tableAction(t('Meal complete','用餐结束'),null,
+            t('Your island postcard now bears the flame stamp.', '火苗章已经盖在你的大学岛明信片上。')),
+            title:t('Flame stamp collected','已盖火苗章')},
           {...host, label:t('Take a new number','重新取号'), act:() => {
             return order('again') && order('ticket');
           }, hint:t('There is another barbecue if you want one.', '想再烤一盘，可以重新排队。')},
@@ -95,6 +147,7 @@ export function createWorldGrill({scene, lang, stops, activities}) {
     }
   }
   function dispose() {
+    if (companion?.diningState) companion.leaveTable();
     globalThis.removeEventListener?.('islanddiningchange', onOrderChange);
     patio.dispose?.();
   }

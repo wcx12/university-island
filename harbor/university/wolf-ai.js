@@ -12,7 +12,7 @@ export function wolfApiEndpoint(raw = document.body.dataset.wolfApi) {
   }
 }
 
-export async function requestWolfReply({endpoint, lang, stopId, turns, signal}) {
+export async function requestWolfReply({endpoint, lang, stopId, sharedGrill = false, turns, signal}) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal.aborted) cancel();
@@ -24,7 +24,7 @@ export async function requestWolfReply({endpoint, lang, stopId, turns, signal}) 
       method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
       referrerPolicy: 'no-referrer', signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({lang, stopId, turns}),
+      body: JSON.stringify({lang, stopId, turns, sharedGrill}),
     });
     if (!response.ok) {
       const error = new Error('Chat request failed');

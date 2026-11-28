@@ -138,7 +138,32 @@ export function createCatalogue(scene,stop,t,topics) {
   }
   plank(0,1.432,-.18,2.58,.04,.16,ink);
   build();
-  const slip=print(group,2.46,1.29,0,1.26,-.19,-.12);
+  const slip = new THREE.Group();
+  slip.position.set(0,1.26,-.19);
+  slip.rotation.x = -.12;
+  group.add(slip);
+  const front=print(slip,2.46,1.29,0,0,.003);
+  const back=print(slip,2.46,1.29,0,0,-.003);
+  back.face.rotation.y = Math.PI;
+  const memory=t(stop.en,stop.zh);
+  back.paint((ctx,w,h) => {
+    ctx.fillStyle='#f8e7bc'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#985640'; ctx.fillRect(0,0,w,44);
+    type(ctx,memory.category,24,31,25,cream,w-48);
+    const text=memory.intro;
+    const words=text.includes(' ') ? text.match(/\S+\s*/g) : Array.from(text);
+    let line='', y=88;
+    const size=t(30,37);
+    ctx.font='500 '+size+'px '+font; ctx.fillStyle=ink;
+    for (const word of words) {
+      if (line && ctx.measureText((line+word).trimEnd()).width>w-52) {
+        ctx.fillText(line.trimEnd(),26,y); y+=size+6; line='';
+      }
+      line+=word;
+    }
+    if (line) ctx.fillText(line.trimEnd(),26,y);
+    ctx.fillStyle='#b49e79'; ctx.fillRect(26,h-24,w-52,2);
+  });
   const tabs = topics.map((topic,i) => {
     const tab=print(group,1.23,.38,i?.71:-.71,1.056,.551);
     tab.paint((ctx,w,h)=> {
@@ -149,7 +174,7 @@ export function createCatalogue(scene,stop,t,topics) {
     return tab.face;
   });
   function show(topic,result) {
-    slip.paint((ctx,w,h)=> {
+    front.paint((ctx,w,h)=> {
       ctx.fillStyle='#fff1ce';ctx.fillRect(0,0,w,h);
       ctx.fillStyle=teal;ctx.fillRect(0,0,w,52);
       type(ctx,t('LIBRARY  /  SUBJECT INDEX','图书馆   /   主题索引'),20,37,26,cream,w-40);
@@ -158,7 +183,7 @@ export function createCatalogue(scene,stop,t,topics) {
       type(ctx,result,27,279,58,teal,w-54,700);
     });
   }
-  return {group,slip:slip.face,tabs,show};
+  return {group,slip,tabs,show};
 }
 
 export function createStudioCamera(scene,stop) {

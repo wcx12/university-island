@@ -39,7 +39,11 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   };
   const deskView={x:deskSpot.pinX,y:1.60,z:desk.group.position.z+.37,width:6.55,height:4.85};
   const catalogueView={x:cabinetSpot.pinX,y:1.48,z:catalogue.group.position.z+.40,width:6.65,height:4.85};
+  const cardView={x:cabinetSpot.pinX,y:2.00,z:catalogue.group.position.z-.1,width:4.15,height:3.4};
+  const memory=library[lang];
+  const source=memory.items.find(item=>item.href.includes('/issues/'));
   let reading='',editionIndex=0,cardOpen=false,topicIndex=0,raise=0,slipStarted=false;
+  let memoryUp=false;
   let stamps=[hasStamp('grill'),hasStamp('fish')];
   let available=[];
 
@@ -58,6 +62,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   }
   function drawSlip(index) {
     topicIndex=index; slipStarted=true; raise=0;
+    memoryUp=false; catalogue.slip.rotation.y=0;
     catalogue.show(topics[index],results[index]);
     catalogue.slip.position.y=1.20;
     refresh();
@@ -67,12 +72,13 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
     reading=reading==='home'?'':'home';
     refresh();
   }
-  function toggleCatalogue() {
-    if(reading==='library') {
-      reading=''; refresh();
-    } else {
-      reading='library'; drawSlip(topicIndex);
-    }
+  function returnSlip() {
+    reading=''; memoryUp=false; refresh();
+  }
+  function useCatalogue() {
+    if(reading!=='library') { reading='library'; drawSlip(0); }
+    else if(topicIndex===0) { memoryUp=!memoryUp; refresh(); }
+    else returnSlip();
   }
   const openEdition=() => {
     window.open(profileEditions[editionIndex].href,'_blank','noopener,noreferrer');
@@ -89,17 +95,30 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
       if(!cardOpen) homeChoices.push({id:'home-original',label:t('Original on GitHub ↗','GitHub 原版 ↗'),act:openEdition});
     }
     const stampHint=stamps.filter(Boolean).length+' / 2';
+    const libraryChoices=[];
+    if(atLibrary && !memoryUp) {
+      topics.forEach((topic,i)=>libraryChoices.push({
+        id:'library-topic-'+i,label:topic,selected:topicIndex===i,mesh:catalogue.tabs[i],act:()=>drawSlip(i),
+      }));
+    }
+    if(atLibrary && memoryUp && source) {
+      libraryChoices.push({id:'library-source',label:t('My evaluation question ↗','当时的评测提问 ↗'),
+        act:()=>{ window.open(source.href,'_blank','noopener,noreferrer'); }});
+    }
+    if(atLibrary && topicIndex===0) libraryChoices.push({
+      id:'library-return',label:t('Return the card','放回荐读卡'),act:returnSlip,
+    });
     available=[
       {...deskSpot,label:atHome?t('Step away','离开书桌'):t('Browse the desk','翻看书桌'),
         hint:atHome ? (cardOpen?t('Restaurant stamps · ','餐馆印章 · ')+stampHint:edition.date+' · '+edition[lang].title) :
           t('Two old profiles and the postcard are on the desk.','桌上留着两版旧主页和那张餐馆明信片。'),
         view:atHome?deskView:undefined,choices:homeChoices,act:toggleDesk},
-      {...cabinetSpot,label:atLibrary?t('Return the card','放回荐读卡'):t('Draw a reading card','抽一张荐读卡'),
-        hint:atLibrary? t('Topic match','按主题荐读')+' · '+topics[topicIndex]+' → '+results[topicIndex] :
+      {...cabinetSpot,pinY:atLibrary ? 3.05 : cabinetSpot.pinY,title:atLibrary && memoryUp?memory.category:cabinetSpot.title,
+        label:!atLibrary ? t('Draw a reading card','抽一张荐读卡') : topicIndex!==0 ? t('Return the card','放回荐读卡')
+          : memoryUp ? t('Turn to the front','翻回正面') : t('Turn to the back','翻到背面'),
+        hint:atLibrary && memoryUp ? memory.intro : atLibrary ? t('Topic match','按主题荐读')+' · '+topics[topicIndex]+' → '+results[topicIndex] :
           t('Choose a subject to see a related reading topic.','拉开一个主题抽屉，看看可以接着读什么。'),
-        view:atLibrary?catalogueView:undefined,choices:atLibrary?topics.map((topic,i)=>({
-          id:'library-topic-'+i,label:topic,selected:topicIndex===i,mesh:catalogue.tabs[i],act:()=>drawSlip(i),
-        })):[],act:toggleCatalogue},
+        view:atLibrary?(memoryUp?cardView:catalogueView):undefined,choices:libraryChoices,act:useCatalogue},
       cameraSpot,
     ];
   }
@@ -119,13 +138,15 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
       if(reading) {
         const spot=reading==='home'?deskSpot:cabinetSpot;
         if(!player.active || player.mode!=='walk' || Math.hypot(player.x-spot.x,player.z-spot.z)>spot.radius+.08) {
-          reading=''; refresh();
+          reading=''; memoryUp=false; refresh();
         }
       }
       if(!slipStarted || player.paused) return;
       const target=reading==='library'?1:0;
       raise=player.reduced?target:raise+Math.sign(target-raise)*Math.min(Math.abs(target-raise),dt*2.7);
       catalogue.slip.position.y=1.20+(.87*raise*(2-raise));
+      const turn=(memoryUp ? Math.PI : 0)-catalogue.slip.rotation.y;
+      catalogue.slip.rotation.y+=player.reduced?turn:Math.sign(turn)*Math.min(Math.abs(turn),dt*8);
       if(target===0 && raise===0) slipStarted=false;
     },
     dispose() {

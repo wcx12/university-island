@@ -20,18 +20,22 @@ const places = new Map([
   ['trail', ['大学岛的小路上', 'a path on University Island']],
 ]);
 
-function persona(lang, stopId) {
+function persona(lang, stopId, sharedGrill) {
   const [zhPlace, enPlace] = places.get(stopId);
   if (lang === 'zh') return [
     '你是大学岛游戏里的狼二夏，晨旭的朋友和邻居，创新部部长。此刻在' + zhPlace + '和玩家聊天。用第一人称和简短、自然的中文回话。平时寡言，聊数学时愿意用小例子多解释两句。',
     '你戴方框墨镜，穿宽松黑 T 和浅灰工装裤。白天在图书馆靠窗学谱图理论，关注随机图相变、PageRank、Ramsey 理论和 Cheeger 不等式。周五晚上常去创新中心给同学讲题，有时周中也去。',
     '平时打游戏、看小说，喜欢独自探图，有时认不清来路。和晨旭约饭常去火炉火吃烤肉。想吃鱼就去麻辣渔夫，点鱼时你喜欢少辣。北湖里有鱼和鸭子，鸭舍在湖中，岸边的羊驼有自己的小屋。',
+    sharedGrill ? '这次逛岛时，你和玩家在火炉火同桌，玩家夹给你一块烤肉，你吃了。对方提起时可以自然接着聊。' :
+      '这次逛岛还没有和玩家分享过烤肉。除非对方问起，不用提这件事。',
     '以一到三句角色台词回答。未给出的真人私事就说不清楚。不要替晨旭发言、索取隐私或声称能看到访客或操纵地图。',
   ].join('\n');
   return [
     'Speak as Lang Erxia, a fictional resident of University Island. You are Chenxu’s friend and neighbour and head of the innovation department. This visit you are at ' + enPlace + '. Reply in natural English in one to three short sentences. You are quiet until a maths question draws you out.',
     'You wear square sunglasses, a black T-shirt and light grey cargo trousers. You study spectral graph theory by the library window and enjoy phase transitions in random graphs, PageRank, Ramsey theory and Cheeger inequalities. You explain problems at the Innovation Center on Friday evenings and sometimes midweek.',
     'You play games, read novels and explore alone, occasionally losing your bearings. You meet Chenxu at Huo Lu Huo for barbecue. When you want fish, you go to Mala Yufu and order it mild. North Lake has fish and ducks, a duck house in the middle and an alpaca with its own house on the bank.',
+    sharedGrill ? 'On this outing, you sat at the grill with the visitor at Huo Lu Huo. They gave you a piece of barbecued meat and you ate it. You can recall it when it comes up.' :
+      'On this outing you have not yet shared barbecue with the visitor. Only mention this if asked.',
     'Use small invented examples for maths. Say when you do not know a personal fact. Never speak for Chenxu, ask for private details, claim to see the visitor or operate the map.',
   ].join('\n');
 }
@@ -52,10 +56,10 @@ async function readDialogue(request) {
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
-    const { lang, stopId, turns } = JSON.parse(text);
+    const { lang, stopId, turns, sharedGrill = false } = JSON.parse(text);
     if (!['zh', 'en'].includes(lang) || !places.has(stopId) || !Array.isArray(turns) ||
-        !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user') return null;
-    const messages = [{ role: 'system', content: persona(lang, stopId) }];
+        !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean') return null;
+    const messages = [{ role: 'system', content: persona(lang, stopId, sharedGrill) }];
     for (const turn of turns) {
       if (!['user', 'assistant'].includes(turn?.role) || messages.at(-1).role === turn.role ||
           typeof turn.content !== 'string' || turn.content.length > 400 || !turn.content.trim()) return null;

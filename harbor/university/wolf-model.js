@@ -237,6 +237,50 @@ function makeArm(side) {
   return {upper,lower};
 }
 
+// The wrist and the tips have separate targets. The same tips carry the actual
+// piece from the guest's dish, so it stays between the chopsticks as he eats.
+function makeDiningPose(shoulders, right) {
+  const sticks = new THREE.Group();
+  for (const side of [-1,1]) {
+    const shaft=part(sticks,new THREE.CylinderGeometry(.018,.008,1,8),'#b78450',side*.023,.5,0);
+    shaft.rotation.z=-side*.029;
+    box(sticks,side*.035,.88,0,.037,.06,.038,'#713c2e');
+  }
+  batchStatic(sticks);
+  sticks.name='Lang Erxia chopstick tips';
+  sticks.visible=false; shoulders.add(sticks);
+  const wrist=new THREE.Vector3(), tip=new THREE.Vector3(), direction=new THREE.Vector3();
+  const pole=new THREE.Vector3(), elbow=new THREE.Vector3(), segment=new THREE.Vector3();
+  const up=new THREE.Vector3(0,1,0), down=new THREE.Vector3(0,-1,0);
+  const armRotation=new THREE.Quaternion(), forearmRotation=new THREE.Quaternion();
+  const smooth=THREE.MathUtils.smoothstep, lerp=THREE.MathUtils.lerp;
+  return (seated,time,reducedMotion) => {
+    sticks.visible=seated>.5;
+    if (seated<.005) return;
+    const reach=reducedMotion?0:smooth(time,.24,.94)*(1-smooth(time,2.03,2.72));
+    const bite=reducedMotion?0:smooth(time,1.16,1.77)*(1-smooth(time,1.99,2.50));
+    wrist.set(lerp(.24,.20,reach),lerp(1.24,1.29,reach)+.39*bite,lerp(.15,.38,reach)+.07*bite);
+    tip.set(lerp(.02,-.134,reach)+.124*bite,lerp(1.10,1.278,reach)+.587*bite,lerp(.45,.709,reach)-.412*bite);
+    const shoulder=right.upper.position;
+    direction.subVectors(wrist,shoulder);
+    const d=direction.length();
+    direction.divideScalar(d);
+    pole.set(1,-.72,-.40).addScaledVector(direction,-pole.dot(direction)).normalize();
+    const upperLength=.308, lowerLength=.332;
+    const along=Math.min(upperLength,(upperLength**2+d*d-lowerLength**2)/(2*d));
+    elbow.copy(direction).multiplyScalar(along).addScaledVector(pole,Math.sqrt(upperLength**2-along**2)).add(shoulder);
+    armRotation.setFromUnitVectors(down,segment.subVectors(elbow,shoulder).normalize());
+    forearmRotation.setFromUnitVectors(down,segment.subVectors(wrist,elbow).normalize());
+    right.upper.quaternion.slerp(armRotation,seated);
+    forearmRotation.premultiply(armRotation.invert());
+    right.lower.quaternion.slerp(forearmRotation,seated);
+    sticks.position.copy(tip);
+    direction.subVectors(wrist,tip);
+    sticks.scale.y=direction.length()*1.29;
+    sticks.quaternion.setFromUnitVectors(up,direction.normalize());
+  };
+}
+
 export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   const wolf = new THREE.Group();
   wolf.name = 'Lang Erxia';
@@ -250,6 +294,7 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   left.lower.rotation.x=-.10;
   batchStatic(body);
   shoulders.add(body,head,right.upper,left.upper);
+  const dine=makeDiningPose(shoulders,right);
   pelvis.add(shoulders,...legs.map(leg => leg.hip));
   wolf.add(pelvis);
   // Each encounter stands on its landmark's existing porch or paved terrace.
@@ -268,29 +313,35 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   const wristWorld = new THREE.Quaternion();
   right.upper.quaternion.copy(elbowLow);
   right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
-  let stride = 0, gait = 0;
+  let stride = 0, gait = 0, seated = 0;
   return {
     root:wolf,
     animate(elapsed, dt=0, motion) {
-      const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false} = motion || {};
+      const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false, diningPose=null,diningTime=0} = motion || {};
       const seconds = Math.min(.12,Math.max(0,dt));
       const velocity = Math.abs(speed);
       gait = reducedMotion ? 0 : THREE.MathUtils.damp(gait, Math.min(1,velocity/1.45), 12, seconds);
       if (!reducedMotion) stride = (stride + velocity*seconds*2*Math.PI/1.48) % (2*Math.PI);
       const wave = Math.sin(stride) * gait;
       const drop = gait*(.073-.012*Math.cos(2*stride));
-      pelvis.position.set(.018*wave,-drop,0);
+      const dining=diningPose==='seated' || diningPose==='eating';
+      seated=reducedMotion?Number(dining):THREE.MathUtils.damp(seated,Number(dining),10,seconds);
+      pelvis.position.set(.018*wave,-THREE.MathUtils.lerp(drop,.272,seated),0);
       shoulders.rotation.y=.082*wave;
       for (let i=0;i<legs.length;i++) {
         const angle = stride + i*Math.PI;
         const lift = Math.max(0,Math.cos(angle))**1.6 * .157 * gait;
-        placeFoot(legs[i],.25*Math.sin(angle)*gait,lift,drop);
+        const leg=legs[i];
+        placeFoot(leg,.25*Math.sin(angle)*gait,lift,drop);
+        leg.hip.rotation.x=THREE.MathUtils.lerp(leg.hip.rotation.x,-1.37,seated);
+        leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,1.46,seated);
+        leg.shoe.rotation.x=THREE.MathUtils.lerp(leg.shoe.rotation.x,-.09,seated);
       }
       // The inspection render calls animate(elapsed) without a world controller.
       const auto = motion == null;
       const phase = auto ? ((elapsed+2.4)%10.8)-5.43 : gestureTime;
       const envelope = THREE.MathUtils.smoothstep(phase,0,.64)*(1-THREE.MathUtils.smoothstep(phase,1.9,2.66));
-      const weight = reducedMotion ? 0 : envelope*(1-gait);
+      const weight = reducedMotion ? 0 : envelope*(1-gait)*(1-seated);
       const think = gesture === 'think';
       const armPose = auto || gesture === 'glasses' || think ? weight : 0;
       right.upper.quaternion.slerpQuaternions(elbowLow,think ? elbowThinking : elbowHigh,armPose);
@@ -298,9 +349,13 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       right.lower.quaternion.copy(right.upper.quaternion).invert().multiply(wristWorld);
       right.upper.rotateX(-.38*wave);
       left.upper.rotation.x = -.12+.38*wave;
+      left.lower.rotation.x = -.10-.87*seated;
+      const biteTime=diningPose==='eating'?diningTime:0;
+      dine(seated,biteTime,reducedMotion);
       const scan = gesture === 'look' ? weight*Math.sin(gestureTime*2.18) : 0;
       const breath = reducedMotion ? 0 : 1-gait;
       head.rotation.x=(think ? .17 : .047)*armPose + .014*breath*Math.sin(elapsed*1.20);
+      if (!reducedMotion && biteTime>0) head.rotation.x+=.12*THREE.MathUtils.smoothstep(biteTime,1.15,1.73)*(1-THREE.MathUtils.smoothstep(biteTime,2.05,2.71));
       head.rotation.z=(think ? -.10*weight : 0) + .036*breath*Math.sin(elapsed*.54);
       head.rotation.y=-.06 + .063*breath*Math.sin(elapsed*.43) + .53*scan - .047*wave;
     },

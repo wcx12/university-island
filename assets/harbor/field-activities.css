@@ -101,6 +101,11 @@
 }
 .field-shortcuts { max-width: 100% }
 .field-shortcuts:not(:has(button:not([hidden]))) { display: none }
+.university .stage[data-route-to]:not(.route-stopover) #enter-stop { display: none }
+.university .stage[data-route-to] .uni-route-card { border-left-width: 4px; padding-inline-start: 10px }
+.university .stage[data-route-to] .uni-route-details { align-items: baseline }
+.uni-route-direction:empty { display: none }
+.university .stage.driving #mini-map { pointer-events: auto }
 .university .field-shortcuts .interact {
   position: static;
   transform: none;

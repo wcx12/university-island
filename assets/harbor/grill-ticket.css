@@ -1,0 +1,92 @@
+.ticket-rail { display: contents }
+.ticket-rail.has-ticket {
+  position: absolute;
+  top: 58px;
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  pointer-events: none;
+}
+.stage.driving .ticket-rail.has-ticket { top: max(16px, env(safe-area-inset-top)) }
+.ticket-rail.has-ticket :is(#mini-map, .hunt-tab) { position: static }
+.ticket-rail.has-ticket .hunt-tab, .grill-pocket, .stage.driving .ticket-rail.has-ticket #mini-map { pointer-events: auto }
+.grill-pocket {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  width: max-content;
+  max-width: 144px;
+  color: #4b3325;
+}
+.ticket-stub, .ticket-details {
+  box-sizing: border-box;
+  border: 1px solid #956f48;
+  background: #fff1cf;
+  color: inherit;
+  box-shadow: 1px 2px 2px #3c302732;
+}
+.ticket-stub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 7px 4px 10px;
+  border-radius: 2px 5px 5px 2px;
+  border-left: 4px solid #ad623c;
+  font: 650 11px/1.2 var(--sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ticket-number {
+  border-right: 1px dashed #a48962;
+  padding-right: 6px;
+  font: 700 14px/1.35 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.ticket-state { white-space: nowrap }
+.ticket-details {
+  width: 143px;
+  padding: 9px;
+  border-radius: 3px;
+  font: 600 13px/1.35 var(--sans);
+}
+.ticket-details p { margin: 4px 0 7px; font-size: 12px; font-weight: 450 }
+.ticket-route {
+  min-height: 33px;
+  width: 100%;
+  border: 1px solid #78452e;
+  border-radius: 3px;
+  background: #803f28;
+  color: #fff9eb;
+  font: 650 12px/1.2 var(--sans);
+  cursor: pointer;
+}
+.grill-pocket[data-called] .ticket-stub { background: #ffdd9b; border-color: #975027 }
+.grill-pocket [type="button"]:focus-visible { outline: 3px solid #375947; outline-offset: 2px }
+.ticket-rail .grill-pocket[hidden], .ticket-details[hidden] { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  .grill-pocket.just-called .ticket-stub { animation: ticket-call 1.25s ease-out both }
+  @keyframes ticket-call {
+    from { box-shadow: 0 0 0 4px #ca702d }
+    to { box-shadow: 1px 2px 2px #3c302732 }
+  }
+}
+@media (max-width: 700px) {
+  .ticket-rail.has-ticket { top: 49px; right: max(10px, env(safe-area-inset-right)); gap: 5px }
+  .stage.driving .ticket-rail.has-ticket { top: max(10px, env(safe-area-inset-top)) }
+  .ticket-stub { min-height: 37px }
+  .ticket-details { width: 128px }
+}
+@media (max-height: 520px) and (min-width: 565px) {
+  .stage.driving .ticket-rail.has-ticket {
+    grid-template-areas: 'map ticket' 'map photo';
+    align-items: start;
+    column-gap: 7px;
+  }
+  .stage.driving .ticket-rail.has-ticket #mini-map { grid-area: map; width: 88px }
+  .stage.driving .ticket-rail.has-ticket .grill-pocket { grid-area: ticket }
+  .stage.driving .ticket-rail.has-ticket .hunt-tab { grid-area: photo }
+}

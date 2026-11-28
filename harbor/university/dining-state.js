@@ -26,6 +26,7 @@ function storedMeal(venue) {
     spice: spiceLevels.includes(saved.spice) ? saved.spice : 'mild',
     bites: Number.isInteger(saved.bites) ? Math.max(0, Math.min(2, saved.bites)) : 0,
   };
+  if (venue === 'grill') meal.sharedPiece = [0,1,2].includes(saved.sharedPiece) ? saved.sharedPiece : -1;
   meals.set(venue, meal);
   return meal;
 }
@@ -54,9 +55,13 @@ function collectStamp(venue) {
 }
 
 function grillStep(meal, action, now) {
+  if (meal.sharedPiece === -1 && ['grilling','served'].includes(meal.stage) && /^share-[012]$/.test(action)) {
+    const index = Number(action.at(-1));
+    if (meal.flipped & (1 << index)) return {sharedPiece:index};
+  }
   switch (meal.stage) {
     case 'door':
-      if (action === 'ticket') return {stage: 'queue', readyAt: now + 2 * tableTurn, flipped: 0};
+      if (action === 'ticket') return {stage: 'queue', readyAt: now + 2 * tableTurn, flipped: 0, sharedPiece:-1};
       break;
     case 'queue':
       if (action === 'sit' && now >= meal.readyAt) return {stage: 'seated'};
@@ -74,7 +79,7 @@ function grillStep(meal, action, now) {
       if (action === 'eat-meat') return {stage: 'finished'};
       break;
     case 'finished':
-      if (action === 'again') return {stage: 'door', readyAt: 0, flipped: 0};
+      if (action === 'again') return {stage: 'door', readyAt: 0, flipped: 0, sharedPiece:-1};
   }
 }
 

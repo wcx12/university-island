@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { createFootNavigator, createRoadNavigator, locateOnRoute } from './navigation.js';
 import { createMouseDriver } from './mouse-driver.js';
 import { createGuidanceUI } from './guidance.js';
+import { createRouteArrow } from './route-arrow.js';
 import { createPhotoHunt } from './photo-hunt.js';
+import { createPocketTicket } from './grill-ticket.js';
 
 export function createDriveActivities({
   stage, mount, lang, stops, geography, car, world, scene, camera, renderer,
@@ -15,6 +17,7 @@ export function createDriveActivities({
   const parking = stop => [stop.parkX, stop.parkZ];
   const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
   let destination = null, route = null, mousePoint = null;
+  let trip = null, arrivalTime = 0;
   let lastUpdate = 0, nextPlan = 0, routeIndex = 0, lastMouseStatus = 'idle';
   let lastMode = car.mode;
 
@@ -28,6 +31,7 @@ export function createDriveActivities({
   }
   marker.visible = false;
   scene.add(marker);
+  const arrow = createRouteArrow(scene);
   const guide = createGuidanceUI({ stage, lang, onSelect:select,
     onCancel:clearDestination, onMouseCancel:stopMouse });
   const hunt = createPhotoHunt({ stage, lang, stops,
@@ -48,13 +52,26 @@ export function createDriveActivities({
   };
 
   function clearDestination() {
-    destination = route = null;
+    destination = route = trip = null;
+    delete stage.dataset.routeTo;
+    arrow.hide();
     guide.setDestination(null);
+  }
+
+  function arrive() {
+    trip = route = null;
+    arrivalTime = 0;
+    delete stage.dataset.routeTo;
+    arrow.hide();
+    guide.update({ arrived:true });
   }
 
   function select(stop) {
     stopMouse();
     destination = stop;
+    trip = {id:stop.id};
+    stage.dataset.routeTo=stop.id;
+    arrow.hide();
     route = roads.plan(position(),parking(stop));
     routeIndex = 0;
     nextPlan = 1;
@@ -77,14 +94,18 @@ export function createDriveActivities({
       }
     }
     if (!destination) return;
+    if (!trip) {
+      arrivalTime += dt;
+      if (arrivalTime > 4) clearDestination();
+      return;
+    }
     nextPlan -= dt;
     lastUpdate += dt;
     if (lastUpdate < .15) return;
     lastUpdate = 0;
     const here = position(), goal = parking(destination);
     if (gap(here,goal) < 4.4) {
-      routeIndex = route ? route.points.length-1 : 0;
-      guide.update({ remaining:0, arrived:true });
+      arrive();
       return;
     }
     let progress = route && locateOnRoute(route,here);
@@ -94,10 +115,12 @@ export function createDriveActivities({
       nextPlan = 1.2;
     }
     if (!progress || progress.offset > 5) {
+      arrow.hide();
       guide.update({ offRoute:true });
       return;
     }
     routeIndex = progress.index;
+    arrow.update(route,progress,here);
     const fork = route.turns.find(j => j.at >= progress.along-1 && j.at <= progress.along+14);
     let turn = fork?.direction;
     const ahead = route.points[Math.min(progress.index+4,route.points.length-1)];
@@ -107,7 +130,8 @@ export function createDriveActivities({
         (dx*Math.cos(heading)-dz*Math.sin(heading))*Math.sign(car.speed) < -.60*Math.hypot(dx,dz)) {
       turn = 'back';
     }
-    guide.update({ remaining:progress.remaining, turn });
+    const departing = progress.along < 4.5 && route.length > 7 && (!fork || fork.at > 9);
+    guide.update({ remaining:progress.remaining, turn:turn || (departing ? 'depart' : 'ahead') });
   }
 
   function takeOver() {
@@ -194,12 +218,16 @@ export function createDriveActivities({
       }
     }
   }
+  const ticket = createPocketTicket({stage, lang, activities:{openHash}});
   return {
     addPanelActions(stop,body) {
       guide.addPanelAction(stop,body);
       if (stop.id === 'home') hunt.addHomeShortcut(body);
     },
     walkTo:point => car.mode === 'walk' && !hunt.hasModal() && moveTo(point),
+    get trip() { return trip; },
+    reachSite(id) { if (trip && trip.id===id) arrive(); },
+    hideRouteArrow:arrow.hide,
     controls:dt => mouse.active ? mouse.update(dt) : {},
     update, takeOver, stopMouse, reset,
     hasModal:hunt.hasModal,
@@ -222,10 +250,12 @@ export function createDriveActivities({
     },
     openHash, openHunt: hunt.open,
     dispose() {
+      ticket.dispose();
       reset();
       shortcut.hidden = true; picker.hidden = true;
       stage.removeEventListener('contextmenu',clickRoad);
       marker.removeFromParent();
+      arrow.dispose();
       for (const ring of marker.children) { ring.geometry.dispose(); ring.material.dispose(); }
     },
   };

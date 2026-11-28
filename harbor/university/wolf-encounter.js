@@ -38,10 +38,15 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
   companion.hidden = true;
   drive.before(companion);
   let withinReach = false, lastLabel = '';
+  let dialogue, sharedGrill = false;
+  window.addEventListener('wolfsuppermemory', () => { sharedGrill = true; });
+  const currentPlace = () => getBehavior()?.dialogueStopId || appearance.stopId;
 
   function locationLabel() {
     const behavior = getBehavior();
     const name = names[behavior?.stopId || appearance.stopId];
+    if (behavior?.diningState === 'walking') return t('Walking over to the grill', '正在走向烤桌');
+    if (behavior?.diningState === 'seated' || behavior?.diningState === 'eating') return t('Sharing your table at Huo Lu Huo', '在火炉火和你同桌');
     if (behavior?.state === 'meeting') return t('Meeting you near '+name, '相约在'+name+'附近');
     if (behavior?.following) return behavior.catchingUp ?
       t('On foot, catching up with you', '正在沿路赶来') : t('Walking with you', '正在与你同行');
@@ -76,7 +81,6 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
   dialog.querySelector('[data-wolf-close]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    body.replaceChildren();
     if (location.hash === '#lang-er-xia') history.replaceState(history.state, '', location.pathname + location.search);
   });
   dialog.addEventListener('click', event => {
@@ -94,9 +98,13 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
     drive.hidden = !canDrive() || !!behavior && withinReach;
     companion.hidden = !behavior || (!withinReach && !behavior.following);
     companion.textContent = behavior?.following ? t('Say goodbye', '告别，让他自己逛') : t('Walk together', '一起走走');
-    body.replaceChildren(createWolfDialogue(lang, {...appearance, stopId:behavior?.dialogueStopId || appearance.stopId}));
+    if (!dialogue) {
+      dialogue = createWolfDialogue(lang, currentPlace, () => sharedGrill);
+      body.append(dialogue.section);
+    }
     dialog.showModal();
     dialog.scrollTop = 0;
+    dialogue.resume();
     dialog.querySelector('[data-wolf-close]').focus({preventScroll:true});
   }
   function setNearby(position) {

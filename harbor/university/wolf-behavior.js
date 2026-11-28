@@ -46,6 +46,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   let pathGoal, trail = [], cooldown = 0, waited = 0, gesture = 'look', gestureTime = 0;
   let outing, untilOuting = 48 + random()*35;
   let pause = 3 + random()*2, speed = 0, playerGap = Infinity;
+  let dining = null, leavingSeat = false;
   const gestures = ['look','glasses','think'];
   function idleGesture() {
     const index = (gestures.indexOf(gesture)+1+Math.floor(random()*2))%gestures.length;
@@ -118,18 +119,57 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     idleGesture();
   }
   function setFollowing(value) {
+    leaveTable();
     following = !!value;
     state = following ? 'follow' : 'return';
-    clearPath(); trail = []; rendezvous = null; cooldown = 0;
+    if (!leavingSeat) clearPath();
+    trail = []; rendezvous = null; cooldown = 0;
     gesture = 'look'; gestureTime = 0;
     return following;
   }
   function requestMeeting() {
     const stop = closestStop().stop;
-    state = 'meeting'; clearPath(); trail = []; waited = 0; cooldown = 0;
+    leaveTable();
+    if (!leavingSeat) clearPath();
+    state = 'meeting'; trail = []; waited = 0; cooldown = 0;
     // Stand on the shoulder so a driver has room to arrive beside him.
     rendezvous = shoulder(stop);
     return stop.id;
+  }
+  function inviteToTable(seat) {
+    const target = [seat.x,seat.z];
+    if (!following || dining || leavingSeat || gap(here(),target) > 8 || playerGap > 7) return false;
+    // Follow the patio aisle around the stools to the far side of the grill.
+    const aisle = seat.approach;
+    const approach = foot.plan(here(),aisle[0]);
+    if (!approach) return false;
+    const end = [...aisle,target];
+    if (end.slice(1).some((point,i) => !clearLine(end[i],point))) return false;
+    path = [...approach.points,...end.slice(1)];
+    waypoint = 1; pathGoal = target;
+    dining = {seat, target, aisleIndex:approach.points.length-1, phase:'walking', time:0, tasted:false};
+    state = 'dining'; gesture = 'idle'; gestureTime = 0;
+    return true;
+  }
+  function serveAtTable() {
+    if (dining?.phase !== 'seated' || dining.tasted) return false;
+    dining.tasted = true; dining.phase = 'eating'; dining.time = 0;
+    return true;
+  }
+  function leaveTable() {
+    if (!dining) return false;
+    // If his invitation changes while he walks in, only retrace the part of
+    // the narrow aisle that he actually used. Resume normal navigation outside it.
+    const aisle = dining.seat.approach;
+    const count = dining.phase === 'walking' ? Math.max(0,waypoint-dining.aisleIndex) : aisle.length;
+    const out = aisle.slice(0,count).reverse();
+    clearPath();
+    leavingSeat = out.length > 0;
+    if (leavingSeat) { path = [here(),...out]; waypoint = 1; }
+    dining = null; trail = []; cooldown = 0;
+    state = following ? 'follow' : 'return';
+    gesture = 'look'; gestureTime = 0;
+    return true;
   }
   function update(elapsed, dt, player, {paused=false, active=true, reducedMotion=false} = {}) {
     const pp = player?.root?.position;
@@ -139,9 +179,21 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     if (paused || dt <= 0) return;
     dt = Math.min(dt,.15);
     cooldown -= dt; gestureTime += dt;
-    if (gestureTime > 4 + (gesture === 'think' ? 2 : 0)) idleGesture();
+    if (!dining && gestureTime > 4 + (gesture === 'think' ? 2 : 0)) idleGesture();
+    if (dining && (gap(you,dining.target)>8 || (player.mode && player.mode!=='walk'))) leaveTable();
     let pace = 1.35;
-    if (state === 'follow') {
+    if (dining) {
+      pace = 1.8;
+      if (dining.phase !== 'walking') {
+        face(Math.sin(dining.seat.yaw),Math.cos(dining.seat.yaw),dt);
+        dining.time += dt;
+        if (dining.phase === 'eating' && dining.time >= 2.8) {
+          dining.phase = 'seated'; dining.time = 0;
+        }
+      }
+    } else if (leavingSeat) {
+      pace = 1.8;
+    } else if (state === 'follow') {
       const last = trail.at(-1);
       if (!last || gap(last,you) > .75) {
         if (last && gap(last,you)>12) { trail=[]; clearPath(); cooldown=0; }
@@ -197,12 +249,18 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
       }
     }
     speed = walk(dt,pace);
+    if (!path.length) {
+      leavingSeat = false;
+      if (dining?.phase === 'walking') { dining.phase = 'seated'; dining.time = 0; }
+    }
     const distHome = Math.hypot(position.x-appearance.x,position.z-appearance.z);
     const terrace = {home:.18, library:.37, center:.325, grill:.22}[appearance.stopId] ?? .13;
     position.y = .112 + (terrace-.019-.112)*clamp(1-distHome/3,0,1);
-    model.animate(elapsed,dt,{speed,gesture,gestureTime,reducedMotion});
+    model.animate(elapsed,dt,{speed,gesture,gestureTime,reducedMotion,
+      diningPose:dining?.phase === 'walking' ? null : dining?.phase, diningTime:dining?.time || 0});
   }
-  return {position, update, setFollowing, requestMeeting,
+  return {position, update, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
+    get diningState() { return dining?.phase || null; },
     get following() { return following; }, get gesture() { return gesture; },
     get state() { return state; }, get catchingUp() { return following && playerGap>9; },
     get destinationId() { return state === 'outing' ? outing.id : base.id; },

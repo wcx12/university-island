@@ -168,6 +168,7 @@ function barbecue(kit) {
   block(g,4.24,.85,.67,.46);
   // The grill is drawn by the live restaurant. Keep its street-facing edge free.
   block(g,-4.10,3.20,1.72,.72);
+  for (const end of [-2.05,2.05]) block(g,-4.10+end,3.20,.29,.29);
 }
 
 function fishHouse(kit) {

@@ -40,9 +40,16 @@ export function createFieldActivities(ctx) {
   const cursor = new THREE.Vector2();
   let sites=[], nearby=null, active=false, lastScan=-1, message='', messageUntil=0;
   let signature='', lastChoiceIds='', pointer=null;
+  let stopover=null;
   const distance = s => Math.hypot(traveler.root.position.x-s.x,traveler.root.position.z-s.z);
   const inReach = s => traveler.mode==='walk' && distance(s)<=s.radius;
   const localLimit = 22;
+
+  function showingField(site) {
+    if (!activities.trip) return true;
+    return Boolean(site && stopover?.trip===activities.trip && traveler.mode==='walk' &&
+      distance(stopover)<=localLimit && Math.hypot(site.x-stopover.x,site.z-stopover.z)<13);
+  }
 
   function readSites() {
     sites=systems.flatMap(system => system.interactions());
@@ -54,6 +61,12 @@ export function createFieldActivities(ctx) {
       const score=d-(inReach(site) ? localLimit : 0);
       if (d<=localLimit && score<best) { nearby=site; best=score; }
     }
+    if (stopover && (stopover.trip!==activities.trip || traveler.mode!=='walk' || distance(stopover)>localLimit)) stopover=null;
+    if (activities.trip && nearby && inReach(nearby)) {
+      // An explorer can reach the actual counter or shore from a side path.
+      const owner=nearby.site || nearby.id.split('-')[0];
+      activities.reachSite(owner);
+    }
   }
   function announce(value) {
     if (typeof value!=='string' || !value) return;
@@ -61,6 +74,7 @@ export function createFieldActivities(ctx) {
   }
   function trigger(site, choiceId) {
     if (!active || !site) return false;
+    if (activities.trip) stopover={trip:activities.trip,x:site.x,z:site.z};
     if (traveler.mode!=='walk') {
       changeTransport('walk');
       if (traveler.mode!=='walk') return false;
@@ -90,13 +104,15 @@ export function createFieldActivities(ctx) {
   }
   function refresh() {
     readSites();
-    const site=active && nearby;
+    const local=showingField(nearby);
+    stage.classList.toggle('route-stopover',Boolean(activities.trip && stopover && local));
+    const site=active && local && nearby;
     card.hidden=!site;
     stage.classList.toggle('has-field',Boolean(site));
     if (!site) { signature=''; return; }
     const walk=traveler.mode==='walk', reached=inReach(site);
     const available=reached ? (site.choices || []).filter(c=>c.act!==site.act || c.mesh) : [];
-    const primary = !walk ? t('Explore on foot','下车步行') : !reached ? t('Walk here','走到这里') : site.act ? site.label : '';
+    const primary = !walk ? site.dismountLabel || t('Explore on foot','下车步行') : !reached ? t('Walk here','走到这里') : site.act ? site.label : '';
     const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
     const details=JSON.stringify([site.id,site.title,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
     if (details===signature) return;
@@ -135,6 +151,7 @@ export function createFieldActivities(ctx) {
       if (traveler.mode!=='walk') return;
       readSites();
       const site=sites.find(s=>s.id===id);
+      if (site && activities.trip) stopover={trip:activities.trip,x:site.x,z:site.z};
       if (site && !inReach(site)) trigger(site);
       else refresh();
     } else press(id);
@@ -185,7 +202,8 @@ export function createFieldActivities(ctx) {
   mount.addEventListener('pointerup',onUp);
   function hide() {
     active=false; nearby=null; message=''; signature=''; lastScan=-1;
-    card.hidden=true; stage.classList.remove('has-field');
+    stopover=null;
+    card.hidden=true; stage.classList.remove('has-field','route-stopover');
     for (const pin of pins.values()) pin.hidden=true;
   }
   return {
@@ -197,7 +215,7 @@ export function createFieldActivities(ctx) {
       active=true;
       if (lastScan<0 || elapsed-lastScan>.09) { refresh(); lastScan=elapsed; }
     },
-    get view() { return active && nearby && inReach(nearby) ? nearby.view : null; },
+    get view() { return active && nearby && showingField(nearby) && inReach(nearby) ? nearby.view : null; },
     covers(stop) { return active && nearby && Math.hypot(stop.x-nearby.x,stop.z-nearby.z)<14; },
     act:()=>press(), project, hide,
     dispose() {

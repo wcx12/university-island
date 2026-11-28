@@ -9,6 +9,8 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     return node;
   };
   const turns = {
+    depart: ['', t('Follow the arrow on the road', '沿地面箭头出发')],
+    ahead: ['', t('Follow the dotted route', '沿小地图虚线前进')],
     left: ['↰', t('Left at the junction', '岔路口左转')],
     right: ['↱', t('Right at the junction', '岔路口右转')],
     straight: ['↑', t('Straight through', '岔路口直行')],

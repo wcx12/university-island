@@ -179,7 +179,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.classList.toggle('driving',value);
     $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
     if (!value) {
-      activities?.stopMouse(); field?.hide();
+      activities?.stopMouse(); activities?.hideRouteArrow?.(); field?.hide();
       $('#enter-stop').hidden = true; nearStop = null;
       resident?.setNearby(null);
       explorer?.setView(car.root.position.x,car.root.position.z,2.6);
@@ -461,7 +461,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         }
       }
       const overviewWidth = extent/explorer.view.zoom;
-      const parked = driving && nearStop && Math.abs(car.speed) < 2;
+      const parked = driving && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
       const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
       const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
@@ -531,7 +531,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         const action = $('#enter-stop');
         resident?.setNearby(position);
         action.hidden = !nearStop;
-        if (nearStop && oldNear !== nearStop) action.textContent = '[E]  ' + t('Visit ','参观') + nearStop[lang].name;
+        if (nearStop && oldNear !== nearStop) action.replaceChildren(el('kbd','','E'), ' ' + t('Visit ','参观') + nearStop[lang].name);
         oldNear = nearStop;
         const value = Math.round(Math.abs(car.speed)*3.6) + ' km/h';
         if (value !== speedText) { $('#speed').textContent = value; speedText = value; }

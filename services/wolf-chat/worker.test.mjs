@@ -77,6 +77,25 @@ test('locates a walking companion in the current place in either language', asyn
   }
 });
 
+test('remembers a shared piece of barbecue only when it was given on this outing', async () => {
+  for (const [lang, meal, place] of [['zh','夹给你一块烤肉','北湖边'], ['en','gave you a piece','North Lake']]) {
+    for (const sharedGrill of [undefined, false, true]) {
+      const payload = {...dialogue, lang, stopId:'north-lake', sharedGrill};
+      const response = await handleChat(post(payload), environment, async (_url, options) => {
+        const {messages} = JSON.parse(options.body);
+        assert.ok(messages[0].content.includes(place));
+        assert.equal(messages[0].content.includes(meal), sharedGrill === true);
+        assert.deepEqual(messages.slice(1), dialogue.turns);
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'OK'}}]});
+      });
+      assert.equal(response.status, 200);
+    }
+  }
+  const response = await handleChat(post({...dialogue, sharedGrill:'yes'}), environment,
+    () => assert.fail('Invalid meal flag reached provider'));
+  assert.equal(response.status, 400);
+});
+
 test('forwards every valid turn from the same address on the same day', async () => {
   let calls = 0;
   for (let index = 0; index < 101; index++) {

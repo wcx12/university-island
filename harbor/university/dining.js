@@ -72,6 +72,7 @@ export function createDining(venue, t) {
           const bit = 1 << i;
           const done = Boolean(state.flipped & bit);
           if (done) cooked++;
+          if (i === state.sharedPiece) continue;
           const node = button(spots, 'flip-' + i, done ? '✓' : t('Flip','翻面'), 'dining-piece');
           node.style.setProperty('--piece-x', [25,50,75][i] + '%');
           node.setAttribute('aria-label', done ? t(names[i] + ' piece already flipped', names[i] + '的肉已翻面') :
@@ -124,7 +125,8 @@ export function createDining(venue, t) {
     controls.replaceChildren();
     drawDining(art, venue, state);
     const text = grill ? grillControls(waiting) : fishControls();
-    if (caption.textContent !== text) caption.textContent = text;
+    const note = grill && state.sharedPiece >= 0 ? t(' Lang Erxia had one piece.', ' 其中一块分给了狼二夏。') : '';
+    if (caption.textContent !== text + note) caption.textContent = text + note;
     if (previous) {
       const buttons = [...section.querySelectorAll('button:enabled')];
       const next = buttons.find(node => node.dataset.diningAction === previous) || buttons[0];

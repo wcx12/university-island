@@ -53,12 +53,13 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <html lang="${t('en','zh-CN')}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
-<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
+<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
 <link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/mobility.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/lake-observation.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/discussion-table.css${revision}">
 <link rel="stylesheet" href="${base}assets/harbor/field-activities.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/grill-ticket.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">

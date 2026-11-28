@@ -156,13 +156,15 @@ function beef(ctx, x, y, angle, cooked) {
   });
 }
 
-function barbecue(ctx, stage, flipped, bites) {
+function barbecue(ctx, stage, flipped, bites, sharedPiece) {
   table(ctx,false);
   cloth(ctx, 375, 40, .12);
   if (stage==='seated' || stage==='grilling') {
     grate(ctx);
     if (stage==='grilling') {
-      meatCentres.forEach(([x,y,a],i) => beef(ctx,x,y,a,Boolean(flipped & (1<<i))));
+      meatCentres.forEach(([x,y,a],i) => {
+        if (i !== sharedPiece) beef(ctx,x,y,a,Boolean(flipped & (1<<i)));
+      });
       steam(ctx,163,57); steam(ctx,276,57);
     }
     condiment(ctx,20,105,true);
@@ -176,7 +178,7 @@ function barbecue(ctx, stage, flipped, bites) {
     const [x,y,a] = meatCentres[i];
     const plateX = 202 + (x-208)*.76, plateY=82+(y-77)*1.6;
     path(ctx,`M${plateX-20} ${plateY+10} q-12 -7 -14 -2 q-4 6 5 10 q-7 3 2 6 q9 2 21 -10`, '#84966b','#72855f',1);
-    if (stage!=='finished' && i>=bites) beef(ctx,plateX,plateY,a,true);
+    if (stage!=='finished' && i>=bites && i!==sharedPiece) beef(ctx,plateX,plateY,a,true);
     else oval(ctx,plateX+4,plateY+5,2.5,1.2,'#af7953');
   }
   condiment(ctx,27,109,true); chopsticks(ctx,389,39,.12);
@@ -265,7 +267,7 @@ function fishPan(ctx, spice, bites) {
   if (bites<3) steam(ctx,173,49);
 }
 
-export function drawDining(canvas, venue, {stage, flipped=0, spice='mild', bites=0, waiting=0}) {
+export function drawDining(canvas, venue, {stage, flipped=0, sharedPiece=-1, spice='mild', bites=0, waiting=0}) {
   if (canvas.width!==width*2 || canvas.height!==height*2) {
     canvas.width=width*2; canvas.height=height*2;
   }
@@ -274,7 +276,7 @@ export function drawDining(canvas, venue, {stage, flipped=0, spice='mild', bites
   ctx.save(); ctx.setTransform(2,0,0,2,0,0); ctx.lineJoin='round'; ctx.lineCap='round';
   if (venue==='grill') {
     if (stage==='door' || stage==='queue') frontDoor(ctx,stage,stage==='door' ? 2 : waiting);
-    else barbecue(ctx,stage,flipped,bites);
+    else barbecue(ctx,stage,flipped,bites,sharedPiece);
   } else if (stage==='order') spiceBowls(ctx,spice);
   else fishPan(ctx,spice,stage==='finished' ? 3 : bites);
   ctx.restore();
