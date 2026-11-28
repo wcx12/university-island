@@ -164,17 +164,17 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     images.append(print(url(round), description(round), t('Reference', '线索照片') + ' · ' + roundLabel()));
     if (attempt?.shot) {
       images.classList.add('hunt-pair');
-      images.append(print(attempt.shot, t('Photograph from the car at your chosen location', '在你选的位置从小车拍下的场景'), t('Your view from the car', '你在现场拍的照片')));
+      images.append(print(attempt.shot, t('Photograph at your chosen location', '在你选的位置拍下的场景'), t('Your view at the scene', '你在现场拍的照片')));
     }
     sheet.append(images);
 
     const actions = node('div', 'hunt-actions');
     if (!playing) {
       sheet.append(node('p', 'hunt-instruction', t(
-        'Three views from the island. Find the building in each photo, park on the road in front, then open the photo and take a matching shot. The angle will be different.',
-        '三张照片，三个岛上的地点。认出照片里的建筑，把车开到门前的路上，再打开线索拍照对照。拍摄角度会不一样。'
+        'Three views from the island. Find the building in each photo, reach the road in front, then open the photo and take a matching shot. The angle will be different.',
+        '三张照片，三个岛上的地点。认出照片里的建筑，走到建筑门前的路上，再打开线索拍照对照。拍摄角度会不一样。'
       )));
-      actions.append(button(t('Take the photo and drive', '带着照片出发'), 'hunt-primary', drive));
+      actions.append(button(t('Take the photo and set off', '带着照片出发'), 'hunt-primary', drive));
     } else {
       if (attempt) {
         const result = won
@@ -206,12 +206,12 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
         sheet.append(details);
         const searching = stage.classList.contains('driving');
         if (attempt || !searching || departing) {
-          actions.append(button(t('Continue the search', '继续开车寻找'), 'hunt-primary', () => {
+          actions.append(button(t('Continue the search', '继续寻找'), 'hunt-primary', () => {
             clearRound(); drive();
           }));
         } else {
           actions.append(button(t('Take a photo here', '在这里拍照对照'), 'hunt-primary', check));
-          actions.append(button(t('Back to driving', '回到驾驶'), 'hunt-secondary', () => dialog.close()));
+          actions.append(button(t('Back to exploring', '回到地图'), 'hunt-secondary', () => dialog.close()));
         }
       }
       if (!(won && index === order.length-1)) {

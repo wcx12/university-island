@@ -1,4 +1,5 @@
 import { wolfApiEndpoint, requestWolfReply } from './wolf-ai.js';
+import { createWolfInspection } from './wolf-inspection.js';
 
 const topics = {
   maths: {
@@ -56,9 +57,9 @@ const topics = {
     next: ['ramsey', 'maths', 'dinner'],
   },
   dinner: {
-    match: /火炉火|烤鱼|吃|辣|晚饭|dinner|spicy|food|grill|eat/i,
+    match: /火炉火|麻辣渔夫|烤肉|烤鱼|吃|辣|晚饭|\b(?:huo lu huo|mala yufu|barbecue|bbq|grill(?:ed)?|order fish|for fish|dinner|spicy|chilli|food|eat(?:ing)?)\b/i,
     ask: ['晚饭想去哪儿？', 'Where would you go for dinner?'],
-    say: ['火炉火吧。有时候我和晨旭就在小窝附近碰头，一起过去。烤鱼我也吃，辣度给我留点余地。', 'Huo Lu Huo. Sometimes Chenxu and I meet near his place and go together. Grilled fish works too. Just go easy on the chilli for me.'],
+    say: ['吃烤肉的话，我会约晨旭去火炉火。想吃鱼就去麻辣渔夫，点鱼的时候记得帮我说一声，少辣！', 'For barbecue, I’d meet Chenxu at Huo Lu Huo. If you’re in the mood for fish, let’s go to Mala Yufu. Order it mild for me, will you?'],
     next: ['home', 'map', 'maths'],
   },
   map: {
@@ -85,7 +86,7 @@ const openings = {
   library: { text: ['这边靠窗。刚好看到一个问题：只知道人和人之间的联系，能不能看出谁更容易被找到？', 'There’s a seat by the window. I was thinking: if all you know is who connects to whom, can you tell who is easier to find?'], next: ['maths', 'pagerank', 'friday'] },
   center: { text: ['来得正好。纸上画六个点，就能讲今天这道题了。你想先猜，还是我先说？', 'Just in time. Six dots on a piece of paper are all we need for this problem. Want to guess first?'], next: ['ramsey', 'friday', 'dinner'] },
   home: { text: ['哦，你也出门了。想约晨旭去火炉火，还是先去探探图？', 'Oh, you’re heading out too. Shall we meet Chenxu for dinner, or explore a bit first?'], next: ['dinner', 'home', 'map'] },
-  grill: { text: ['到了。烤鱼可以，辣度你先问问我。今天想聊点什么？', 'Here we are. Grilled fish sounds good. Check with me before picking the chilli level, though.'], next: ['dinner', 'map', 'maths'] },
+  grill: { text: ['火炉火到了。要不要一起吃烤肉？要是你更想吃鱼，我们就去麻辣渔夫。', 'Here we are at Huo Lu Huo. Want to share some barbecue? If you’d prefer fish, we can head over to Mala Yufu.'], next: ['dinner', 'map', 'maths'] },
 };
 
 function element(tag, className, text) {
@@ -115,7 +116,7 @@ export function createWolfDialogue(lang, appearance = {}) {
   heading.id = 'wolf-dialogue-title';
   identity.append(heading, element('p', '', t('创新部部长，也是晨旭的邻居。', 'Head of the innovation department and Chenxu’s neighbour.')));
   if (location) identity.append(element('small', 'wolf-location', location));
-  header.append(portrait, identity);
+  header.append(portrait, identity, createWolfInspection(lang));
 
   const log = element('div', 'wolf-log');
   log.setAttribute('role', 'log');

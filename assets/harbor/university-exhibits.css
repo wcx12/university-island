@@ -15,7 +15,7 @@
   aspect-ratio: 8 / 3;
   border-radius: .3rem;
 }
-.uni-choices, .uni-stamp {
+.uni-choices {
   margin-top: .65rem;
 }
 .uni-exhibit .ex-option {
@@ -68,3 +68,22 @@
 .uni-key summary { width: fit-content; cursor: pointer; color: #344e41; padding: 7px 0; font-size: 13px; }
 .uni-key .uni-print { margin-top: .25rem; }
 .uni-archive-link:focus-visible, .uni-key summary:focus-visible { outline: 2px solid #a54528; outline-offset: 3px; }
+
+.dining-table { --table-accent: #984729; }
+.dining-table[data-dining="fish"] { --table-accent: #28645e; }
+.dining-scene { position: relative; }
+.dining-art { display: block; width: 100%; height: auto; border-radius: .3rem; }
+.dining-caption { margin: .65rem 0; color: #37483f; font: 14px/1.55 var(--sans); }
+.dining-controls, .dining-spices { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.dining-spices { margin-right: auto; }
+.dining-table .dining-primary { min-height: 40px; color: #fff9e9; background: var(--table-accent); border-color: var(--table-accent); }
+.dining-table .dining-primary:hover { filter: brightness(1.09); }
+.dining-spots { position: absolute; inset: 0; pointer-events: none; }
+.dining-piece {
+  position: absolute; left: var(--piece-x); top: 22%; transform: translateX(-50%);
+  width: 25%; height: 57%; min-height: 40px; display: flex; align-items: flex-end; justify-content: center;
+  color: white; background: transparent; border: 0; border-radius: 12px; pointer-events: auto; cursor: pointer;
+  font: 700 12px/1.3 var(--sans); text-shadow: 0 1px 3px #351e14, 0 0 5px #351e14;
+}
+.dining-piece:enabled:hover, .dining-piece:focus-visible { outline: 2px dashed #fff4cc; outline-offset: -2px; }
+.dining-piece:disabled { color: #fff1be; cursor: default; }

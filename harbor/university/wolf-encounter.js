@@ -30,7 +30,7 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
   }[appearance.stopId];
   const where = zh ? '这次可以在' + placeName + '遇见他' : 'This visit · ' + placeName;
   document.querySelector('[data-wolf-location]').textContent = where;
-  drive.textContent = t('Drive to meet him', '开车去找他') + ' · ' + placeName;
+  drive.textContent = t('Go meet him', '去找他') + ' · ' + placeName;
   drive.onclick = () => { dialog.close(); driveTo(appearance.stopId); };
   nearby.onclick = open;
   dialog.querySelector('[data-wolf-close]').onclick = () => dialog.close();

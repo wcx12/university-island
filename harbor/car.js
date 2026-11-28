@@ -193,8 +193,9 @@ export function createCar(scene, obstacles, canDriveOnLand, start) {
       }
     }
   }
-  function blocked(x, z, yaw) {
-    for (const offset of [-0.65, 0.65]) {
+  const carFootprint = { offsets:[-0.65, 0.65], radius:.47 };
+  function blocked(x, z, yaw, footprint = carFootprint) {
+    for (const offset of footprint.offsets) {
       const px = x + Math.cos(yaw) * offset;
       const pz = z - Math.sin(yaw) * offset;
       if (!canDriveOnLand(px, pz)) return true;
@@ -203,15 +204,16 @@ export function createCar(scene, obstacles, canDriveOnLand, start) {
       for (const rect of neighbors) {
         const dx = Math.max(0, Math.abs(px - rect.x) - rect.halfX);
         const dz = Math.max(0, Math.abs(pz - rect.z) - rect.halfZ);
-        if (dx * dx + dz * dz < 0.47 * 0.47) return true;
+        if (dx * dx + dz * dz < footprint.radius * footprint.radius) return true;
       }
     }
     return false;
   }
-  function reset(x = start.parkX, z = start.parkZ) {
-    speed = heading = steering = pitch = tilt = wheelAngle = 0;
+  function reset(x = start.parkX, z = start.parkZ, yaw = 0) {
+    speed = steering = pitch = tilt = wheelAngle = 0;
+    heading = yaw;
     root.position.set(x, 0.13, z);
-    root.rotation.y = 0;
+    root.rotation.y = yaw;
     chassis.rotation.set(0, 0, 0);
     for (const wheel of wheels) {
       wheel.roll.rotation.z = 0;
@@ -260,5 +262,5 @@ export function createCar(scene, obstacles, canDriveOnLand, start) {
     }
   }
   function stop() { speed = steering = 0; }
-  return {root, update, reset, stop, get speed() { return speed; }};
+  return {root, update, reset, stop, blocked, get speed() { return speed; }};
 }

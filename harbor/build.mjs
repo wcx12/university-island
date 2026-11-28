@@ -25,9 +25,10 @@ await build({
   legalComments: 'eof',
 });
 
-const chatAssets = await Promise.all(['university.js', 'wolf-dialogue.css'].map(name => readFile(path.join(assets, name))));
+const versionedAssets = ['university.js', 'wolf-dialogue.css', 'university-exhibits.css', 'mobility.css',
+  'lake-observation.css', 'discussion-table.css'];
 const version = createHash('sha256');
-for (const asset of chatAssets) version.update(asset);
+for (const content of await Promise.all(versionedAssets.map(name => readFile(path.join(assets, name))))) version.update(content);
 const chatVersion = version.digest('hex').slice(0, 12);
 
 // Keep links that opened the older local preview with ?v=archipelago working.

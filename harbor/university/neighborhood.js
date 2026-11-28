@@ -149,15 +149,27 @@ function barbecue(kit) {
   cyl(g,-5.75,2.25,-.14,.72,.41,.48,coal,9);
   relief(kit,g,[[-.76,0],[-.96,.62],[-.67,1.29],[-.47,1.04],[-.16,2.34],[.25,1.67],[.23,1.24],[.70,1.55],[.94,.70],[.63,.12],[.27,-.09]],.48,ember,-5.75,2.40,.08);
   relief(kit,g,[[-.38,0],[-.44,.44],[-.12,.91],[.03,1.24],[.17,.65],[.42,.76],[.39,.22],[.18,0]],.03,honey,-5.75,2.44,.106);
-  for (const x of [4.78,6.26]) {
-    cyl(g,x,.37,.03,.36,.39,.40,oxblood,8);
-    cyl(g,x,.61,.03,.39,.39,.12,ember,8);
-  }
-  cyl(g,5.52,.63,-.48,.13,.20,.81,coal,8);
-  cyl(g,5.52,1.04,-.48,.79,.79,.15,honey,12);
+  // The host station faces the pavement. The ticket feeds over the front lip.
+  const host = group(g,4.24,.22,.85,-.12);
+  box(host,0,.13,0,1.29,.26,.89,coal);
+  box(host,0,.80,0,1.14,1.18,.70,oxblood);
+  box(host,0,1.41,0,1.33,.15,.88,honey);
+  box(host,0,1.66,-.13,.87,.40,.41,coal);
+  box(host,0,1.69,.091,.58,.073,.035,'#271f22');
+  box(host,0,1.64,.29,.36,.045,.42,cream).rotation.x=.12;
+  box(host,0,1.49,.495,.36,.27,.037,cream);
+  for (const y of [1.45,1.51]) box(host,0,y,.518,.22,.018,.012,timber);
+  box(host,0,2.06,-.29,.12,1.03,.13,coal);
+  box(host,0,2.46,-.26,1.80,.67,.17,oxblood);
+  sign(host,'等位取号',0,2.46,-.16,1.66,.54,cream,coal);
+
+  student(kit,g,5.51,-.12,-1.00,'#5a817e','#503e34','#cd956d',false);
+  const waiting = group(g,6.15,0,1.21,-1.12);
+  student(kit,waiting,0,0,0,'#c8874e','#4e423b','#d6a579',true);
+  box(waiting,.35,1.51,.45,.24,.22,.032,cream).rotation.z=-.22;
   block(g,-.42,-1.04,4.43,2.79);
   block(g,-5.75,-.14,.82,.50);
-  block(g,5.53,-.32,1.15,.85);
+  block(g,5.10,.62,1.43,.99);
 }
 
 function fishHouse(kit) {
@@ -192,8 +204,37 @@ function fishHouse(kit) {
   }
   const sail=box(g,4.80,2.65,-.79,2.74,.12,3.21,'#d99561');
   sail.rotation.x=.12;
-  box(g,4.77,.81,-.83,1.67,.17,.89,foam);
-  for(const x of [4.17,5.40]) box(g,x,.52,-.83,.12,.52,.54,sea);
+  // The serving end extends beyond the awning, in view from the road.
+  const meal = group(g,4.76,0,1.23);
+  box(meal,0,.99,0,3.12,.16,1.51,'#b97c50');
+  for (const x of [-1.22,1.22]) box(meal,x,.62,0,.14,.65,1.05,sea);
+  const pan = cyl(meal,0,1.19,.03,1.00,.88,.20,indigo,24);
+  pan.scale.z*=.46;
+  const broth = cyl(meal,0,1.295,.03,.92,.92,.025,'#a7472b',24);
+  broth.scale.z*=.44;
+  for (const x of [-1.02,1.02]) box(meal,x,1.22,.03,.24,.09,.19,indigo);
+  // Flattened fillet and a flared tail give the whole grilled fish its outline.
+  const tail = group(meal,-.56,1.35,.02);
+  tail.rotation.x=-Math.PI/2;
+  relief(kit,tail,[[0,-.04],[-.28,-.23],[-.22,0],[-.30,.22],[.02,.09]],.07,'#9b5939',0,0,0);
+  leaf(kit,meal,.005,1.37,.03,.67,.12,.22,'#dc994d');
+  leaf(kit,meal,.55,1.41,.025,.18,.12,.17,'#c88244');
+  leaf(kit,meal,.60,1.51,.09,.043,.025,.043,indigo);
+  for (const x of [-.33,-.09,.15]) {
+    beam(meal,[x-.05,1.469,.13],[x+.07,1.479,-.065],.024,'#995633');
+  }
+  for (const [x,z] of [[-.55,.23],[-.26,-.24],[.18,.28],[.55,-.18]]) {
+    const pepper = cyl(meal,x,1.33,z,.068,.068,.038,'#d85935',8);
+    pepper.scale.z*=.65;
+    box(meal,x+.15,1.344,z,.10,.043,.056,'#65975d').rotation.y=.48;
+  }
+  for (const [x,z] of [[-1.20,-.40],[1.18,.39]]) {
+    cyl(meal,x,1.17,z,.19,.10,.18,foam,12);
+    cyl(meal,x,1.267,z,.145,.145,.008,'#d9b992',12);
+  }
+  for (const offset of [0,.088]) {
+    beam(meal,[-.83,1.101,.48+offset],[-.20,1.101,.57+offset],.022,timber);
+  }
   // A fish-shaped sign hangs between two brackets, readable in silhouette.
   beam(g,[.37,3.50,-.89],[.37,5.70,-.89],.11,indigo);
   beam(g,[.37,5.62,-.89],[2.48,5.62,-.89],.10,indigo);
@@ -205,6 +246,7 @@ function fishHouse(kit) {
   cyl(g,2.11,4.78,-.63,.09,.09,.06,indigo,8).rotation.x=Math.PI/2;
   block(g,-1.05,-1.18,3.75,2.66);
   block(g,4.80,-.81,1.27,1.60);
+  block(g,4.76,1.23,1.56,.76);
 }
 
 function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {

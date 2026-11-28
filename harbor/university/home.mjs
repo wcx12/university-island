@@ -20,6 +20,13 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   ];
   const touchButton = (control, glyph, label) =>
     `<button type="button" data-control="${control}" aria-label="${label}">${icon(glyph)}</button>`;
+  const travelModes = [
+    ['car', t('Car','开车'), '<path d="m4 14 1-5 3-3h8l3 3 1 5v3h-2m-12 0H4m4 0h8M6 10h12"/><circle cx="7" cy="16" r="2"/><circle cx="17" cy="16" r="2"/>'],
+    ['bike', t('Bicycle','骑车'), '<circle cx="5.5" cy="16" r="4"/><circle cx="18.5" cy="16" r="4"/><path d="m6 16 4-8 4 8H6l9-7m3.5 7L15 5h-3M7 8h4"/>'],
+    ['walk', t('Walk','步行'), '<circle cx="14" cy="4" r="2"/><path d="m7 12 3-4 3-1 2 5 4 2m-8-5-1 6 4 2 1 5m-5-7-2 5-3 2"/>'],
+  ];
+  const travelButtons = travelModes.map(([id,label,shape],i) =>
+    `<button type="button" data-travel-mode="${id}" aria-pressed="${i===0}" aria-keyshortcuts="${i+1}" title="${label} (${i+1})"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shape}</svg><span>${label}</span></button>`).join('');
   const ticket = stop => {
     const info = stop[lang];
     return `<button type="button" class="ticket d-${stop.district}" data-stop="${stop.id}"><span class="station-number">${stop.number}</span><span class="ticket-info"><small>${info.category}</small><b>${info.name}</b><span class="artifact">${info.artifact}</span></span><span class="ticket-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
@@ -46,8 +53,11 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <html lang="${t('en','zh-CN')}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
-<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
+<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
 <link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/mobility.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/lake-observation.css${revision}">
+<link rel="stylesheet" href="${base}assets/harbor/discussion-table.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
@@ -59,29 +69,31 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <div class="island-intro"><div class="island-period">${t('Beijing Institute of Technology','北京理工大学')}<span aria-hidden="true"></span><time>2022–2026</time></div>
       <h1>${title} <em lang="${zh?'en':'zh-CN'}">${t('大学岛','University Island')}</em></h1><p>${intro}</p></div>
     <div class="island-actions"><button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}</button>
-    <button class="primary" id="drive" type="button">${icon('wheel')}<span>${t('Drive from home','从小窝出发')}</span>${icon('arrow')}</button></div>
+    <button class="primary" id="drive" type="button">${icon('map')}<span>${t('Set off from home','从小窝出发')}</span>${icon('arrow')}</button></div>
   </div>
   <div class="atlas-sheet">
     <nav class="district-nav" aria-label="${t('Filter places on the map','筛选地图上的地点')}">
       ${districts.map(([id, label]) => `<button type="button" data-district="${id}" aria-pressed="${id==='all'}">${id==='all'?icon('map'):'<i aria-hidden="true"></i>'}<span>${label}</span></button>`).join('')}
       <span class="map-edition"><span>${t('Places from memory · ','记忆里的地点 · ')}</span>${t('Imagined routes','路线自由绘制')}</span>
     </nav>
-    <section class="stage" aria-label="${t('University Island driving map','大学岛驾驶地图')}">
-      <div class="scene" id="scene" role="region" tabindex="0" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to drive there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面开过去，加减键缩放，Home 键查看全岛。')}"></div>
+    <section class="stage" aria-label="${t('University Island travel map','大学岛出行地图')}">
+      <div class="scene" id="scene" role="region" tabindex="0" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to travel there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面前往，加减键缩放，Home 键查看全岛。')}"></div>
       <div id="pins" class="pins"></div>
-      <div class="map-tag"><span class="crosshair" aria-hidden="true"></span> ${t('Drag to explore','拖动地图探索')}<span class="context-hint">${t(' · Right-click to drive',' · 右键点路面开车')}</span></div>
-      <select id="island-destination" hidden aria-label="${t('Choose a driving destination','选择要开车前往的目的地')}"><option value="">${t('Choose a destination','选目的地')}</option>${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</select>
+      <div class="map-tag"><span class="crosshair" aria-hidden="true"></span> ${t('Drag to explore','拖动地图探索')}<span class="context-hint">${t(' · Right-click to travel',' · 右键点路面前往')}</span></div>
+      <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}"><option value="">${t('Choose a destination','选目的地')}</option>${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</select>
       <div class="map-controls" role="group" aria-label="${t('Map view','地图视角')}">
         <button type="button" id="zoom-out" aria-label="${t('Zoom out','缩小地图')}" title="${t('Zoom out','缩小')}">−</button><button type="button" id="zoom-in" aria-label="${t('Zoom in','放大地图')}" title="${t('Zoom in','放大')}">+</button>
         <button type="button" id="fit-world" aria-label="${t('Show the whole island','查看全岛')}">${icon('expand')}${t('Fit island','全图')}</button>
       </div>
       <div class="scene-tools">
+        <div class="travel-selector" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
+        <span id="travel-notice" role="status"></span>
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle engine sound','切换引擎音效')}" title="${t('Engine sound','引擎音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
-        <button type="button" id="reset" aria-label="${t('Return the car home','小车回到小窝')}" title="${t('Return home','小车回到小窝')}">${icon('reset')}</button>
+        <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>
       </div>
       <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button><span id="speed">0 km/h</span></div>
-      <canvas id="mini-map" width="306" height="200" aria-label="${t('Your car on the island','小车在岛上的位置')}"></canvas>
-      <p class="drive-guide"><span class="rmb-tip">${t('Right-click the road to drive','右键点路面行驶')}</span><kbd>WASD</kbd><span>${t('or arrows to drive','或方向键驾驶')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('brake','刹车')}</span></p>
+      <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
+      <p class="drive-guide"><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
       <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
       <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
@@ -89,7 +101,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     </section>
   </div>
   <section class="dock" id="destinations" aria-labelledby="dock-title">
-    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to read or drive there','选一个地点，开车过去或翻看故事')} ${icon('arrow')}</span></header>
+    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to visit or read its story','选一个地点前往，或翻看故事')} ${icon('arrow')}</span></header>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
       <h3>${t('Island residents','岛上人物')}</h3>

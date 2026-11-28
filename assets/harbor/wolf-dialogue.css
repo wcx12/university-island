@@ -36,6 +36,30 @@
 .wolf-identity h2 { margin: 0; color: var(--wolf-ink); font: 700 clamp(23px, 3vw, 32px)/1.15 var(--serif, Georgia, serif); }
 .wolf-identity p { margin: 6px 0 0; color: #425749; font: 13px/1.45 var(--sans); }
 .wolf-location { display: block; margin-top: 6px; color: #5a644c; font: 12px/1.4 var(--sans); }
+.wolf-inspection { grid-column: 1 / -1; margin-top: -7px; }
+.wolf-inspection summary {
+  width: fit-content; cursor: pointer; color: var(--wolf-green); padding: 5px 2px;
+  font: 650 13px/1.45 var(--sans);
+}
+.wolf-inspection summary:focus-visible, .wolf-inspection-figure:focus-visible {
+  outline: 2px solid #aa492d; outline-offset: 2px;
+}
+.wolf-inspection-stage {
+  position: relative; display: grid; grid-template-columns: 42px minmax(0,1fr) 42px;
+  align-items: center; justify-items: center; padding: 10px 5px 20px;
+  border: 1px solid #bac4b0; border-radius: 4px;
+  background: radial-gradient(ellipse at 50% 42%,#f4f1df 15%,#e2e7d7 84%);
+}
+.wolf-inspection-figure {
+  width: min(100%, 250px); aspect-ratio: 9 / 10; background-size: 400% 200%; background-repeat: no-repeat;
+  cursor: grab; user-select: none; touch-action: pan-y;
+}
+.wolf-inspection-figure:active { cursor: grabbing; }
+.wolf-inspection-arrow {
+  min-width: 40px; min-height: 40px; border: 1px solid #93a68e; border-radius: 50%;
+  color: #345343; background: #f5f4e8; font: 25px/1 Georgia,serif;
+}
+.wolf-inspection-caption { position: absolute; bottom: 4px; font: 11px/1.4 var(--sans); color: #4b6352; }
 .wolf-log {
   max-height: clamp(148px, 28dvh, 264px);
   overflow-y: auto;

@@ -222,14 +222,14 @@ const places = [
     id: 'grill', district: 'life', x: -118, z: 82, y: 6.4,
     zh: {
       name: '火炉火', short: '火炉火', category: '大学时喜欢的餐馆',
-      artifact: '明信片上的火焰章',
-      intro: '要在大学地图里留下两家喜欢的餐馆，我会先写下火炉火。另一家叫麻辣渔夫，也在这座岛上。',
+      artifact: '等位、烤肉和明信片上的火焰章',
+      intro: '火炉火是我大学时喜欢去的烤肉店。岛上的取号台就在门口，轮到你了就进来烤一盘肉。',
       items: [],
     },
     en: {
       name: 'Huo Lu Huo · 火炉火', short: 'Huo Lu Huo', category: 'A favourite restaurant',
-      artifact: 'The flame stamp for your postcard',
-      intro: 'If I get two restaurant signs on my university map, Huo Lu Huo is one of them. The other is Mala Yufu, which has a spot elsewhere on the island.',
+      artifact: 'A queue ticket, a grill and a flame stamp',
+      intro: 'Huo Lu Huo was one of my favourite places for barbecue at university. On the island, take a ticket by the door. When your table is ready, come in and cook.',
       items: [],
     },
   },
@@ -237,14 +237,14 @@ const places = [
     id: 'fish', district: 'life', x: 6, z: 79, y: 6.5,
     zh: {
       name: '麻辣渔夫', short: '麻辣渔夫', category: '大学时喜欢的餐馆',
-      artifact: '明信片上的游鱼章',
-      intro: '上大学时，我特别喜欢的两家餐馆里有一家叫麻辣渔夫。我想给它也留一块店招，和火炉火一起放进大学岛。',
+      artifact: '选个辣度，吃鱼盖章',
+      intro: '麻辣渔夫是我大学时喜欢的另一家餐馆。今天想吃多辣的鱼，由你点。',
       items: [],
     },
     en: {
       name: 'Mala Yufu · 麻辣渔夫', short: 'Mala Yufu', category: 'A favourite restaurant',
-      artifact: 'The fish stamp for your postcard',
-      intro: 'Mala Yufu is the other restaurant I wanted to put on this island. Its name belongs on my university map alongside Huo Lu Huo.',
+      artifact: 'Pick the heat, share the fish and collect a stamp',
+      intro: 'Mala Yufu was another favourite restaurant of mine at university. You get to choose how spicy the fish will be today.',
       items: [],
     },
   },
@@ -254,7 +254,7 @@ const places = [
     zh: {
       name: '北湖', short: '北湖', category: '良乡校区',
       artifact: '湖中的鸭舍，岸边的羊驼小屋',
-      intro: '北湖在良乡校区中轴线的北端。除了白石拱桥，我还记得水里的鱼和鸭子。湖中间有间专门给鸭子住的小屋，岸边的羊驼也有自己的家。把车停在南岸，两间小屋都能看见。',
+      intro: '北湖在良乡校区中轴线的北端。除了白石拱桥，我还记得水里的鱼和鸭子。湖中间有间专门给鸭子住的小屋，岸边的羊驼也有自己的家。站在南岸，两间小屋都能看见。',
       items: [
         source('看学校拍的北湖全景', 'https://www.bit.edu.cn/xww/zhxw/xyjs/a190603.htm', '良乡校区管理处拍摄的改造前后全景，还有桥和步道的来历。'),
         source('翻看同学们镜头里的北湖', 'https://liangxiang.bit.edu.cn/2019gb/xyfc/b104043.htm', '学生摄影作品里，有晨光里的芦苇，也有落日下的水面。'),

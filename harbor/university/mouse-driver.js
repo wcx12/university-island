@@ -101,6 +101,13 @@ export function createMouseDriver(car, obstacles = []) {
     const aim = pointAt(Math.min(length, along+2.3+speed*.22));
     const desired = Math.atan2(z-aim[1], aim[0]-x);
     const forwardAngle = angleDifference(car.root.rotation.y,desired);
+    if (car.mode === 'walk' || car.mode === 'bike') {
+      // People turn to face a waypoint; a bike can also be turned at walking pace.
+      // Keep the same route when changing transport, without the car's parking manoeuvre.
+      chosenGear = false;
+      parkingMove = null;
+      return {travelHeading:desired, travelSpeed:Math.min(car.maxSpeed, Math.sqrt(10*remaining))};
+    }
     if (!chosenGear) {
       // Reverse into nearby points behind the car. Longer trips use the
       // forward gear unless there is only room to back out (e.g. a bridge).

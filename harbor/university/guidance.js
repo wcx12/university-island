@@ -15,7 +15,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     back: ['↶', t('Turn around when clear', '安全时掉头')],
   };
   const mouseMessages = {
-    driving: t('Driving to your marker', '正驶向右键落点'),
+    driving: t('On the way to your marker', '正在前往右键落点'),
     arrived: t('Reached your marker', '已到右键落点'),
     blocked: t('Path blocked. Pick another spot.', '前方受阻，请另选路面'),
     invalid: t('Pick a reachable point on the road.', '请选择可到达的路面'),
@@ -47,9 +47,9 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
 
   const mouse = make('div', 'uni-mouse-status');
   const mouseText = make('span', '');
-  const stopMouse = make('button', 'uni-mouse-stop', t('Stop', '停车'));
+  const stopMouse = make('button', 'uni-mouse-stop', t('Stop', '停下'));
   stopMouse.type = 'button';
-  stopMouse.setAttribute('aria-label', t('Stop mouse driving', '停止鼠标驾驶'));
+  stopMouse.setAttribute('aria-label', t('Stop at this spot', '在这里停下'));
   stopMouse.onclick = () => { onMouseCancel(); stage.querySelector('#overview')?.focus({ preventScroll: true }); };
   mouse.append(mouseText, stopMouse);
   const live = make('span', 'sr');
@@ -74,12 +74,12 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     action.id = 'drive-to-stop';
     const icon = make('span', 'uni-route-flag');
     icon.setAttribute('aria-hidden', 'true');
-    action.append(icon, document.createTextNode(t('Drive there','我想开过去')));
+    action.append(icon, document.createTextNode(t('Travel there','前往这里')));
     action.addEventListener('click', () => onSelect(stop));
     if (intro) intro.after(action); else body.prepend(action);
     const jump = body.querySelector('#park-here');
     if (jump) {
-      jump.textContent = t('Move the car straight here', '直接移车到这里');
+      jump.textContent = t('Start from this stop', '直接从这里出发');
       jump.classList.add('uni-instant-park');
     }
   }

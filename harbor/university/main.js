@@ -10,6 +10,7 @@ import { addScenery } from './scenery.js';
 import { addNeighborhood } from './neighborhood.js';
 import { addAcademics } from './academics.js';
 import { createWolfModel } from './wolf-model.js';
+import { createCampusTraveler } from './mobility.js';
 import { createWolfEncounter, locateWolf } from './wolf-encounter.js';
 
 const appearance = locateWolf(stops);
@@ -22,6 +23,6 @@ function buildWorld(scene) {
   return { obstacles: world.obstacles, animate(elapsed, dt) { world.animate(elapsed, dt); wolf.animate(elapsed, dt); } };
 }
 
-startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, campus: true,
+startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createTraveler:createCampusTraveler, campus: true,
   createEncounter: options => createWolfEncounter(appearance, options),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });

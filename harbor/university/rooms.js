@@ -18,8 +18,8 @@ function workContents(work, lang, { pageLink, openHunt }) {
   if (work.id === 'vpr' && openHunt) {
     const invitation = element('div', 'hunt-invite uni-room-invite');
     const prompt = lang === 'zh'
-      ? '带着一张岛上的照片出发，找到同一处风景，再停车确认。全程三张照片。'
-      : 'Take a photograph out on the road. Find the same view, park and check your guess. There are three photographs to find.';
+      ? '带着一张岛上的照片出发，找到同一处风景，停下来确认。全程三张照片。'
+      : 'Take a photograph out on the road. Find the same view, stop and check your guess. There are three photographs to find.';
     const launch = element('button', 'hunt-launch', lang === 'zh' ? '玩 TF-VPR 看图找地点' : 'Play the TF-VPR photo hunt');
     launch.type = 'button';
     launch.dataset.roomHunt = '';

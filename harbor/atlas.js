@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createEncounter }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createEncounter, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -32,7 +32,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   function driveLabel(atHome) {
     if (!campus) return;
     const label = document.querySelector('#drive span');
-    if (label) label.textContent = atHome ? t('Drive from home','从小窝出发') : t('Resume driving','继续驾驶');
+    if (label) label.textContent = atHome ? t('Set off from home','从小窝出发') : t('Continue exploring','继续探索');
   }
 
   function clearInput() { keys.clear(); touchKeys.clear(); }
@@ -76,7 +76,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       ...info.items.map(item => pageLink(item.title,item.href,'stop-link',item.description)));
     if (info.all) body.append(pageLink(info.all.title,info.all.href,'all-link'));
     if (car) {
-      const park = el('button','park-link',t('Drive from this stop','从这一站出发'));
+      const park = el('button','park-link',t(campus ? 'Set off from here' : 'Drive from this stop','从这一站出发'));
       park.id = 'park-here';
       park.onclick = () => {
         panel.close();
@@ -104,12 +104,13 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (activities) activities.openHash('#to-' + resident.stopId);
       else resident.open();
     }
+    else if (campus && location.hash.startsWith('#visit-')) openStop(stops.find(stop => stop.id === location.hash.slice(7)));
     else if (location.hash.startsWith('#work-')) openWork(location.hash.slice(6));
     else activities?.openHash(location.hash);
   }
   if (createRoom) {
     panel.addEventListener('close', () => {
-      if (!panel.open && location.hash.startsWith('#work-')) {
+      if (!panel.open && (location.hash.startsWith('#work-') || (campus && location.hash.startsWith('#visit-')))) {
         history.replaceState(history.state, '', location.pathname + location.search);
       }
     });
@@ -124,7 +125,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     });
     window.addEventListener('hashchange', event => {
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
-      if (panel.open && new URL(event.oldURL).hash.startsWith('#work-')) panel.close();
+      const previousHash = new URL(event.oldURL).hash;
+      if (panel.open && (previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-')))) panel.close();
       readHash();
     });
   }
@@ -176,11 +178,39 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   }
   $('#drive').onclick = () => setDriving(true);
   $('#overview').onclick = () => setDriving(false);
+  const transport = stage.querySelector('.travel-selector');
+  let noticeTimer;
+  function changeTransport(next) {
+    if (!transport || !car || panel.open || resident?.isOpen() || activities?.hasModal()) return;
+    clearTimeout(noticeTimer);
+    const notice = $('#travel-notice');
+    notice.textContent = '';
+    if (!car.setMode(next)) {
+      notice.textContent = t('Move onto open ground to switch here.', '先走到宽一些的路面再换。');
+      noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3500);
+      return;
+    }
+    clearInput();
+    stage.dataset.travelMode = next;
+    for (const button of transport.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.travelMode === next));
+    }
+    const walk = next === 'walk';
+    const touchLabels = walk
+      ? [t('Move left','向左走'),t('Move right','向右走'),t('Move down','向下走'),t('Move up','向上走')]
+      : [t('Turn left','左转'),t('Turn right','右转'),t('Move back','后退'),t('Move forward','前进')];
+    stage.querySelectorAll('[data-control]').forEach((button, i) => button.setAttribute('aria-label',touchLabels[i]));
+    setDriving(true);
+  }
+  transport?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-travel-mode]');
+    if (button) changeTransport(button.dataset.travelMode);
+  });
   $('#reset').onclick = () => {
     clearInput(); activities?.reset(); car?.reset(); driveLabel(true);
     selectDistrict('all');
     requestedView = 'landing';
-    $('#status').textContent = t('Car returned to the starting line.','小车已回到起点。');
+    $('#status').textContent = campus ? t('Back home.','已回到小窝。') : t('Car returned to the starting line.','小车已回到起点。');
   };
   $('#audio').onclick = async () => {
     try {
@@ -198,6 +228,9 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   window.addEventListener('keydown',e => {
     if (panel.open || resident?.isOpen() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
+    if (transport && car && !e.repeat && /^(Digit|Numpad)[123]$/.test(e.code)) {
+      e.preventDefault(); changeTransport(['car','bike','walk'][Number(e.code.at(-1))-1]); return;
+    }
     if (campus && e.code === 'KeyM' && car && !e.repeat) {
       e.preventDefault();
       setDriving(!driving);
@@ -274,7 +307,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     const bounds = { left: Math.min(...xsWorld)-5, right: Math.max(...xsWorld)+5,
       top: Math.min(...zsWorld)-5, bottom: Math.max(...zsWorld)+5 };
     const world = buildWorld(scene);
-    car = createCar(scene,world.obstacles,canDriveOnLand,stops[0]);
+    car = createTraveler(scene,world.obstacles,canDriveOnLand,stops[0]);
+    if (transport) { transport.hidden = false; stage.dataset.travelMode = car.mode; }
     const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,700);
     const wideView = new THREE.Vector3(14,34,46).normalize().multiplyScalar(235);
     const portraitView = new THREE.Vector3(41,51,32).normalize().multiplyScalar(235);
@@ -404,13 +438,16 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const overviewWidth = extent/explorer.view.zoom;
       const parked = driving && nearStop && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
-      const driveWidth = Math.max(parkedView?.minWidth ?? 22,(parkedView?.height ?? (parked ? 19 : 16))*ratio);
+      const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
+      const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
+      const driveWidth = Math.max(parkedView?.minWidth ?? closeWidth,(parkedView?.height ?? (parked ? closeHeight+3 : closeHeight))*ratio);
       const goalW = driving ? driveWidth : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
       const paused = panel.open || resident?.isOpen() || activities?.hasModal();
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
+        if (car.mode === 'walk') controls.screenForward = Math.atan2(offset.z,-offset.x);
         for (const k of keys) controls[modes[k]] = true;
         for (const k of touchKeys) controls[k] = true;
       }
@@ -472,7 +509,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (sound && !document.hidden) {
         const at = context.currentTime;
         oscillator.frequency.setTargetAtTime(37 + Math.abs(car.speed)*6,at,.065);
-        gain.gain.setTargetAtTime(driving && !paused ? .029 : 0,at,.08);
+        gain.gain.setTargetAtTime(driving && !paused && (!car.mode || car.mode === 'car') ? .029 : 0,at,.08);
       }
     }
     mount.dataset.ready = 'true';

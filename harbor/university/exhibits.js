@@ -1,5 +1,8 @@
 import { createExhibit as researchExhibit } from '../exhibits.js';
 import { profileEditions } from './content.js';
+import { lakeObservation } from './lake-observation.js';
+import { createDiscussionTable } from './discussion-table.js';
+import { createDining } from './dining.js';
 
 const paper = '#f6ecd1';
 const ink = '#233d36';
@@ -145,11 +148,11 @@ function home(t, lang) {
   open(0);
   archive.append(options(choices, open),page);
   const desk = element('div', 'uni-desk');
-  desk.append(archive,postcard('home',t),homeKey(t));
+  desk.append(archive,postcard(t),homeKey(t));
   return desk;
 }
 
-function discussion(t) {
+function discussion(t, lang) {
   const section = exhibit(t('Around the discussion table', '围着一张桌子'));
   section.append(illustration(t('An illustrated overhead view of a table with an open notebook and a graph, surrounded by chairs.', '讨论桌的俯视插画。椅子围着摊开的笔记本，纸上画着点和连线。'), ctx => {
     box(ctx, 0, 0, 400, 150, '#bad1bb');
@@ -175,6 +178,7 @@ function discussion(t) {
     stroke(ctx, [[247,53],[264,75]], orange,4);
     dot(ctx, 133,71,7, '#eee7c8'); dot(ctx,133,71,4.4,'#695d47');
   }));
+  section.append(createDiscussionTable(lang));
   return section;
 }
 
@@ -219,13 +223,10 @@ function refreshPostcards(event) {
   }
 }
 
-function postcard(id,t) {
-  const place = stampPlaces.find(venue => venue.id === id);
+function postcard(t) {
   const section = exhibit(t('My island postcard', '我的大学岛明信片'));
   section.classList.add('uni-postcard');
   const holder = element('div', 'uni-art');
-  const button = element('button', 'ex-option uni-stamp');
-  button.type = 'button';
   const status = note();
   function show() {
     const collected = stampPlaces.filter(venue => hasStamp(venue.id));
@@ -262,28 +263,14 @@ function postcard(id,t) {
     const next = stampPlaces.find(venue => !collected.includes(venue));
     const message = count===2 ? t('Both restaurants have stamped your card.','两家餐馆的印章集齐了。') :
       count===1 ? t('One stamp collected. Your next stamp is at '+next.en+'.','已经盖了一枚章，还差'+next.zh+'的一枚。') :
-      t('Collect one stamp at each restaurant. You can see the same postcard at home.',
-        '到火炉火和麻辣渔夫各盖一枚章，回到小窝也能翻看这张明信片。');
+      t('Eat at each restaurant to collect its stamp. You can see the same postcard at home.',
+        '在两家餐馆各吃一顿，就能各收一枚章。回到小窝也能翻看这张明信片。');
     status.textContent = message + (unsavedStamps.size ? t(' Stamps are available for this visit only.',' 当前浏览器仅能在本次游玩中保留印章。') : '');
-    if (place) {
-      button.disabled = collected.includes(place);
-      button.textContent = button.disabled ? t('Stamped at '+place.en,place.zh+'已盖章') :
-        t('Add the '+place.en+' stamp','盖上'+place.zh+'的章');
-    }
   }
-  button.onclick = () => {
-    if (!place) return;
-    saveStamp(place.id);
-    show();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      holder.animate?.([{transform:'scale(1)'},{transform:'scale(.98)'},{transform:'scale(1)'}], {duration:210});
-    }
-  };
   section.addEventListener('postcardrefresh',show);
   window.addEventListener('storage',refreshPostcards);
   show();
   section.append(holder);
-  if (place) section.append(button);
   section.append(status);
   return section;
 }
@@ -416,15 +403,21 @@ function moons(t) {
 export function createExhibit(id,lang) {
   if (['fusion','vpr','medical'].includes(id)) return researchExhibit(id,lang);
   const t=(en,zh)=>lang==='zh'?zh:en;
-  if (id === 'north-lake') {
-    const figure = element('figure', 'lake-view');
-    const photo = document.createElement('img');
-    photo.src = document.body.dataset.base + 'assets/harbor/north-lake.webp';
-    photo.alt = t('North Lake with a duck house on the water, a stone footbridge and the alpaca’s shelter on the bank.', '北湖里的鸭舍与白石拱桥，岸边是羊驼的小屋。');
-    figure.append(photo, element('figcaption', '', t('North Lake on the island', '岛上的北湖')));
-    return figure;
+  if (id === 'north-lake') return lakeObservation(lang);
+  if (id === 'grill' || id === 'fish') {
+    const card = postcard(t);
+    const meal = createDining(id, t, () => {
+      if (hasStamp(id)) return;
+      saveStamp(id);
+      refreshPostcards({});
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        card.querySelector('.uni-art')?.animate?.([{transform:'scale(1)'},{transform:'scale(.98)'},{transform:'scale(1)'}], {duration:210});
+      }
+    });
+    const table = document.createDocumentFragment();
+    table.append(meal, card);
+    return table;
   }
-  if (id==='grill'||id==='fish') return postcard(id,t);
   const make={home,center:discussion,combinatorics:graphWalk,spectral:moons,library}[id];
   return make ? make(t,lang) : document.createDocumentFragment();
 }
