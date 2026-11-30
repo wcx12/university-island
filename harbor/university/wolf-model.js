@@ -340,6 +340,9 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   let stride = 0, gait = 0, seated = 0;
   return {
     root:wolf,
+    // The bridge between the lenses follows the head, pelvis, and whole-body
+    // reaction, including when he is seated at the grill or airborne.
+    getEyePosition(out) { return head.localToWorld(out.set(0,.357,.354)); },
     animate(elapsed, dt=0, motion) {
       const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false, diningPose=null,diningTime=0,bump=null} = motion || {};
       const seconds = Math.min(.12,Math.max(0,dt));

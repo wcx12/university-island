@@ -1,5 +1,6 @@
 import { createRoadNavigator, createFootNavigator } from './navigation.js';
 import { createBumpActor } from './bump-actor.js';
+import { createWolfObserver } from './wolf-observer.js';
 
 const gap = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -53,6 +54,20 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   function groundAt(x,z) {
     const distance=Math.hypot(x-appearance.x,z-appearance.z);
     return .112 + (terrace-.019-.112)*clamp(1-distance/3,0,1);
+  }
+  const observer = createWolfObserver({root,obstacles,canWalkAt,clearLine,groundAt,face});
+  function busyWithScene() { return Boolean(practice || bumpTarget.active || dining || leavingSeat); }
+  function startWatching(player) {
+    if (observer.active) return true;
+    const occupied = busyWithScene();
+    if (!observer.start(player,occupied)) return false;
+    if (!occupied) { clearPath(); trail = []; }
+    return true;
+  }
+  function stopWatching() {
+    if (!observer.active) return;
+    observer.stop();
+    if (!busyWithScene()) resumeWalking();
   }
 
   function resumeWalking() {
@@ -235,6 +250,11 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
         return;
       }
     }
+    if (observer.active && active && !dining && !leavingSeat) {
+      speed = observer.update(dt,player);
+      model.animate(elapsed,dt,{speed,gesture:'idle',reducedMotion});
+      return;
+    }
     cooldown -= dt; gestureTime += dt;
     if (!dining && gestureTime > 4 + (gesture === 'think' ? 2 : 0)) idleGesture();
     if (dining && (gap(you,dining.target)>8 || (player.mode && player.mode!=='walk'))) leaveTable();
@@ -316,6 +336,8 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   }
   return {position, update, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
     bumpTarget, armBumperGame, cancelBumperGame,
+    startWatching, stopWatching, getEyePosition:model.getEyePosition, observerRoot:root,
+    get watching() { return observer.active; },
     get diningState() { return dining?.phase || null; },
     get following() { return following; }, get gesture() { return gesture; },
     get state() { return state; }, get catchingUp() { return following && playerGap>9; },

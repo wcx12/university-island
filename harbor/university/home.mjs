@@ -83,6 +83,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       </div>
       <div class="scene-tools">
         <div class="travel-selector" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
+        <button class="observer-toggle" type="button" data-toggle-second-person hidden aria-pressed="false" aria-keyshortcuts="V" aria-label="${t('Second-person view through Lang Erxia’s eyes','第二人称视角，从狼二夏眼里看自己')}" title="${t('Switch between the island view and Lang Erxia’s eyes (V)','切换俯视与狼二夏视角（V）')}">${icon('eye')}<span>${t('Lang Erxia’s view','狼二夏视角')}</span><kbd aria-hidden="true">V</kbd></button>
         <span id="travel-notice" role="status"></span>
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle engine sound','切换引擎音效')}" title="${t('Engine sound','引擎音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
         <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>

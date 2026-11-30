@@ -5,6 +5,7 @@ const icons = {
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
   external: '<path d="M6 18 18 6M7 6h11v11"/>',
   wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="m4 8 6 3m10-3-6 3m-2 3v7"/>',
+  eye: '<path d="M2 12s3.7-6.2 10-6.2S22 12 22 12s-3.7 6.2-10 6.2S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
   flag: '<path d="M4 21V4m0 1c5-5 10 4 16-1v10c-6 5-11-4-16 1"/><path d="M9 4v10m6-9v10M4 10c5-5 10 4 16-1"/>',
   book: '<path d="M3 5c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2zM12 7v14"/>',
   close: '<path d="m6 6 12 12m0-12L6 18"/>',

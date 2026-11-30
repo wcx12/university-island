@@ -14,7 +14,7 @@ function element(tag, cls, parent) {
 }
 
 export function createFieldActivities(ctx) {
-  const {stage, mount, traveler, activities, lang, camera, changeTransport, clearInput} = ctx;
+  const {stage, mount, traveler, activities, lang, getCamera=()=>ctx.camera, changeTransport, clearInput} = ctx;
   const t = (en,zh) => lang === 'zh' ? zh : en;
   const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
@@ -229,7 +229,7 @@ export function createFieldActivities(ctx) {
     if (!targets.size) return;
     const b=mount.getBoundingClientRect();
     cursor.set((event.clientX-b.left)/b.width*2-1,1-(event.clientY-b.top)/b.height*2);
-    ray.setFromCamera(cursor,camera);
+    ray.setFromCamera(cursor,getCamera());
     const hit=ray.intersectObjects([...targets.keys()],true)[0];
     for (let obj=hit?.object; obj; obj=obj.parent) {
       if (targets.has(obj)) { press(site.id,targets.get(obj)); return; }

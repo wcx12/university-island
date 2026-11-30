@@ -8,6 +8,7 @@ import { createPocketTicket } from './grill-ticket.js';
 
 export function createDriveActivities({
   stage, mount, lang, stops, geography, car, world, scene, camera, renderer,
+  getCamera=()=>camera, renderScene=()=>renderer.render(scene,getCamera()),
   radar, miniPoint, startDriving, clearInput,
 }) {
   const roads = createRoadNavigator(geography, world.obstacles);
@@ -37,7 +38,7 @@ export function createDriveActivities({
   const hunt = createPhotoHunt({ stage, lang, stops,
     startDriving() { clearDestination(); startDriving(); },
     getPosition:() => car.root.position,
-    captureView() { renderer.render(scene,camera); return renderer.domElement; },
+    captureView() { renderScene(); return renderer.domElement; },
     clearInput() { clearInput(); stopMouse(); },
   });
   const shortcut = document.querySelector('#photo-shortcut');
@@ -151,7 +152,7 @@ export function createDriveActivities({
   function groundAt(event) {
     const rect = mount.getBoundingClientRect();
     screen.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
-    ray.setFromCamera(screen,camera);
+    ray.setFromCamera(screen,getCamera());
     return ray.ray.intersectPlane(ground,hit) ? [hit.x,hit.z] : null;
   }
   function miniAt(event) {
