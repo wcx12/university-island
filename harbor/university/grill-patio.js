@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
 import { tableTurn } from './dining-state.js';
+import { createBumpActor } from './bump-actor.js';
 
 const cube = new THREE.BoxGeometry();
 const round = new THREE.IcosahedronGeometry(1, 1);
@@ -9,6 +10,11 @@ const up = new THREE.Vector3(0, 1, 0);
 const night = '#353b39', steel = '#a5a89b', ivory = '#f5e8cd', tan = '#b77950';
 const guestStool = {x:-1.15,z:-1.29};
 const guestPlate = {x:-.88,y:1.122,z:-.62};
+
+function guestFloor(x,z) {
+  if (Math.abs(x)>7.2 || z < -4.51) return .07;
+  return THREE.MathUtils.lerp(.20,.07,THREE.MathUtils.smoothstep(z,2.55,3.2));
+}
 
 function part(parent, shape, color, x, y, z, sx, sy, sz) {
   if (!colors.has(color)) colors.set(color, new THREE.MeshStandardMaterial({color, roughness:.86, flatShading:true}));
@@ -168,7 +174,8 @@ function makeGuest(index) {
     return leg;
   });
   g.name = 'Huo Lu Huo guest ' + (index+1);
-  return {root:g, torso, legs};
+  g.visible = false;
+  return {root:g, torso, legs, rejoining:false};
 }
 
 // Amber dot-matrix display on the existing ticket machine.
@@ -223,6 +230,19 @@ export function createGrillPatio(scene, stop) {
   root.position.set(stop.x,0,stop.z);
   scene.add(root);
   const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const bumpTargets = guests.map((person,i) => createBumpActor(person.root, {
+    id:'grill-guest-'+(i+1), radius:.31,
+    available:()=>!person.rejoining,
+    groundAt:(x,z)=>guestFloor(x-stop.x,z-stop.z),
+    pose:({phase,progress})=>{
+      if (media?.matches) return;
+      const swing = phase==='air' ? .46*Math.sin(Math.PI*progress)
+        : phase==='return' ? .30*Math.sin(4*Math.PI*progress) : 0;
+      person.legs[0].rotation.x=swing;
+      person.legs[1].rotation.x=-swing;
+    },
+    finish:()=>{ person.rejoining=true; },
+  }));
   const front=[2.0,2.70], rear=[3.25,3.25], door=[.17,.22];
   const clamp=THREE.MathUtils.clamp, lerp=THREE.MathUtils.lerp;
   const ease=t=>THREE.MathUtils.smoothstep(t,0,1);
@@ -230,7 +250,7 @@ export function createGrillPatio(scene, stop) {
   const flippedAt=[-Infinity,-Infinity,-Infinity];
   let lastShared=null, sharedAt=-Infinity, guestTip;
   const pinch=new THREE.Vector3();
-  function update(elapsed,state,ahead,now=Date.now(),sharedIndex=-1) {
+  function update(elapsed,dt,state,ahead,now=Date.now(),sharedIndex=-1) {
     if (sharedIndex!==lastShared) {
       // Existing orders may already contain a gift when a page is loaded.
       sharedAt=lastShared===-1 && sharedIndex>=0 ? elapsed : -Infinity;
@@ -241,6 +261,7 @@ export function createGrillPatio(scene, stop) {
     board.update(queuing && state.ticket ? Number(state.ticket.slice(1))-ahead : null);
     // An absolute timeline matches the calling board even after re-entering the map.
     for (const [i,person] of guests.entries()) {
+      if (bumpTargets[i].active) continue;
       const untilCall=remaining-(i===0?tableTurn:0);
       const stepping=queuing?ease((tableTurn-remaining)/1150):0;
       let x=i?lerp(rear[0],front[0],stepping):front[0];
@@ -255,11 +276,25 @@ export function createGrillPatio(scene, stop) {
         x=lerp(x,door[0],departing);
         z=lerp(z,door[1],departing);
       }
-      person.root.visible=beforeTicket || (queuing && untilCall>0);
+      const inLine=beforeTicket || (queuing && untilCall>0);
+      let heading=fromRear ? Math.atan2(front[0]-rear[0],front[1]-rear[1]) : Math.atan2(door[0]-x,door[1]-z);
+      // The number board keeps running during a tumble. A recovered diner
+      // catches up with the line, or walks inside if their table was called.
+      if (person.rejoining) {
+        if (!inLine) [x,z]=door;
+        const here=person.root.position, dx=x-here.x, dz=z-here.z;
+        const distance=Math.hypot(dx,dz), step=dt*2.4;
+        if (distance>Math.max(.02,step)) {
+          x=here.x+dx/distance*step;
+          z=here.z+dz/distance*step;
+          heading=Math.atan2(dx,dz);
+        } else person.rejoining=false;
+      }
+      person.root.visible=inLine || person.rejoining;
       if (!person.root.visible) continue;
-      person.root.position.set(x,lerp(.20,.07,ease((z-2.55)/.65)),z);
-      person.root.rotation.y = fromRear ? Math.atan2(front[0]-rear[0],front[1]-rear[1]) : Math.atan2(door[0]-x,door[1]-z);
-      const walking=!media?.matches && (fromRear || (departing>0 && departing<1));
+      person.root.position.set(x,guestFloor(x,z),z);
+      person.root.rotation.y = heading;
+      const walking=!media?.matches && (person.rejoining || fromRear || (departing>0 && departing<1));
       const phase=elapsed*10+i;
       person.legs[0].rotation.x=walking?Math.sin(phase)*.37:0;
       person.legs[1].rotation.x=-person.legs[0].rotation.x;
@@ -326,5 +361,5 @@ export function createGrillPatio(scene, stop) {
   }
   const seat={x:stop.x+table.position.x+guestStool.x,z:stop.z+table.position.z+guestStool.z,yaw:.57,
     approach:[[stop.x-6.9,stop.z+4.62],[stop.x-6.9,stop.z+1.91]]};
-  return {update, meats, seat};
+  return {update, meats, seat, bumpTargets};
 }

@@ -1,4 +1,5 @@
 import { createRoadNavigator, createFootNavigator } from './navigation.js';
+import { createBumpActor } from './bump-actor.js';
 
 const gap = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -47,6 +48,51 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   let outing, untilOuting = 48 + random()*35;
   let pause = 3 + random()*2, speed = 0, playerGap = Infinity;
   let dining = null, leavingSeat = false;
+  let practice=null, bumpPose=null;
+  const terrace = {home:.18, library:.37, center:.325, grill:.22}[appearance.stopId] ?? .13;
+  function groundAt(x,z) {
+    const distance=Math.hypot(x-appearance.x,z-appearance.z);
+    return .112 + (terrace-.019-.112)*clamp(1-distance/3,0,1);
+  }
+
+  function resumeWalking() {
+    clearPath(); trail=[]; cooldown=0; waited=0; speed=0;
+    if (state==='meeting' && rendezvous) return;
+    if (state==='outing' && outing && routeTo(shoulder(outing))) return;
+    state=following ? 'follow' : 'return';
+  }
+  const bumpTarget=createBumpActor(root,{
+    id:'wolf',radius:.31,returnToSpot:false,groundAt,
+    available:()=>!dining && !leavingSeat,
+    begin() {
+      practice=null; clearPath(); trail=[]; speed=0;
+      gesture='look'; gestureTime=0;
+    },
+    pose(frame) { bumpPose=frame; },
+    finish() {
+      bumpPose=null; resumeWalking();
+    },
+  });
+  function armBumperGame(x,z,yaw=0) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(yaw) ||
+      bumpTarget.active || !canWalkAt(x,z)) return false;
+    if (!practice) {
+      // If practice takes him away from dinner, resume at the public end
+      // of the aisle when it closes. A normal road route cannot start on the stool.
+      const from = dining?.seat.approach[0] || (leavingSeat && path.at(-1)) || here();
+      practice={x:from[0],z:from[1],yaw:root.rotation.y};
+    }
+    dining=null; leavingSeat=false; clearPath(); trail=[]; speed=0;
+    gesture='look'; gestureTime=0;
+    position.set(x,groundAt(x,z),z); root.rotation.y=yaw;
+    return true;
+  }
+  function cancelBumperGame() {
+    if (!practice) return;
+    position.set(practice.x,groundAt(practice.x,practice.z),practice.z);
+    root.rotation.y=practice.yaw;
+    practice=null; resumeWalking();
+  }
   const gestures = ['look','glasses','think'];
   function idleGesture() {
     const index = (gestures.indexOf(gesture)+1+Math.floor(random()*2))%gestures.length;
@@ -119,6 +165,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     idleGesture();
   }
   function setFollowing(value) {
+    practice=null;
     leaveTable();
     following = !!value;
     state = following ? 'follow' : 'return';
@@ -128,6 +175,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     return following;
   }
   function requestMeeting() {
+    practice=null;
     const stop = closestStop().stop;
     leaveTable();
     if (!leavingSeat) clearPath();
@@ -138,7 +186,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   }
   function inviteToTable(seat) {
     const target = [seat.x,seat.z];
-    if (!following || dining || leavingSeat || gap(here(),target) > 8 || playerGap > 7) return false;
+    if (!following || bumpTarget.active || practice || dining || leavingSeat || gap(here(),target) > 8 || playerGap > 7) return false;
     // Follow the patio aisle around the stools to the far side of the grill.
     const aisle = seat.approach;
     const approach = foot.plan(here(),aisle[0]);
@@ -178,6 +226,15 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     playerGap = gap(p,you);
     if (paused || dt <= 0) return;
     dt = Math.min(dt,.15);
+    if (bumpTarget.active || practice) {
+      if (practice && active && playerGap>18) {
+        cancelBumperGame();
+        return;
+      } else {
+        model.animate(elapsed,dt,{speed:0,gesture:'idle',reducedMotion,bump:bumpPose});
+        return;
+      }
+    }
     cooldown -= dt; gestureTime += dt;
     if (!dining && gestureTime > 4 + (gesture === 'think' ? 2 : 0)) idleGesture();
     if (dining && (gap(you,dining.target)>8 || (player.mode && player.mode!=='walk'))) leaveTable();
@@ -253,13 +310,12 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
       leavingSeat = false;
       if (dining?.phase === 'walking') { dining.phase = 'seated'; dining.time = 0; }
     }
-    const distHome = Math.hypot(position.x-appearance.x,position.z-appearance.z);
-    const terrace = {home:.18, library:.37, center:.325, grill:.22}[appearance.stopId] ?? .13;
-    position.y = .112 + (terrace-.019-.112)*clamp(1-distHome/3,0,1);
+    position.y = groundAt(position.x,position.z);
     model.animate(elapsed,dt,{speed,gesture,gestureTime,reducedMotion,
       diningPose:dining?.phase === 'walking' ? null : dining?.phase, diningTime:dining?.time || 0});
   }
   return {position, update, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
+    bumpTarget, armBumperGame, cancelBumperGame,
     get diningState() { return dining?.phase || null; },
     get following() { return following; }, get gesture() { return gesture; },
     get state() { return state; }, get catchingUp() { return following && playerGap>9; },

@@ -93,6 +93,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <button type="button" class="interact" id="enter-stop" hidden></button>
       <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
       <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
+      <div class="bumper-practice" data-bumper-practice hidden><span data-bumper-prompt></span><button type="button" data-bumper-again hidden>${t('Try again','再玩一次')}</button><button type="button" data-bumper-end aria-label="${t('Finish the bounce and keep exploring','结束弹跳试玩，继续逛岛')}">${t('Done','结束')}</button></div>
       <div id="status" class="sr" role="status"></div>
     </section>
   </div>
@@ -124,7 +125,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <div class="hero-orbit"><button type="button" data-hero-turn="-1" aria-label="${t('Rotate left','向左旋转')}">↶</button><button type="button" data-hero-turn="1" aria-label="${t('Rotate right','向右旋转')}">↷</button><button type="button" data-hero-detail aria-pressed="false">${t('Close-up','特写')}</button></div>
   </div>
 </dialog>
-<dialog id="wolf-encounter" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button></div></dialog>
+<dialog id="wolf-encounter" data-turntable="${base}assets/harbor/wolf-turntable.webp${revision}" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button><a class="wolf-stop-link" data-wolf-bumper href="#bumper-ride" hidden>${t('Try bumper cars together','一起玩碰碰车')}</a></div></dialog>
 <dialog id="sun-dialog" aria-labelledby="sun-title">
   <div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-sun-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div>
   <div class="sun-dialog-inner">

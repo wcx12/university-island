@@ -17,12 +17,13 @@ export function locateWolf(stops, now = new Date()) {
   return {stopId:id, x:stop.x+dx, z:stop.z+dz, angle};
 }
 
-export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo, getBehavior = () => null}) {
+export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo, startBumperRide, getBehavior = () => null}) {
   const zh = lang === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const dialog = document.querySelector('#wolf-encounter');
   const body = dialog.querySelector('[data-wolf-content]');
   const drive = dialog.querySelector('[data-wolf-drive]');
+  const bumper = dialog.querySelector('[data-wolf-bumper]');
   const nearby = document.querySelector('#wolf-nearby');
   const names = {
     home:t('the apartment','小窝'), center:t('the Innovation Center','学习与创新中心'),
@@ -69,6 +70,10 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
     syncCard();
   }
   drive.onclick = goMeet;
+  bumper.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || location.hash!==bumper.hash) return;
+    event.preventDefault(); dialog.close(); startBumperRide();
+  };
   companion.onclick = () => {
     const behavior = getBehavior();
     if (!behavior || (!behavior.following && !withinReach)) return;
@@ -96,6 +101,7 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
     const placeId = behavior?.stopId || appearance.stopId;
     drive.textContent = t('Meet near ', '约在') + names[placeId] + (zh ? '附近见' : '');
     drive.hidden = !canDrive() || !!behavior && withinReach;
+    bumper.hidden = !canDrive();
     companion.hidden = !behavior || (!withinReach && !behavior.following);
     companion.textContent = behavior?.following ? t('Say goodbye', '告别，让他自己逛') : t('Walk together', '一起走走');
     if (!dialogue) {
@@ -109,7 +115,8 @@ export function createWolfEncounter(appearance, {lang, onOpen, canDrive, driveTo
   }
   function setNearby(position) {
     const behavior = getBehavior();
-    withinReach = !!position && !!behavior && Math.hypot(position.x-behavior.position.x,position.z-behavior.position.z) < 5.4;
+    withinReach = !!position && !!behavior && !behavior.bumpTarget?.active &&
+      Math.hypot(position.x-behavior.position.x,position.z-behavior.position.z) < 5.4;
     nearby.hidden = !withinReach;
     syncCard();
   }

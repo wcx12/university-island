@@ -4,6 +4,7 @@ import {batchStatic} from '../batch.js';
 // The body faces local +Z; the origin is on the ground beneath the stool.
 export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   const root=new THREE.Group(), still=new THREE.Group(), head=new THREE.Group(), tileHand=new THREE.Group();
+  const body=new THREE.Group(), stool=new THREE.Group();
   const cube=new THREE.BoxGeometry(1,1,1);
   const soft=new THREE.IcosahedronGeometry(1,1);
   const rod=new THREE.CylinderGeometry(1,1,1,9);
@@ -62,22 +63,33 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
 
   // Bentwood stool, sneakers and relaxed, staggered knees visible around the table.
   for (const sx of [-1,1]) for (const sz of [-1,1]) {
-    stroke(still,'#6b4e37',[sx*.26,.025,sz*.22],[sx*.19,.63,sz*.16],.038);
+    stroke(stool,'#6b4e37',[sx*.26,.025,sz*.22],[sx*.19,.63,sz*.16],.038);
   }
-  for(const sx of [-1,1]) stroke(still,'#906746',[sx*.24,.23,-.19],[sx*.24,.23,.19],.023);
-  const seat=add(still,rod,'#a27d56',0,.616,0); seat.scale.set(.36,.085,.30);
+  for(const sx of [-1,1]) stroke(stool,'#906746',[sx*.24,.23,-.19],[sx*.24,.23,.19],.023);
+  const seat=add(stool,rod,'#a27d56',0,.616,0); seat.scale.set(.36,.085,.30);
   oval(still,trouser,0,.785,.02,.337,.18,.225);
+  const legs=[];
   for (const side of [-1,1]) {
     const kx=side*.225, kz=side<0?.48:.43, footZ=kz+(side<0?-.07:.025);
-    stroke(still,trouser,[side*.17,.79,-.04],[kx,.67,kz],.148);
-    oval(still,trouser,kx,.665,kz,.154,.151,.141);
-    stroke(still,ink,[kx,.67,kz],[kx+side*.02,.18,footZ],.117);
-    const cuff=block(still,'#535950',kx+side*.02,.222,footZ,.224,.074,.19);
+    const thigh=new THREE.Group(), shin=new THREE.Group();
+    const hip=new THREE.Group(), knee=new THREE.Group();
+    hip.position.set(side*.17,.79,-.04);
+    knee.position.set(kx,.67,kz);
+    stroke(thigh,trouser,hip.position.toArray(),knee.position.toArray(),.148);
+    oval(thigh,trouser,kx,.665,kz,.154,.151,.141);
+    stroke(shin,ink,[kx,.67,kz],[kx+side*.02,.18,footZ],.117);
+    const cuff=block(shin,'#535950',kx+side*.02,.222,footZ,.224,.074,.19);
     cuff.rotation.x=-.05;
-    const shoe=block(still,'#d9cfb8',kx+side*.02,.103,footZ+.066,.241,.132,.326);
+    const shoe=block(shin,'#d9cfb8',kx+side*.02,.103,footZ+.066,.241,.132,.326);
     shoe.rotation.y=side*.09;
-    block(still,'#f5edd6',shoe.position.x,.049,shoe.position.z+.013,.247,.058,.34).rotation.y=side*.09;
-    for(const dz of [.028,.061]) block(still,'#f8edcf',shoe.position.x,.173,shoe.position.z+dz,.114,.012,.018);
+    block(shin,'#f5edd6',shoe.position.x,.049,shoe.position.z+.013,.247,.058,.34).rotation.y=side*.09;
+    for(const dz of [.028,.061]) block(shin,'#f8edcf',shoe.position.x,.173,shoe.position.z+dz,.114,.012,.018);
+    batchStatic(thigh); batchStatic(shin);
+    thigh.position.copy(hip.position).multiplyScalar(-1);
+    shin.position.copy(knee.position).multiplyScalar(-1);
+    knee.position.sub(hip.position);
+    knee.add(shin); hip.add(thigh,knee); body.add(hip);
+    legs.push({hip,knee,side});
   }
 
   shell(still,green,[[.735,.333,.198],[.819,.35,.215],[1.075,.298,.195],[1.32,.36,.209],[1.426,.315,.169],[1.47,.16,.101]]);
@@ -173,17 +185,40 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   }
 
   // Batch in local coordinates before attaching the animated joints.
-  for(const group of [still,head,tileHand]) batchStatic(group);
+  for(const group of [still,head,tileHand,stool]) batchStatic(group);
   for(const geo of geometries) geo.dispose();
   for(const material of materials.values()) material.dispose();
-  root.add(still,head,tileHand);
+  body.add(still,head,tileHand); root.add(body);
   root.name='sun123zxy';
   root.position.set(x,y,z); root.rotation.y=yaw;
+  stool.name='sun123zxy · stool';
+  stool.position.copy(root.position); stool.rotation.y=yaw;
   head.position.set(0,1.422,.035);
   tileHand.position.set(-.448,1.035,.146);
-  scene.add(root);
+  scene.add(root,stool);
 
-  let reaction=null;
+  let reaction=null, bumpFrame=null, reduced=false;
+  function poseBump(frame) {
+    bumpFrame=frame;
+    if (!frame) {
+      body.position.y=0;
+      for(const {hip,knee} of legs) {hip.rotation.x=0; knee.rotation.x=0;}
+      head.rotation.set(.12,-.09,0); tileHand.rotation.set(0,0,0);
+      return;
+    }
+    const t=frame.progress, air=frame.phase==='air', returning=frame.phase==='return';
+    const stand=air ? THREE.MathUtils.smoothstep(t,.16,.84)
+      : returning ? 1-THREE.MathUtils.smoothstep(t,.57,1) : 1;
+    const kick=air&&!reduced ? Math.sin(t*Math.PI)*.24 : 0;
+    const stride=returning&&!reduced ? Math.sin(t*Math.PI*6)*Math.sin(t*Math.PI)*stand*.23 : 0;
+    body.position.y=.37*stand;
+    for(const {hip,knee,side} of legs) {
+      hip.rotation.x=.98*stand+side*(kick+stride);
+      knee.rotation.x=-hip.rotation.x+kick*.65;
+    }
+    head.rotation.set(.12*(1-stand)-kick*.8,-.09,0);
+    tileHand.rotation.set(-stand*.51-kick*.7,0,0);
+  }
   function react(kind,rank) {
     if (kind==='check') reaction={kind,age:0,turn:0};
     if (kind==='draw' && Number.isInteger(rank) && rank>=1 && rank<=9) {
@@ -192,6 +227,8 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     }
   }
   function update(elapsed,dt,player={}) {
+    reduced=Boolean(player.reduced);
+    if (bumpFrame) return;
     const phase=player.reduced ? 0 : Math.max(0,Math.sin(elapsed*.64))**2;
     tileHand.rotation.x=-.69*phase;
     tileHand.rotation.z=-.1*phase;
@@ -215,8 +252,10 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     tileHand.rotation.y=(drawing ? .07+.28*reaction.turn : -.05)*weight;
   }
   update(0,0);
-  return {root,update,react,dispose() {
-    root.removeFromParent();
-    root.traverse(obj=>{ if(obj.isMesh){obj.geometry.dispose(); obj.material.dispose();} });
+  return {root,update,react,poseBump,dispose() {
+    for (const part of [root,stool]) {
+      part.removeFromParent();
+      part.traverse(obj=>{ if(obj.isMesh){obj.geometry.dispose(); obj.material.dispose();} });
+    }
   }};
 }

@@ -190,7 +190,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
       pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),
     });
   }
-  return {root, setMode, update, reset, stop, canWalkAt, reachToward, get mode() { return mode; },
+  return {root, setMode, update, reset, stop, canWalkAt, reachToward,
+    canDriveAt:(x,z,yaw) => !car.blocked(x,z,yaw), get mode() { return mode; },
     get speed() { return mode === 'car' ? car.speed : speed; },
     get maxSpeed() { return topSpeed[mode] ?? 9; }};
 }

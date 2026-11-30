@@ -244,6 +244,7 @@ export function createFieldActivities(ctx) {
     for (const pin of pins.values()) pin.hidden=true;
   }
   return {
+    bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
     getSunBoard:sunTable.getContext,
     walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z]),
     walkToSunLab:() => {

@@ -68,7 +68,7 @@
     width: min(224px, calc(60vw - 15px)); gap: 6px; pointer-events: none;
   }
   .university .stage.driving .uni-route-stack { position: static; width: 100%; gap: 5px }
-  .university .stage.driving .uni-route-stack:not(:has(.uni-route-card:not([hidden]), .uni-mouse-status:not([hidden]))) {
+  .university .stage.driving .uni-route-stack:not(:has(.uni-route-card:not([hidden]), .uni-mouse-status:not([hidden]), .bumper-practice:not([hidden]))) {
     width: 0; height: 0; overflow: hidden;
   }
   .university .stage.driving .uni-driving-rail .scene-tools { position: static; gap: 4px; pointer-events: auto }
@@ -80,3 +80,15 @@
   .uni-route-cue { font-size: 11px }
   .uni-mouse-stop { min-height: 33px }
 }
+
+.bumper-practice {
+  display:flex; align-items:center; flex-wrap:wrap; gap:3px 7px; width:fit-content; max-width:100%;
+  padding:5px 8px; background:#fff8df; color:#32483a; border:1px solid #9a8766;
+  border-left:3px solid #b86730; border-radius:5px; pointer-events:auto;
+  font:600 12px/1.4 var(--sans);
+}
+.bumper-practice button {
+  padding:4px 5px; min-height:32px; border:0; background:transparent; color:#355544;
+  text-decoration:underline; text-underline-offset:3px; font:inherit; cursor:pointer;
+}
+.wolf-travel a[data-wolf-bumper] { display:inline-block; margin:4px 0; text-decoration:none; }

@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createBumperRide, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -21,7 +21,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   let nearStop = null;
   let district = 'all';
   let explorer, requestedView = 'landing', activePreset = 'landing';
-  let car, renderer, activities, field;
+  let car, renderer, activities, field, bumperRide;
   const encounterOptions = {lang, canDrive: () => Boolean(activities),
     onOpen() {
       clearInput(); activities?.stopMouse(); car?.stop();
@@ -31,6 +31,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   const resident = createEncounter?.({
     ...encounterOptions,
     driveTo(id) { activities?.openHash('#to-' + id); },
+    startBumperRide,
   });
   const tableResident = createSunResident?.({...encounterOptions, goPlay:startAtSunTable,
     getBoard:() => field?.getSunBoard() ?? null});
@@ -112,10 +113,22 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (!stop) return;
     if (!car) { openStop(stop); return; }
     if (panel.open) panel.close();
-    clearInput(); activities?.reset();
+    clearInput(); activities?.reset(); bumperRide?.reset();
     car.reset(stop.parkX,stop.parkZ);
     changeTransport('car');
     setDriving(true);
+    stage.scrollIntoView({block:'center',behavior:'instant'});
+  }
+  function startBumperRide() {
+    if (!car || !bumperRide) { resident?.open(); return; }
+    if (panel.open) panel.close();
+    if (resident?.isOpen()) resident.close();
+    clearInput(); activities.reset();
+    if (!bumperRide.start()) {
+      resident?.open();
+      return;
+    }
+    changeTransport('car');
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
   function startAtSunTable(mode='play') {
@@ -128,7 +141,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     else field.walkToSun();
   }
   function readHash() {
-    if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
+    if (location.hash === '#bumper-ride' && campus) startBumperRide();
+    else if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
     else if (location.hash === '#sun123zxy') tableResident?.open();
     else if (location.hash === '#nine-gates-lab' && tableResident) startAtSunTable('research');
     else if (location.hash === '#play-sun123zxy' && tableResident) startAtSunTable();
@@ -169,6 +183,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
       const previousHash = new URL(event.oldURL).hash;
+      if (previousHash==='#bumper-ride' && location.hash!=='#bumper-ride') bumperRide?.endPractice();
       if (panel.open && (previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-')))) panel.close();
       readHash();
     });
@@ -208,6 +223,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.classList.toggle('driving',value);
     $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
     if (!value) {
+      bumperRide?.reset();
       activities?.stopMouse(); activities?.hideRouteArrow?.(); field?.hide();
       $('#enter-stop').hidden = true; nearStop = null;
       resident?.setNearby(null);
@@ -250,7 +266,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (button) changeTransport(button.dataset.travelMode);
   });
   $('#reset').onclick = () => {
-    clearInput(); activities?.reset(); car?.reset(); driveLabel(true);
+    clearInput(); activities?.reset(); bumperRide?.reset(); car?.reset(); driveLabel(true);
     selectDistrict('all');
     requestedView = 'landing';
     $('#status').textContent = campus ? t('Back home.','已回到小窝。') : t('Car returned to the starting line.','小车已回到起点。');
@@ -310,6 +326,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
 
   function fallback() {
     heroView?.contextLost();
+    bumperRide?.dispose(); bumperRide=null;
     field?.dispose(); field=null;
     activities?.dispose(); activities = null;
     delete mount.dataset.ready;
@@ -430,6 +447,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,renderer,activities,changeTransport,clearInput,
       openSun:() => tableResident?.open({atTable:true})});
+    bumperRide=createBumperRide?.({stage,lang,geography,world,scene,field,traveler:car,replay:startBumperRide});
     const tableCard=stage.querySelector('.field-card');
     let cardWidth=0, cardHeight=0, tableShiftX=0, tableShiftY=0;
     if (tableCard && typeof ResizeObserver !== 'undefined') {
@@ -509,7 +527,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
       const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
       const driveWidth = Math.max(parkedView?.minWidth ?? closeWidth,(parkedView?.height ?? (parked ? closeHeight+3 : closeHeight))*ratio);
-      const onsiteView=field?.view;
+      const onsiteView=field?.view ?? bumperRide?.view;
       const atTable=driving && Boolean(onsiteView?.table);
       const sideTable=atTable && w>=635 && w/h>1.1;
       stage.classList.toggle('at-sun-table',atTable);
@@ -532,6 +550,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       world.companion?.update(elapsed, dt, car, {paused, active:driving, reducedMotion:reduced.matches});
       if (driving && !paused) activities?.update(dt);
       field?.update(elapsed,dt,{active:driving,paused,reduced:reduced.matches});
+      bumperRide?.update(dt,{active:driving,paused,reducedMotion:reduced.matches});
       look.set(explorer.view.x,0,explorer.view.z);
       if (driving) {
         look.copy(car.root.position);

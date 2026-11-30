@@ -49,7 +49,7 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
         (player && (player.mode !== 'walk' || Math.hypot(player.x-table.x,player.z-table.z) > 6)))) {
       companion.leaveTable();
     }
-    patio.update(elapsed, meal, meal.waiting, now, meal.sharedPiece);
+    patio.update(elapsed, dt, meal, meal.waiting, now, meal.sharedPiece);
   }
   function canInvite() {
     return companion?.following && !companion.diningState &&
@@ -151,5 +151,5 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
     globalThis.removeEventListener?.('islanddiningchange', onOrderChange);
     patio.dispose?.();
   }
-  return {update, interactions, dispose};
+  return {update, interactions, dispose, bumpTargets:patio.bumpTargets};
 }

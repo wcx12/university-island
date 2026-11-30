@@ -2,6 +2,7 @@ import {rounds, solveDraw, winningDraws} from './nine-gates.js';
 import {createSunTableArt} from './sun-table-art.js';
 import {createSunModel} from './sun-model.js';
 import {createNineGatesLab} from './nine-gates-lab.js';
+import {createBumpActor} from './bump-actor.js';
 
 // The east end of the center's forecourt leaves a clear walk to the existing chalkboard.
 export const sunTablePlot = {
@@ -31,6 +32,8 @@ export function createSunTable({scene, lang, openSun}) {
   const guesses=new Set();
   let solution=null, site;
   let inLab=false, labRequested=false;
+  const bumpTarget=createBumpActor(host.root,{id:'sun123zxy',radius:.43,
+    available:()=>!playing,pose:host.poseBump,finish:()=>host.poseBump(null)});
   const lab=createNineGatesLab({lang,art,repaint:paint,host,exit:exitLab,chat:openSun});
 
   function gameContext() {
@@ -142,6 +145,7 @@ export function createSunTable({scene, lang, openSun}) {
   }
   paint();
   return {
+    bumpTargets:[bumpTarget],
     interactions:()=>[site], getContext:gameContext, requestLab:()=>{labRequested=true;},
     update(elapsed,dt,player) {
       host.update(elapsed,dt,player);

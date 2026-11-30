@@ -239,7 +239,35 @@ function makeArm(side) {
 
 // The wrist and the tips have separate targets. The same tips carry the actual
 // piece from the guest's dish, so it stays between the chopsticks as he eats.
-function makeDiningPose(shoulders, right) {
+// Keep navigation and vehicle reactions in world units. The illustrated NPC
+// has a wider head than the traveller, but shares his pavement and furniture.
+const bodyScale = new THREE.Vector3(.81,1.04,.86);
+const headScale = .46;
+const soleOffset = .019 * (1-bodyScale.y);
+const seatedDrop = .887 - (.615-soleOffset)/bodyScale.y;
+
+function makeHandReach(right) {
+  const shoulder=right.upper.position;
+  const down=new THREE.Vector3(0,-1,0);
+  const direction=new THREE.Vector3(), pole=new THREE.Vector3(), elbow=new THREE.Vector3(), segment=new THREE.Vector3();
+  const armRotation=new THREE.Quaternion(), forearmRotation=new THREE.Quaternion();
+  return (target,weight,poleY) => {
+    direction.subVectors(target,shoulder);
+    const upperLength=.308, lowerLength=.332;
+    const d=THREE.MathUtils.clamp(direction.length(),.025,upperLength+lowerLength-.0001);
+    direction.normalize();
+    pole.set(1,poleY,-.40).addScaledVector(direction,-pole.dot(direction)).normalize();
+    const along=(upperLength**2+d*d-lowerLength**2)/(2*d);
+    elbow.copy(direction).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,upperLength**2-along**2))).add(shoulder);
+    armRotation.setFromUnitVectors(down,segment.subVectors(elbow,shoulder).normalize());
+    forearmRotation.setFromUnitVectors(down,segment.subVectors(target,elbow).normalize());
+    right.upper.quaternion.slerp(armRotation,weight);
+    forearmRotation.premultiply(armRotation.invert());
+    right.lower.quaternion.slerp(forearmRotation,weight);
+  };
+}
+
+function makeDiningPose(shoulders, reachHand, head) {
   const sticks = new THREE.Group();
   for (const side of [-1,1]) {
     const shaft=part(sticks,new THREE.CylinderGeometry(.018,.008,1,8),'#b78450',side*.023,.5,0);
@@ -250,9 +278,11 @@ function makeDiningPose(shoulders, right) {
   sticks.name='Lang Erxia chopstick tips';
   sticks.visible=false; shoulders.add(sticks);
   const wrist=new THREE.Vector3(), tip=new THREE.Vector3(), direction=new THREE.Vector3();
-  const pole=new THREE.Vector3(), elbow=new THREE.Vector3(), segment=new THREE.Vector3();
-  const up=new THREE.Vector3(0,1,0), down=new THREE.Vector3(0,-1,0);
-  const armRotation=new THREE.Quaternion(), forearmRotation=new THREE.Quaternion();
+  const up=new THREE.Vector3(0,1,0), mouth=new THREE.Vector3();
+  // The dish stands at a fixed point on the world table, whereas the mouth
+  // moves with the actor. Express each in the shoulder rig before blending.
+  const plate=new THREE.Vector3(-.134,1.122-.112-soleOffset,.710).divide(bodyScale);
+  plate.y+=seatedDrop;
   const smooth=THREE.MathUtils.smoothstep, lerp=THREE.MathUtils.lerp;
   return (seated,time,reducedMotion) => {
     sticks.visible=seated>.5;
@@ -260,20 +290,9 @@ function makeDiningPose(shoulders, right) {
     const reach=reducedMotion?0:smooth(time,.24,.94)*(1-smooth(time,2.03,2.72));
     const bite=reducedMotion?0:smooth(time,1.16,1.77)*(1-smooth(time,1.99,2.50));
     wrist.set(lerp(.24,.20,reach),lerp(1.24,1.29,reach)+.39*bite,lerp(.15,.38,reach)+.07*bite);
-    tip.set(lerp(.02,-.134,reach)+.124*bite,lerp(1.10,1.278,reach)+.587*bite,lerp(.45,.709,reach)-.412*bite);
-    const shoulder=right.upper.position;
-    direction.subVectors(wrist,shoulder);
-    const d=direction.length();
-    direction.divideScalar(d);
-    pole.set(1,-.72,-.40).addScaledVector(direction,-pole.dot(direction)).normalize();
-    const upperLength=.308, lowerLength=.332;
-    const along=Math.min(upperLength,(upperLength**2+d*d-lowerLength**2)/(2*d));
-    elbow.copy(direction).multiplyScalar(along).addScaledVector(pole,Math.sqrt(upperLength**2-along**2)).add(shoulder);
-    armRotation.setFromUnitVectors(down,segment.subVectors(elbow,shoulder).normalize());
-    forearmRotation.setFromUnitVectors(down,segment.subVectors(wrist,elbow).normalize());
-    right.upper.quaternion.slerp(armRotation,seated);
-    forearmRotation.premultiply(armRotation.invert());
-    right.lower.quaternion.slerp(forearmRotation,seated);
+    mouth.set(-.011,.146,.29).multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
+    tip.set(.02,1.10,.45).lerp(plate,reach).lerp(mouth,bite);
+    reachHand(wrist,seated,-.72);
     sticks.position.copy(tip);
     direction.subVectors(wrist,tip);
     sticks.scale.y=direction.length()*1.29;
@@ -286,6 +305,7 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   wolf.name = 'Lang Erxia';
   const head = makeHead(), body = makeTorso();
   head.position.set(0,1.733,.013);
+  head.scale.setScalar(headScale).divide(bodyScale);
   head.rotation.y=-.06;
   const left = makeArm(-1), right = makeArm(1);
   const pelvis = new THREE.Group(), shoulders = new THREE.Group();
@@ -294,9 +314,14 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   left.lower.rotation.x=-.10;
   batchStatic(body);
   shoulders.add(body,head,right.upper,left.upper);
-  const dine=makeDiningPose(shoulders,right);
+  const reachHand=makeHandReach(right);
+  const dine=makeDiningPose(shoulders,reachHand,head);
   pelvis.add(shoulders,...legs.map(leg => leg.hip));
-  wolf.add(pelvis);
+  const figure=new THREE.Group();
+  figure.scale.copy(bodyScale);
+  figure.position.y=soleOffset;
+  figure.add(pelvis);
+  wolf.add(figure);
   // Each encounter stands on its landmark's existing porch or paved terrace.
   const terrace = {home:.18,library:.37,center:.325,grill:.22}[stopId] ?? .019;
   wolf.position.set(x,terrace-.019,z);
@@ -307,32 +332,32 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   // parent's frame. The fingers clear the loose sleeve and the cheek mid-lift.
   const down = new THREE.Vector3(0,-1,0);
   const aim = (x,y,z) => new THREE.Quaternion().setFromUnitVectors(down,new THREE.Vector3(x,y,z).normalize());
-  const elbowLow=aim(.064,-.295,.037), elbowHigh=aim(.19,.18,.163);
-  const handLow=aim(-.017,-.33,.023), handHigh=aim(-.176,.324,.179);
-  const elbowThinking=aim(.16,.14,.20), handThinking=aim(-.244,.271,.012);
-  const wristWorld = new THREE.Quaternion();
+  const elbowLow=aim(.064,-.295,.037);
+  const handLow=aim(-.017,-.33,.023);
+  const handTarget = new THREE.Vector3();
   right.upper.quaternion.copy(elbowLow);
   right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
   let stride = 0, gait = 0, seated = 0;
   return {
     root:wolf,
     animate(elapsed, dt=0, motion) {
-      const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false, diningPose=null,diningTime=0} = motion || {};
+      const {speed=0, gesture='idle', gestureTime=0, reducedMotion=false, diningPose=null,diningTime=0,bump=null} = motion || {};
       const seconds = Math.min(.12,Math.max(0,dt));
       const velocity = Math.abs(speed);
       gait = reducedMotion ? 0 : THREE.MathUtils.damp(gait, Math.min(1,velocity/1.45), 12, seconds);
       if (!reducedMotion) stride = (stride + velocity*seconds*2*Math.PI/1.48) % (2*Math.PI);
       const wave = Math.sin(stride) * gait;
-      const drop = gait*(.073-.012*Math.cos(2*stride));
+      const brace = bump && !reducedMotion ? Math.min(1,bump.tilt+.20*bump.lift) : 0;
+      const drop = gait*(.073-.012*Math.cos(2*stride)) + (bump?.phase==='recover' ? .19*brace : 0);
       const dining=diningPose==='seated' || diningPose==='eating';
       seated=reducedMotion?Number(dining):THREE.MathUtils.damp(seated,Number(dining),10,seconds);
-      pelvis.position.set(.018*wave,-THREE.MathUtils.lerp(drop,.272,seated),0);
+      pelvis.position.set(.018*wave,-THREE.MathUtils.lerp(drop,seatedDrop,seated),0);
       shoulders.rotation.y=.082*wave;
       for (let i=0;i<legs.length;i++) {
         const angle = stride + i*Math.PI;
         const lift = Math.max(0,Math.cos(angle))**1.6 * .157 * gait;
         const leg=legs[i];
-        placeFoot(leg,.25*Math.sin(angle)*gait,lift,drop);
+        placeFoot(leg,.25*Math.sin(angle)*gait/bodyScale.z,lift,drop);
         leg.hip.rotation.x=THREE.MathUtils.lerp(leg.hip.rotation.x,-1.37,seated);
         leg.knee.rotation.x=THREE.MathUtils.lerp(leg.knee.rotation.x,1.46,seated);
         leg.shoe.rotation.x=THREE.MathUtils.lerp(leg.shoe.rotation.x,-.09,seated);
@@ -344,20 +369,39 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       const weight = reducedMotion ? 0 : envelope*(1-gait)*(1-seated);
       const think = gesture === 'think';
       const armPose = auto || gesture === 'glasses' || think ? weight : 0;
-      right.upper.quaternion.slerpQuaternions(elbowLow,think ? elbowThinking : elbowHigh,armPose);
-      wristWorld.slerpQuaternions(handLow,think ? handThinking : handHigh,armPose);
-      right.lower.quaternion.copy(right.upper.quaternion).invert().multiply(wristWorld);
+      right.upper.quaternion.copy(elbowLow);
+      right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
       right.upper.rotateX(-.38*wave);
       left.upper.rotation.x = -.12+.38*wave;
+      left.upper.rotation.z = -.11;
       left.lower.rotation.x = -.10-.87*seated;
       const biteTime=diningPose==='eating'?diningTime:0;
-      dine(seated,biteTime,reducedMotion);
       const scan = gesture === 'look' ? weight*Math.sin(gestureTime*2.18) : 0;
       const breath = reducedMotion ? 0 : 1-gait;
       head.rotation.x=(think ? .17 : .047)*armPose + .014*breath*Math.sin(elapsed*1.20);
       if (!reducedMotion && biteTime>0) head.rotation.x+=.12*THREE.MathUtils.smoothstep(biteTime,1.15,1.73)*(1-THREE.MathUtils.smoothstep(biteTime,2.05,2.71));
       head.rotation.z=(think ? -.10*weight : 0) + .036*breath*Math.sin(elapsed*.54);
       head.rotation.y=-.06 + .063*breath*Math.sin(elapsed*.43) + .53*scan - .047*wave;
+      if (armPose>0) {
+        if (think) handTarget.set(.105,.045,.29);
+        else handTarget.set(.40,.36,.35);
+        handTarget.multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
+        reachHand(handTarget,armPose,.15);
+      }
+      dine(seated,biteTime,reducedMotion);
+      if (brace>0) {
+        left.upper.rotation.z-=1.14*brace;
+        left.lower.rotation.x-=.49*brace;
+        right.upper.rotateZ(.93*brace);
+        right.lower.rotateX(-.58*brace);
+        if (bump.phase==='air') {
+          const tuck=Math.min(1,bump.lift);
+          legs[0].hip.rotation.x-=.62*tuck;
+          legs[0].knee.rotation.x+=.94*tuck;
+          legs[1].hip.rotation.x-=.23*tuck;
+          legs[1].knee.rotation.x+=.51*tuck;
+        }
+      }
     },
   };
 }

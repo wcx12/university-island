@@ -57,7 +57,8 @@ export function createWolfInspection(lang) {
   });
   details.addEventListener('toggle', () => {
     if (details.open && !figure.style.backgroundImage) {
-      const photo = new URL(document.body.dataset.base + 'assets/harbor/wolf-turntable.webp', document.baseURI);
+      const asset = details.closest('dialog')?.dataset.turntable || document.body.dataset.base + 'assets/harbor/wolf-turntable.webp';
+      const photo = new URL(asset, document.baseURI);
       figure.style.backgroundImage = 'url("' + photo.href + '")';
     }
   });
