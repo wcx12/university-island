@@ -255,6 +255,9 @@ export function createFieldActivities(ctx) {
       const p=traveler.root.position;
       const player={...options,x:p.x,z:p.z,yaw:traveler.root.rotation.y,mode:traveler.mode,speed:traveler.speed};
       for (const system of systems) system.update?.(elapsed,dt,player);
+      // The modal makes the board inert. Keep its live table and panel size
+      // behind the dialog so opening a conversation doesn't change cameras.
+      if (options.active && options.paused && nearby?.view?.table) return;
       if (!options.active || options.paused) { if (active) hide(); return; }
       active=true;
       if (lastScan<0 || elapsed-lastScan>.09) { refresh(); lastScan=elapsed; }
