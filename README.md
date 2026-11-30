@@ -22,7 +22,9 @@ python -m http.server 4330 --bind 127.0.0.1 --directory dist
 
 打开 [本地中文版](http://127.0.0.1:4330/zh/)。可以开车、骑自行车或步行，用 WASD、方向键或右键点路面前进。途中可以原地换交通方式，到站按 E 参观。
 
-点出行工具旁的「狼二夏视角」或按 V，可以从他的眼里看自己步行、骑车或开车。再点一次或按 V 回到原来的俯视画面。[直接从狼二夏的视角出发](https://wcx12.github.io/university-island/zh/#second-person)。
+点出行工具旁的「第一人称」或按 P，可以从主角自己的眼睛看路。步行用 WASD 移动，拖动画面环顾，手机用方向按钮和滑动操作。骑车和开车时也能转头。点「俯视」或再按 P 回到原来的画面。[第一人称出发](https://wcx12.github.io/university-island/zh/#first-person)。
+
+点「狼二夏视角」或按 V，可以从他的眼里看自己步行、骑车或开车。再点一次或按 V 回到俯视。[从狼二夏的视角出发](https://wcx12.github.io/university-island/zh/#second-person)。
 
 在地点附近按 3 下车步行。点地图上的小标记可以走到物件旁，靠近后按 F 或点操作按钮。[从火炉火店外出发](https://wcx12.github.io/university-island/zh/#play-grill)可以在门口取号，看前面的食客进店，叫号后走到烤桌，亲手点三块肉翻面。麻辣渔夫可以在窗口选辣度，到鱼桌上吃鱼。两家店的印章保存在小窝书桌的同一张明信片上。
 

@@ -1,4 +1,4 @@
-.university .travel-selector {
+.university :is(.travel-selector,.camera-selector) {
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
@@ -6,9 +6,10 @@
   border-radius: 5px;
   background: #faf8ed;
 }
-.university .travel-selector[hidden], .university .stage.static-mode .travel-selector,
+.university .travel-selector[hidden], .university .camera-selector:not(:has(button:not([hidden]))),
+.university .stage.static-mode :is(.travel-selector,.camera-selector),
 .university .stage[data-travel-mode="bike"] #audio, .university .stage[data-travel-mode="walk"] #audio { display:none; }
-.university .scene-tools .travel-selector button {
+.university .scene-tools :is(.travel-selector,.camera-selector) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -24,22 +25,20 @@
   font: 600 12px/1.1 var(--sans);
   white-space: nowrap;
 }
-.university .travel-selector button + button { box-shadow: inset 1px 0 #bcc5b7; }
-.university .scene-tools .travel-selector button[aria-pressed="true"] { background:#315846; color:#fff9e8; }
-.university .scene-tools .travel-selector button:hover:not([aria-pressed="true"]) { background:#e5eada; }
-.university .travel-selector button:focus-visible { outline:2px solid #d98643; outline-offset:-3px; }
-.university .travel-selector svg { width:17px; height:17px; }
-.university .scene-tools .observer-toggle {
-  display:inline-flex; align-items:center; justify-content:center; gap:5px;
-  width:auto; min-height:36px; height:auto; padding:5px 9px;
-  border:1px solid #788e7c; border-radius:5px;
-  background:#faf8ed; color:#304b40; font:600 12px/1.2 var(--sans); white-space:nowrap;
+.university :is(.travel-selector,.camera-selector) button + button { box-shadow: inset 1px 0 #bcc5b7; }
+.university .scene-tools :is(.travel-selector,.camera-selector) button[aria-pressed="true"] { background:#315846; color:#fff9e8; }
+.university .scene-tools :is(.travel-selector,.camera-selector) button:hover:not([aria-pressed="true"]) { background:#e5eada; }
+.university :is(.travel-selector,.camera-selector) button:focus-visible { outline:2px solid #d98643; outline-offset:-3px; }
+.university :is(.travel-selector,.camera-selector) svg { width:17px; height:17px; }
+.university .scene-tools .camera-selector button[hidden], .stage .first-look-tip { display:none }
+.stage.driving[data-camera-view="first"] .first-look-tip { display:inline }
+.stage.driving[data-camera-view="first"] .scene { cursor:grab; user-select:none }
+.stage.driving[data-camera-view="first"] .scene:active { cursor:grabbing }
+.touch .first-look-tip {
+  align-self:center; padding:3px 6px; border-radius:4px; color:#284639; background:#faf8edeb;
+  font:600 11px/1.4 var(--sans); pointer-events:none;
 }
-.university .scene-tools .observer-toggle[hidden] { display:none }
-.university .scene-tools .observer-toggle[aria-pressed="true"] { color:#fff9e8; background:#315846 }
-.observer-toggle svg { width:17px; height:17px }
 .observer-toggle kbd { padding:1px 3px; border:1px solid currentColor; border-radius:3px; font:500 10px/1.1 var(--mono,monospace); }
-.observer-toggle:focus-visible { outline:2px solid #b95b27; outline-offset:2px }
 #travel-notice:not(:empty) {
   position:absolute;
   right:0; bottom:calc(100% + 5px);
@@ -49,9 +48,9 @@
   font:600 12px/1.45 var(--sans);
 }
 @media (pointer:coarse), (max-width:700px) {
-  .university .scene-tools .travel-selector button { min-height:38px; padding:5px 7px; gap:3px; font-size:11px; }
+  .university .scene-tools :is(.travel-selector,.camera-selector) button { min-height:38px; padding:5px 6px; gap:3px; font-size:11px; }
   .university .travel-selector svg { width:15px; height:15px; }
-  .university .scene-tools .observer-toggle { min-height:38px; padding:5px 7px; font-size:11px }
+  .camera-selector svg { display:none }
   .observer-toggle kbd { display:none }
   .university .stage:not(.driving) .scene-tools { max-width:calc(100% - 20px); flex-wrap:wrap; justify-content:flex-end }
   .university .stage.driving .scene-tools { flex-wrap:wrap; max-width:100%; }
@@ -59,4 +58,7 @@
 }
 @media (max-width:440px) {
   .university .stage:not(.driving) .map-tag { display:none; }
+}
+@media (min-width:701px) and (max-width:1200px) and (pointer:fine) {
+  .university .stage.driving .drive-guide { bottom:58px }
 }

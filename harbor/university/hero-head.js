@@ -135,6 +135,17 @@ function eyeDepth(y,z,side) {
   const {baseline,arch}=eyeAt(u,side);
   return surface(y,z)+.0014+.0030*arch*Math.max(.52,1-((y-baseline)/.026)**2);
 }
+const corneaOffset = .0009;
+const eyeMidpoint = new THREE.Vector3();
+for (const side of [-1,1]) {
+  const {z,top,bottom} = eyeAt(.5,side);
+  const y = (top+bottom)/2;
+  eyeMidpoint.x += (eyeDepth(y,z,side)+corneaOffset)/2;
+  eyeMidpoint.y += y/2;
+}
+export function getHeroEyePosition(head,out) {
+  return head.localToWorld(out.copy(eyeMidpoint));
+}
 function faceStrip(parent, side, profile, shade, cols=24, rows=3) {
   makeGrid(parent,cols,rows,(u,v)=>{
     const {z,y,offset}=profile(u,v);
@@ -148,7 +159,7 @@ function sculptEye(fixed, eyes, side) {
   const uv=[], shut=[], lidUv=[];
   const geometry=makeGrid(eyes,48,10,(u,v)=>{
     const {z,baseline,top,bottom,arch}=eyeAt(u,side);
-    const y=mix(bottom,top,v), depth=eyeDepth(y,z,side)+.0009;
+    const y=mix(bottom,top,v), depth=eyeDepth(y,z,side)+corneaOffset;
     const closedY=baseline-.0027*arch;
     uv.push(u,v);
     lidUv.push(clamp((closedY-bottom)/Math.max(.0001,top-bottom),0,1));

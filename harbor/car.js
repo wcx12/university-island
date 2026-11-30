@@ -262,7 +262,7 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     }
     root.rotation.y = heading;
     chassis.rotation.set(tilt, 0, pitch);
-    cockpit?.pose(steering, dt);
+    cockpit?.pose(steering, dt, speed);
     for (const wheel of wheels) {
       wheel.roll.rotation.z = wheelAngle;
       if (wheel.front) wheel.steer.rotation.y = steering * 0.43;
@@ -272,5 +272,7 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     speed = steering = 0;
     cockpit?.pose(0);
   }
-  return {root, update, reset, stop, blocked, setOccupied: cockpit?.setOccupied, get speed() { return speed; }};
+  return {root, update, reset, stop, blocked, setOccupied: cockpit?.setOccupied,
+    firstPersonHead:cockpit?.firstPersonHead, getEyePosition:cockpit?.getEyePosition,
+    get speed() { return speed; }};
 }

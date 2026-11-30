@@ -29,11 +29,12 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
   root.name = 'Campus traveller';
   let models;
   let mode = 'car', speed = 0, steering = 0;
+  let forwardStride = 0, sideStride = 0;
   let reach = null;
 
   function stop() {
     reach = null;
-    speed = steering = 0;
+    speed = steering = forwardStride = sideStride = 0;
     car.stop();
     if (mode !== 'car') models.animate(mode, 0, 0, 0);
   }
@@ -121,7 +122,36 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     reset(x,z,yaw);
     return true;
   }
+  function walkFromEyes(dt,input) {
+    const yaw=input.firstPersonHeading, position=root.position;
+    const forward=Number(Boolean(input.forward))-Number(Boolean(input.back));
+    const right=Number(Boolean(input.right))-Number(Boolean(input.left));
+    const pace=input.brake ? 0 : topSpeed.walk/Math.max(1,Math.hypot(forward,right));
+    forwardStride=approach(forwardStride,forward*pace,17*dt);
+    sideStride=approach(sideStride,right*pace,17*dt);
+    const c=Math.cos(yaw), s=Math.sin(yaw);
+    const x=position.x, z=position.z;
+    const dx=(c*forwardStride+s*sideStride)*dt, dz=(-s*forwardStride+c*sideStride)*dt;
+    root.rotation.y=yaw;
+    // Walk along a wall when the diagonal step runs into it. The camera
+    // remains free to turn even where neither movement axis is clear.
+    if (!blocked(x+dx,z+dz,yaw,footprints.walk)) {
+      position.x+=dx; position.z+=dz;
+    } else if (dx && !blocked(x+dx,z,yaw,footprints.walk)) {
+      position.x+=dx;
+    } else if (dz && !blocked(x,z+dz,yaw,footprints.walk)) {
+      position.z+=dz;
+    }
+    speed=Math.hypot(position.x-x,position.z-z)/dt;
+    if (forwardStride<0) speed=-speed;
+    steering=0;
+  }
   function step(dt, input) {
+    if (mode==='walk' && Number.isFinite(input.firstPersonHeading) && input.travelHeading===undefined) {
+      walkFromEyes(dt,input);
+      return;
+    }
+    forwardStride=sideStride=0;
     const throttle = Number(Boolean(input.forward)) - Number(Boolean(input.back));
     const turn = Number(Boolean(input.left)) - Number(Boolean(input.right));
     const yaw = root.rotation.y;
@@ -161,7 +191,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
   function update(dt, input = {}) {
     if (mode === 'car') { car.update(dt,input); return; }
     if (reach) {
-      if (input.travelHeading !== undefined || input.forward || input.back || input.left || input.right) {
+      if (input.travelHeading !== undefined || input.forward || input.back || input.left || input.right || input.turningHead) {
         reach = null;
       } else {
         const time = Math.min(.15,Math.max(0,dt));
@@ -191,6 +221,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     });
   }
   return {root, setMode, update, reset, stop, canWalkAt, reachToward,
+    getEyePosition(out) { return mode==='car' ? car.getEyePosition(out) : models.getEyePosition(mode,out); },
+    get firstPersonHead() { return mode==='car' ? car.firstPersonHead : models.getFirstPersonHead(mode); },
     canDriveAt:(x,z,yaw) => !car.blocked(x,z,yaw), get mode() { return mode; },
     get speed() { return mode === 'car' ? car.speed : speed; },
     get maxSpeed() { return topSpeed[mode] ?? 9; }};

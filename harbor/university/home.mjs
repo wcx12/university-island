@@ -83,17 +83,21 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       </div>
       <div class="scene-tools">
         <div class="travel-selector" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
-        <button class="observer-toggle" type="button" data-toggle-second-person hidden aria-pressed="false" aria-keyshortcuts="V" aria-label="${t('Second-person view through Lang Erxia’s eyes','第二人称视角，从狼二夏眼里看自己')}" title="${t('Switch between the island view and Lang Erxia’s eyes (V)','切换俯视与狼二夏视角（V）')}">${icon('eye')}<span>${t('Lang Erxia’s view','狼二夏视角')}</span><kbd aria-hidden="true">V</kbd></button>
+        <div class="camera-selector" role="group" aria-label="${t('Camera view','游玩视角')}">
+          <button class="observer-toggle" type="button" data-view-third hidden aria-pressed="true" title="${t('Overhead view','第三人称俯视')}">${t('Overhead','俯视')}</button>
+          <button class="observer-toggle" type="button" data-toggle-first-person hidden aria-pressed="false" aria-keyshortcuts="P" title="${t('Look through your own eyes (P)','从主角自己的眼睛看大学岛（P）')}">${icon('eye')}${t('First person','第一人称')}<kbd aria-hidden="true">P</kbd></button>
+          <button class="observer-toggle" type="button" data-toggle-second-person hidden aria-pressed="false" aria-keyshortcuts="V" aria-label="${t('Second-person view through Lang Erxia’s eyes','第二人称视角，从狼二夏眼里看自己')}" title="${t('Look through Lang Erxia’s eyes (V)','从狼二夏眼里看自己（V）')}">${t('Lang Erxia','狼二夏视角')}<kbd aria-hidden="true">V</kbd></button>
+        </div>
         <span id="travel-notice" role="status"></span>
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle engine sound','切换引擎音效')}" title="${t('Engine sound','引擎音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
         <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>
       </div>
       <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button><span id="speed">0 km/h</span></div>
       <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
-      <p class="drive-guide"><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
+      <p class="drive-guide"><span class="first-look-tip">${t('Drag to look · C to centre','拖动环顾 · C 回正')}</span><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
       <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
-      <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
+      <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><span class="first-look-tip">${t('Swipe to look','滑动画面环顾')}</span><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
       <div class="bumper-practice" data-bumper-practice hidden><span data-bumper-prompt></span><button type="button" data-bumper-again hidden>${t('Try again','再玩一次')}</button><button type="button" data-bumper-end aria-label="${t('Finish the bounce and keep exploring','结束弹跳试玩，继续逛岛')}">${t('Done','结束')}</button></div>
       <div id="status" class="sr" role="status"></div>
     </section>

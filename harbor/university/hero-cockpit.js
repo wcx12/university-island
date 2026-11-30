@@ -123,17 +123,24 @@ export function createHeroCockpit(chassis) {
   // Dash cowl, analogue instruments, vent slots, manual shifter and boot.
   block(felt,.328,.659,0,.216,.118,.932,.030);
   block(trim,.208,.718,-.223,.072,.128,.348,.021);
-  for (const [z,radius] of [[-.268,.050],[-.155,.040]]) {
+  const speedNeedle=new THREE.Group();
+  speedNeedle.name='Speedometer needle';
+  const firstMark=-2.1, markSpacing=.68;
+  speedNeedle.rotation.x=firstMark;
+  for (const [z,radius,speedometer] of [[-.268,.050,true],[-.155,.040,false]]) {
     const ring=piece(cabin,new THREE.CylinderGeometry(radius,radius,.014,24),steel,.170,.726,z);
     ring.rotation.z=Math.PI/2;
     const face=piece(cabin,new THREE.CylinderGeometry(radius*.85,radius*.85,.016,24),instrument,.162,.726,z);
     face.rotation.z=Math.PI/2;
     for(let tick=0;tick<7;tick++) {
-      const angle=-2.1+tick*.68;
+      const angle=firstMark+tick*markSpacing;
       const a=.726+Math.cos(angle)*radius*.70, b=z+Math.sin(angle)*radius*.70;
       block(ivory,.152,a,b,.008,.005,.005);
     }
-    rod(red,[.151,.726,z],[.151,.726+radius*.30,z-radius*.48],.0027);
+    if (speedometer) {
+      speedNeedle.position.set(.151,.726,z);
+      rod(red,[0,0,0],[0,radius*.62,0],.0027,speedNeedle);
+    } else rod(red,[.151,.726,z],[.151,.726+radius*.30,z-radius*.48],.0027);
   }
   for(const z of [.062,.306]) {
     block(trim,.211,.675,z,.025,.058,.149,.007);
@@ -185,11 +192,15 @@ export function createHeroCockpit(chassis) {
   batchStatic(cabin);
   batchStatic(wheel);
   wheel.position.copy(wheelCenter);
-  chassis.add(cabin, windowPane, wheel, driver.root);
+  chassis.add(cabin, windowPane, wheel, speedNeedle, driver.root);
   let elapsed = 0;
   return {
-    pose(steering, dt = 0) {
+    firstPersonHead:driver.head,
+    getEyePosition:driver.getEyePosition,
+    pose(steering, dt = 0, speed = 0) {
       wheel.rotation.x=steering*.43;
+      // The seven marks span 0–36 km/h; reverse reads road speed too.
+      speedNeedle.rotation.x=firstMark+markSpacing*6*THREE.MathUtils.clamp(Math.abs(speed)/10,0,1);
       elapsed+=Math.min(dt,.15);
       if (driver.root.visible) driver.poseDriver(steering,elapsed);
     },

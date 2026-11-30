@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHeroHead, poseHeroHead } from './hero-head.js';
+import { createHeroHead, getHeroEyePosition, poseHeroHead } from './hero-head.js';
 import { createHeroTorso } from './hero-torso.js';
 import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach } from './hero-limbs.js';
 
@@ -200,5 +200,6 @@ export function createHeroRig(mode = 'walk') {
     }
   }
   if (mode==='drive') poseDriver();
-  return {root,head,chest,arms,legs,poseWalk,poseBike,poseDriver};
+  return {root,head,chest,arms,legs,poseWalk,poseBike,poseDriver,
+    getEyePosition:out=>getHeroEyePosition(head,out)};
 }

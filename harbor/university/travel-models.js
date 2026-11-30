@@ -117,5 +117,8 @@ export function createTravelModels() {
     animate(mode,0,0);
   }
   reset('walk'); reset('bike');
-  return {walk,bike,animate,reset};
+  const rigs = {walk:walker, bike:rider};
+  return {walk,bike,animate,reset,
+    getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),
+    getFirstPersonHead:mode=>rigs[mode].head};
 }

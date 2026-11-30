@@ -16,6 +16,8 @@ import { createWolfBehavior } from './wolf-behavior.js';
 import { createCampusTraveler } from './mobility.js';
 import { createBumperRide } from './bumper-ride.js';
 import { createSecondPersonCamera } from './second-person-camera.js';
+import { createFirstPersonCamera } from './first-person-camera.js';
+import { createFirstPersonLook } from './first-person-look.js';
 import { createObserverSky } from './observer-sky.js';
 import { createWolfEncounter, locateWolf } from './wolf-encounter.js';
 import { createSunResident } from './sun-resident.js';
@@ -34,6 +36,6 @@ function buildWorld(scene) {
   return {...world, companion, setEyeLevelSky:createObserverSky(scene)};
 }
 
-startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createHeroView, createBumperRide, createSecondPersonCamera, createTraveler:createCampusTraveler, campus: true,
+startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createTraveler:createCampusTraveler, campus: true,
   createEncounter: options => createWolfEncounter(appearance, {...options, getBehavior:() => options.canDrive() ? companion : null}),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });

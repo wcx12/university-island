@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createBumperRide, createSecondPersonCamera, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -13,6 +13,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   const panel = $('#panel');
   const stage = $('.stage');
   const mount = $('#scene');
+  const mapDescription = mount.getAttribute('aria-label');
   const keys = new Set();
   const touchKeys = new Set();
   const modes = { ArrowUp:'forward', KeyW:'forward', ArrowDown:'back', KeyS:'back',
@@ -22,8 +23,13 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   let district = 'all';
   let explorer, requestedView = 'landing', activePreset = 'landing';
   let car, renderer, activities, field, bumperRide;
-  let observer, eyeView, watching=false;
-  const viewToggle=stage.querySelector('[data-toggle-second-person]');
+  let observer, eyeView, firstView, firstLook;
+  let cameraPreference='third';
+  const viewButtons={
+    third:stage.querySelector('[data-view-third]'),
+    first:stage.querySelector('[data-toggle-first-person]'),
+    second:stage.querySelector('[data-toggle-second-person]'),
+  };
   const encounterOptions = {lang, canDrive: () => Boolean(activities),
     onOpen() {
       clearInput(); activities?.stopMouse(); car?.stop();
@@ -47,7 +53,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (label) label.textContent = atHome ? t('Set off from home','从小窝出发') : t('Continue exploring','继续探索');
   }
 
-  function clearInput() { keys.clear(); touchKeys.clear(); }
+  function clearInput() { keys.clear(); touchKeys.clear(); firstLook?.cancel(); }
   function el(tag, className, value) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -142,27 +148,37 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (mode==='research') field.walkToSunLab();
     else field.walkToSun();
   }
-  function watchFromWolf(value, walkOnEntry=false) {
-    if (!eyeView || !observer) return;
-    if (value) {
+  function selectCamera(next, walkOnEntry=false) {
+    if (!car || (next==='first' && !firstView) || (next==='second' && !eyeView)) return;
+    if (next!=='third') {
       if (!driving && walkOnEntry) changeTransport('walk');
       if (!driving) setDriving(true);
-      if (!watching && !observer.startWatching(car)) {
+      if (next==='second' && cameraPreference!=='second' && !observer.startWatching(car)) {
         $('#status').textContent=t('Find an open spot for Lang Erxia to stand.','到开阔的路面上，让狼二夏找个位置看你。');
         return;
       }
       stage.scrollIntoView({block:'nearest',behavior:'instant'});
-    } else {
-      if (watching) observer.stopWatching();
-      if (location.hash==='#second-person') history.replaceState(history.state,'',location.pathname+location.search);
     }
-    watching=value;
-    eyeView.reset();
-    viewToggle.setAttribute('aria-pressed',String(value));
+    if (next!=='second' && cameraPreference==='second') observer.stopWatching();
+    if (['#first-person','#second-person'].includes(location.hash) && location.hash!=='#'+next+'-person') {
+      history.replaceState(history.state,'',location.pathname+location.search);
+    }
+    clearInput(); firstLook?.reset(); firstView?.reset(); eyeView?.reset();
+    cameraPreference=next;
+    if (mapDescription) mount.setAttribute('aria-label', next==='first' ? t(
+      'First-person campus. Drag or swipe to look around. Use WASD to move, C to centre your view, or P for the overhead view.',
+      '第一人称大学岛。拖动或滑动环顾，WASD 移动，C 回正视线，P 回到俯视。'
+    ) : mapDescription);
+    for (const [view,button] of Object.entries(viewButtons)) button?.setAttribute('aria-pressed',String(view===next));
+    labelTouchControls();
   }
-  viewToggle?.addEventListener('click',()=>watchFromWolf(!watching));
+  for (const [view,button] of Object.entries(viewButtons)) button?.addEventListener('click',()=>{
+    if (view==='third' && !driving) setDriving(true);
+    selectCamera(view===cameraPreference?'third':view);
+  });
   function readHash() {
-    if (location.hash === '#second-person' && campus) watchFromWolf(true,true);
+    if (location.hash === '#first-person' && campus) selectCamera('first',true);
+    else if (location.hash === '#second-person' && campus) selectCamera('second',true);
     else if (location.hash === '#bumper-ride' && campus) startBumperRide();
     else if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
     else if (location.hash === '#sun123zxy') tableResident?.open();
@@ -207,7 +223,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const previousHash = new URL(event.oldURL).hash;
       // Returning to the unqualified island link restores the map. Other
       // campus links can open activities while preserving the selected eyes.
-      if (previousHash==='#second-person' && !location.hash) watchFromWolf(false);
+      if (['#first-person','#second-person'].includes(previousHash) && !location.hash) selectCamera('third');
       if (previousHash==='#bumper-ride' && location.hash!=='#bumper-ride') bumperRide?.endPractice();
       if (panel.open && (previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-')))) panel.close();
       readHash();
@@ -248,7 +264,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.classList.toggle('driving',value);
     $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
     if (!value) {
-      if (watching) watchFromWolf(false);
+      if (cameraPreference!=='third') selectCamera('third');
       bumperRide?.reset();
       activities?.stopMouse(); activities?.hideRouteArrow?.(); field?.hide();
       $('#enter-stop').hidden = true; nearStop = null;
@@ -270,29 +286,34 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     clearTimeout(noticeTimer);
     const notice = $('#travel-notice');
     notice.textContent = '';
+    const previousMode=car.mode;
     if (!car.setMode(next)) {
       notice.textContent = t('Move onto open ground to switch here.', '先走到宽一些的路面再换。');
       noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3500);
       return;
     }
     clearInput();
+    if (previousMode!==next) { firstLook?.reset(); firstView?.reset(); }
     stage.dataset.travelMode = next;
     for (const button of transport.children) {
       button.setAttribute('aria-pressed', String(button.dataset.travelMode === next));
     }
-    const walk = next === 'walk';
+    labelTouchControls();
+    setDriving(true);
+  }
+  function labelTouchControls() {
+    const walk = car?.mode === 'walk' && cameraPreference!=='first';
     const touchLabels = walk
       ? [t('Move left','向左走'),t('Move right','向右走'),t('Move down','向下走'),t('Move up','向上走')]
       : [t('Turn left','左转'),t('Turn right','右转'),t('Move back','后退'),t('Move forward','前进')];
     stage.querySelectorAll('[data-control]').forEach((button, i) => button.setAttribute('aria-label',touchLabels[i]));
-    setDriving(true);
   }
   transport?.addEventListener('click', event => {
     const button = event.target.closest('button[data-travel-mode]');
     if (button) changeTransport(button.dataset.travelMode);
   });
   $('#reset').onclick = () => {
-    clearInput(); activities?.reset(); bumperRide?.reset(); car?.reset(); driveLabel(true);
+    clearInput(); activities?.reset(); bumperRide?.reset(); car?.reset(); firstLook?.reset(); firstView?.reset(); driveLabel(true);
     selectDistrict('all');
     requestedView = 'landing';
     $('#status').textContent = campus ? t('Back home.','已回到小窝。') : t('Car returned to the starting line.','小车已回到起点。');
@@ -313,8 +334,17 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   window.addEventListener('keydown',e => {
     if (panel.open || talking() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
-    if (e.code==='KeyV' && eyeView && !e.altKey && !e.repeat) {
-      e.preventDefault(); watchFromWolf(!watching); return;
+    if ((e.code==='KeyV' && eyeView) || (e.code==='KeyP' && firstView)) {
+      e.preventDefault();
+      const view=e.code==='KeyV'?'second':'first';
+      if (!e.repeat) selectCamera(cameraPreference===view?'third':view);
+      return;
+    }
+    if (cameraPreference==='first' && !field?.view?.table && ['KeyI','KeyJ','KeyK','KeyL','KeyC'].includes(e.code)) {
+      e.preventDefault();
+      if (e.code==='KeyC') firstLook.reset();
+      else keys.add(e.code);
+      return;
     }
     if (transport && car && !e.repeat && /^(Digit|Numpad)[123]$/.test(e.code)) {
       e.preventDefault(); changeTransport(['car','bike','walk'][Number(e.code.at(-1))-1]); return;
@@ -354,9 +384,11 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   }
 
   function fallback() {
-    if (watching) watchFromWolf(false);
-    eyeView=observer=null;
-    if (viewToggle) {viewToggle.hidden=true; delete stage.dataset.cameraView;}
+    if (cameraPreference!=='third') selectCamera('third');
+    firstLook?.dispose();
+    firstLook=firstView=eyeView=observer=null;
+    for (const button of Object.values(viewButtons)) if (button) button.hidden=true;
+    delete stage.dataset.cameraView;
     heroView?.contextLost();
     bumperRide?.dispose(); bumperRide=null;
     field?.dispose(); field=null;
@@ -408,20 +440,30 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     let activeCamera=camera;
     const getCamera=()=>activeCamera;
     observer=world.companion;
-    if (viewToggle && createSecondPersonCamera && observer?.getEyePosition) {
+    if (viewButtons.second && createSecondPersonCamera && observer?.getEyePosition) {
       eyeView=createSecondPersonCamera(observer);
-      viewToggle.hidden=false;
+      viewButtons.second.hidden=false;
+    }
+    if (viewButtons.first && createFirstPersonCamera && createFirstPersonLook) {
+      firstView=createFirstPersonCamera(car);
+      firstLook=createFirstPersonLook(mount,()=>driving && cameraPreference==='first' && activeCamera===firstView?.camera &&
+        !panel.open && !talking() && !activities?.hasModal() && !field?.view?.table);
+      viewButtons.first.hidden=false;
+    }
+    if (firstView || eyeView) {
+      if (viewButtons.third) viewButtons.third.hidden=false;
       stage.dataset.cameraView='third';
     }
+    const drawScene=()=>renderer.render(scene,activeCamera);
     function renderScene() {
-      const fromEyes=eyeView && activeCamera===eyeView.camera;
-      world.setEyeLevelSky?.(fromEyes ? activeCamera.position : null);
-      if (!fromEyes) { renderer.render(scene,activeCamera); return; }
+      world.setEyeLevelSky?.(activeCamera.isPerspectiveCamera ? activeCamera.position : null);
+      if (activeCamera===firstView?.camera) { firstView.render(drawScene); return; }
+      if (activeCamera!==eyeView?.camera) { drawScene(); return; }
       // Exclude the observer's own glasses and hair only for this draw, so
       // collision queries, his turntable and other cameras still see him.
       const actor=observer.observerRoot, visible=actor.visible;
       actor.visible=false;
-      try { renderer.render(scene,activeCamera); }
+      try { drawScene(); }
       finally { actor.visible=visible; }
     }
     const wideView = new THREE.Vector3(14,34,46).normalize().multiplyScalar(235);
@@ -593,10 +635,26 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const paused = panel.open || talking() || activities?.hasModal();
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
-        if (car.mode === 'walk') controls.screenForward = watching && activeCamera===eyeView.camera
+        if (car.mode === 'walk') controls.screenForward = cameraPreference==='second' && activeCamera===eyeView?.camera
           ? eyeView.screenForward : Math.atan2(offset.z,-offset.x);
-        for (const k of keys) controls[modes[k]] = true;
+        for (const k of keys) if (modes[k]) controls[modes[k]] = true;
         for (const k of touchKeys) controls[k] = true;
+        if (cameraPreference==='first' && !atTable) {
+          let yaw=Number(keys.has('KeyJ'))-Number(keys.has('KeyL'));
+          const pitch=Number(keys.has('KeyI'))-Number(keys.has('KeyK'));
+          if (car.mode==='walk') {
+            yaw+=Number(keys.has('ArrowLeft') || touchKeys.has('left'))-Number(keys.has('ArrowRight') || touchKeys.has('right'));
+            controls.left=keys.has('KeyA'); controls.right=keys.has('KeyD');
+          }
+          if (yaw || pitch) firstLook.turn(Math.sign(yaw)*dt*1.95,pitch*dt*1.35);
+          if (car.mode==='walk' && controls.travelHeading===undefined) {
+            // Transfer the gaze to the walker's body exactly once. Subsequent
+            // forward, reverse and side steps all share that world heading.
+            controls.turningHead=Math.abs(firstLook.angles.yaw)>.00001;
+            controls.firstPersonHeading=car.root.rotation.y+firstLook.angles.yaw;
+            firstLook.angles.yaw=0;
+          }
+        }
       }
       if (!paused && (driving || car.speed)) car.update(dt,controls);
       world.companion?.update(elapsed, dt, car, {paused, active:driving, reducedMotion:reduced.matches});
@@ -622,13 +680,19 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       Object.assign(camera,{left:viewW*(-.5-tableShiftX),right:viewW*(.5-tableShiftX),
         top:viewH*(.5-tableShiftY),bottom:viewH*(-.5-tableShiftY)});
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      const fromEyes=watching && driving && !atTable && observer.watching;
-      if (fromEyes) activeCamera=eyeView.update(car,ratio,dt,reduced.matches);
+      let currentView='third';
+      if (driving && !atTable) {
+        if (cameraPreference==='first') currentView='first';
+        if (cameraPreference==='second' && observer.watching) currentView='second';
+      }
+      if (currentView==='first') activeCamera=firstView.update(car,ratio,dt,reduced.matches,firstLook.angles);
+      else if (currentView==='second') activeCamera=eyeView.update(car,ratio,dt,reduced.matches);
       else {
-        if (activeCamera!==camera) eyeView.reset();
+        if (activeCamera===eyeView?.camera) eyeView.reset();
+        if (activeCamera===firstView?.camera) firstView.reset();
         activeCamera=camera;
       }
-      if (eyeView) stage.dataset.cameraView=fromEyes?'second':'third';
+      if ((eyeView || firstView) && stage.dataset.cameraView!==currentView) stage.dataset.cameraView=currentView;
       field?.project(activeCamera,w,h);
       if (!reduced.matches) world.animate(elapsed,dt);
       if (campus) updateCampusLight();
@@ -636,7 +700,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       for (const pin of pins) {
         projected.copy(pin.position).project(activeCamera);
         const x = (projected.x+1)*w/2, y = (1-projected.y)*h/2;
-        const distant=fromEyes && pin.position.distanceToSquared(car.root.position)>28*28;
+        const distant=currentView!=='third' && pin.position.distanceToSquared(car.root.position)>28*28;
         pin.button.hidden = distant || Math.abs(projected.z)>1 || field?.covers(pin.stop) || (!driving && district !== 'all' && district !== pin.stop.district) || x < 20 || x > w-20 || y < 24 || y > h-28;
         pin.button.style.left = x.toFixed(1)+'px'; pin.button.style.top = y.toFixed(1)+'px';
       }
