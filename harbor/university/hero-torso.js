@@ -5,18 +5,18 @@ import { createHeroPack } from './hero-pack.js';
 // Horizontal measurements taken at the hem, waist, chest and shoulder of the jacket.
 // Each row gives height, chest depth, back depth and distance to the side seam.
 const pattern = [
-  [-.012, .147, .143, .195], [.006, .155, .150, .202], [.046, .157, .149, .205],
-  [.070, .166, .155, .218], [.102, .165, .153, .219], [.155, .160, .149, .214],
-  [.230, .157, .147, .209], [.302, .163, .150, .216], [.385, .177, .155, .234],
+  [-.012, .143, .141, .199], [.006, .151, .146, .204], [.046, .154, .148, .206],
+  [.070, .157, .148, .206], [.102, .155, .146, .203], [.155, .149, .143, .194],
+  [.230, .148, .142, .192], [.302, .156, .148, .209], [.385, .176, .155, .235],
   [.459, .180, .161, .249], [.508, .163, .153, .255], [.531, .155, .146, .255],
   [.557, .143, .135, .239], [.585, .130, .123, .205], [.608, .116, .113, .160],
   [.626, .105, .105, .114],
 ];
 const color = {
-  shell: 0x397d74, hem: 0x305f57, hemEdge: 0x568579, side: 0x317168,
-  yoke: 0x448479, seam: 0x255c55, stitch: 0x73978a,
-  lapel: 0x508a7e, edge: 0x62978a, pocket: 0x3d796e, lining: 0x244d47,
-  jersey: 0xf2e6c8, rib: 0xe4d4ae, skin: 0xdea987, tape: 0x38544c,
+  shell: 0x24655e, hem: 0x254c47, hemEdge: 0x679183, side: 0x265855,
+  yoke: 0x356f68, seam: 0x214c48, stitch: 0x66958a,
+  lapel: 0x408073, edge: 0x719d8c, pocket: 0x2b685e, lining: 0x173c39,
+  jersey: 0xf6eadd, rib: 0xe5d2b7, skin: 0xe6b29a, tape: 0x2e4d45,
   brass: 0xca9a55, zip: 0xac9774, hide: 0x89603f,
 };
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -48,9 +48,10 @@ function bodyPoint(y, angle, ease = 0) {
     y, Math.sign(s) * side ** .92 * (width + lift + ease));
 }
 
+const zipHeight = .19;
 function opening(y) {
-  const f = clamp((y - .278) / .348, 0, 1);
-  return .005 + .076 * (f * f * (2.6 - 1.6 * f));
+  const f = clamp((y - zipHeight) / (.626 - zipHeight), 0, 1);
+  return .005 + .088 * (f * f * (2.6 - 1.6 * f));
 }
 function edgeAngle(y) {
   return Math.asin((opening(y) / measurements(y)[2]) ** (1 / .92));
@@ -112,7 +113,8 @@ function buildJacket() {
   const shirtHeight = a => .636 - .049*Math.max(0,Math.cos(a))**1.45;
   band(color.jersey, 16, 40, (t,u) => {
     const a = fullTurn*u;
-    return bodyPoint(mix(-.017,shirtHeight(a)-.009,t), a, -.008);
+    const tail = -.019 - .006*Math.max(0,Math.cos(a));
+    return bodyPoint(mix(tail,shirtHeight(a)-.009,t), a, -.008);
   });
   const neckline = (t,u) => {
     const a = fullTurn*u, c = Math.cos(a);
@@ -127,12 +129,23 @@ function buildJacket() {
     return p;
   });
 
-  const neckRows = [[.584,.095,.096,.005],[.620,.094,.095,.006],[.654,.087,.092,.009],
-    [.687,.085,.090,.011],[.712,.091,.095,.015],[.743,.093,.097,.019]];
-  band(color.skin, neckRows.length-1, 30, (t,u) => {
-    const [y, rx, rz, shift] = neckRows[Math.round(t*(neckRows.length-1))], a = u * fullTurn;
-    return v(shift + rx*Math.cos(a), y, rz*Math.sin(a));
-  });
+  // Continue from underneath the sloped jersey neckline up inside the skull.
+  // The nape rises behind the jaw even as the head turns independently.
+  const neck = add(color.skin,grid(22,48,(t,u) => {
+    const a = fullTurn*(u-.5), c = Math.cos(a), s = Math.sin(a);
+    const base = (1-t)**3, jaw = THREE.MathUtils.smoothstep(t,.32,.95);
+    const y = mix(shirtHeight(a)+.004,.818+.023*Math.max(-c,0),t);
+    const axis = .006+.005*Math.sin(t*Math.PI)-.017*jaw;
+    const rx = c>0 ? .064+.038*base+.005*jaw : .070+.032*base+.013*jaw;
+    const rz = .070+.037*base+.014*jaw;
+    // Two soft oblique forms run from the clavicles towards the ears.
+    const muscleAngle = .62+1.46*t;
+    const muscle = .0032*Math.sin(Math.PI*t)*Math.exp(-((Math.acos(c)-muscleAngle)**2)/.085);
+    return v(axis+(rx+muscle)*c,y,(rz+muscle)*s);
+  }));
+  // Skin is a closed outward-facing surface. Rendering only its back faces
+  // into the shadow map avoids the fine self-shadow bands of a two-sided cloth.
+  neck.material.side=THREE.FrontSide;
 
   band(color.shell, 33, 50, (t,u) => {
     const y = mix(-.008,.626,t), gap = edgeAngle(y);
@@ -176,14 +189,26 @@ function buildJacket() {
     band(color.yoke,10,24,(t,u)=>upper(t,u,.002));
     stroke(color.stitch,pointList(19,u=>upper(0,u,.0038)),.00145,24);
 
+    // The ivory track inset sweeps up from the collarbone to the sleeve cap.
+    // A narrow darker edge holds the shape at both portrait and map scale.
+    const stripe = (t,u,lift) => {
+      const angle = mix(.56,1.08,u);
+      const sweep = Math.sin(Math.PI*u*.50);
+      const y = .511+.036*sweep+.011*sweep*sweep;
+      return bodyPoint(y + (.010+.010*sweep)*t,sign*angle,lift);
+    };
+    band(0x234f4b,3,22,(t,u)=>stripe(mix(-.23,1.08,t),u,.0040));
+    band(0xe8dec3,3,22,(t,u)=>stripe(t,u,.0054));
+    band(0xcacbb2,2,22,(t,u)=>stripe(mix(-.69,-.48,t),u,.0049));
+
     // Binding follows the opening all the way to the neckline.
-    stripOnFront(color.tape,.008,.624,(_t,y)=>sign*(opening(y)+.001),.009,.0047,32);
+    stripOnFront(color.tape,.008,.537,(_t,y)=>sign*(opening(y)+.001),.009,.0047,32);
     stroke(color.zip,pointList(23,t=>{
-      const y = mix(.030,.616,t);
+      const y = mix(.030,.537,t);
       return front(y,sign*Math.max(.0028,opening(y)-.002),.0058);
     }),.00185,31,true);
     stroke(color.stitch,pointList(19,t=>{
-      const y = mix(.026,.604,t);
+      const y = mix(.026,.535,t);
       return front(y,sign*(opening(y)+.012),.0046);
     }),.00108,24);
   }
@@ -201,41 +226,46 @@ function buildJacket() {
   stroke(0x5f674b,[front(.386,.075,.006),front(.395,.084,.006),front(.388,.092,.006),
     front(.397,.099,.006),front(.390,.106,.006)],.00135,8);
 
-  // Paired leaves of the convertible collar. The middle column rises off the stand
-  // and then turns outwards over the chest, giving it a crisp, three-dimensional break.
+  // The collar stands clear of the throat and folds gently out into the zipper.
+  // Its darker facing is visible from the overhead campus camera.
   for (const sign of [-1,1]) {
     const mirror = (x,y,z) => v(x,y,sign*z);
     const f = (y,z,offset) => front(y,sign*z,offset);
     const collarRows = [
-      [mirror(-.096,.639,0),mirror(-.119,.648,0),mirror(-.140,.594,0)],
-      [mirror(-.080,.639,.062),mirror(-.100,.648,.080),mirror(-.123,.596,.104)],
-      [mirror(-.040,.642,.091),mirror(-.052,.650,.110),mirror(-.076,.593,.157)],
-      [mirror(.016,.638,.098),mirror(.014,.649,.115),mirror(-.007,.583,.176)],
-      [mirror(.060,.627,.086),mirror(.069,.637,.109),f(.566,.160,.012)],
-      [f(.594,.066,.007),f(.595,.090,.017),f(.534,.146,.012)],
-      [f(.554,.056,.008),f(.548,.078,.017),f(.498,.118,.011)],
-      [f(.516,.063,.008),f(.508,.079,.016),f(.482,.096,.011)],
+      [mirror(-.110,.615,0),mirror(-.130,.703,0)],
+      [mirror(-.095,.616,.063),mirror(-.111,.704,.078)],
+      [mirror(-.047,.613,.097),mirror(-.059,.701,.121)],
+      [mirror(.018,.609,.107),mirror(.024,.691,.131)],
+      [mirror(.072,.595,.100),mirror(.099,.665,.130)],
+      [f(.577,.086,.004),f(.603,.128,.019)],
+      [f(.551,.076,.006),f(.557,.096,.014)],
+      [f(.527,opening(.527),.005),f(.529,opening(.529)+.008,.008)],
     ];
-    const edge = i => new THREE.CatmullRomCurve3(collarRows.map(row=>row[i]));
-    const inner=edge(0), ridge=edge(1), outer=edge(2);
-    band(color.lapel,24,8,(t,u)=>{
-      const mid=ridge.getPoint(t);
-      return u<=.43 ? inner.getPoint(t).lerp(mid,u/.43) : mid.lerp(outer.getPoint(t),(u-.43)/.57);
-    });
-    stroke(color.edge,pointList(18,t=>outer.getPoint(t)),.0026,25);
-    stroke(color.stitch,pointList(15,t=>outer.getPoint(t).lerp(ridge.getPoint(t),.085)),.0011,24);
-    stroke(color.edge,[inner.getPoint(1),ridge.getPoint(1),outer.getPoint(1)],.0021,5);
+    const lower=new THREE.CatmullRomCurve3(collarRows.map(row=>row[0]));
+    const upper=new THREE.CatmullRomCurve3(collarRows.map(row=>row[1]));
+    function collar(t,u,inset=0) {
+      const p=lower.getPoint(t).lerp(upper.getPoint(t),u);
+      const relief=.0037*Math.sin(Math.PI*u)-inset;
+      const r=Math.hypot(p.x,p.z);
+      p.x+=relief*p.x/r; p.z+=relief*p.z/r;
+      return p;
+    }
+    band(color.lapel,26,6,(t,u)=>collar(t,u));
+    band(color.lining,26,4,(t,u)=>collar(t,u,.0035));
+    stroke(color.edge,pointList(20,t=>collar(t,1)),.0024,29);
+    stroke(color.stitch,pointList(15,t=>collar(t,.88)),.0011,24);
+    stroke(color.zip,pointList(12,t=>collar(mix(.61,1,t),1)),.00165,16,true);
   }
 
   // The closed length of the zipper carries a single movable slider with an open pull.
-  for (let i=0;i<16;i++) {
-    const y = .036 + .0146*i;
+  for (let i=0;i<12;i++) {
+    const y = mix(.036,zipHeight-.009,i/11);
     stroke(color.zip, [front(y,-.0037,.008),front(y+.002,0,.009),front(y+.003,.0037,.008)],.00125,3,true);
   }
   const slider = add(color.brass,new THREE.SphereGeometry(1,10,7),true);
   slider.scale.set(.006,.011,.009);
-  slider.position.copy(front(.277,0,.009));
-  const clasp = front(.270,.0006,.012);
+  slider.position.copy(front(zipHeight,0,.009));
+  const clasp = front(zipHeight-.007,.0006,.012);
   const pullShape = new THREE.Shape();
   pullShape.moveTo(-.004,.005); pullShape.quadraticCurveTo(-.008,.005,-.007,-.002);
   pullShape.lineTo(-.006,-.023); pullShape.quadraticCurveTo(-.006,-.027,0,-.027);

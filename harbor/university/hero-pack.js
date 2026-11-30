@@ -10,7 +10,7 @@ function sewPack() {
   const positions = [], colors = [], indices = [];
   const dyes = new Map();
   const warmCanvas = 0xbc8036, saddle = 0x79512f, leather = 0x855337;
-  const binding = 0x594537, webbing = 0x645647, brass = 0xdba75e;
+  const binding = 0x5d4938, webbing = 0xa77642, brass = 0xcf9e60;
 
   function vertex(p, dye) {
     if (!dyes.has(dye)) dyes.set(dye, new THREE.Color(dye));
@@ -184,13 +184,17 @@ function sewPack() {
         const [p,across,normal]=frameAt(shoulderCurve,shoulderSlope,.07+.90*i/14);
         return p.addScaledVector(across,offset).addScaledVector(normal,-.0071).toArray();
       });
-      cord(seam,.0028,0xa58a68,[0,0,1],17);
+      cord(seam,.0028,0xc59965,[0,0,1],17);
     }
-    stroke(mirrored([[.154,.35,.147],[.157,.309,.153],[.154,.257,.173],
-      [.125,.204,.197],[.071,.158,.211],[-.01,.123,.215],[-.111,.11,.202],[-.197,.115,.17]]),
-      .025,.007,binding,[0,0,1],14);
-    stroke(mirrored([[.16,.340,.147],[.162,.334,.147],[.162,.326,.148]]),.046,.008,brass,
-      tangent=>point(-.56*side,0,1),3);
+    stroke(mirrored([[.154,.35,.147],[.152,.309,.150],[.145,.257,.158],
+      [.113,.204,.180],[.067,.158,.194],[-.010,.123,.200],[-.103,.11,.194],[-.197,.115,.17]]),
+      .027,.007,0x78563d,[0,0,1],14);
+    // A slide buckle has an open middle with the narrow webbing visible through it.
+    const adjuster = [[-.024,.017],[.024,.017],[.025,-.014],[.021,-.018],
+      [-.023,-.018],[-.026,-.013],[-.024,.017]];
+    const hardware = (dz,dy)=>[.160-.43*dz,.334+dy,side*(.147+dz)];
+    cord(adjuster.map(([dz,dy])=>hardware(dz,dy)),.0058,0x73573f,[1,0,0],12);
+    cord([hardware(-.022,-.002),hardware(0,-.002),hardware(.022,-.002)],.0048,brass,[1,0,0],4);
   }
 
   const geometry = new THREE.BufferGeometry();

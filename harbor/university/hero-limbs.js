@@ -8,6 +8,8 @@ const tau = 2 * Math.PI;
 const materials = new Map();
 const garments = new Map();
 const fabric = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .88});
+const armLengths = [.303,.248], legLengths = [.469,.465];
+export const heroLegReach = legLengths[0] + legLengths[1];
 
 function addMesh(group, geometry, color) {
   if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({color, roughness: .88}));
@@ -102,7 +104,7 @@ function panel(group, side, clothPoint, color, rows, lift = .003) {
 
 function makeUpperSleeve(side) {
   const group = new THREE.Group();
-  const surface = cloth(group, side, '#3b7d73', [
+  const surface = cloth(group, side, '#296961', [
     [.071,.025,.025,-.010], [.059,.061,.056,-.009], [.037,.086,.078,-.008],
     [.009,.102,.095,-.007], [-.035,.104,.097,-.005,.003],
     [-.092,.099,.093,-.002,.005], [-.155,.093,.085,-.003,.008],
@@ -117,12 +119,35 @@ function makeUpperSleeve(side) {
     [.010,.94],[.018,1.55],[.013,2.06],[-.015,2.68],[-.051,3.20],[-.085,3.66]], .0022);
   stitch(group, surface, '#316e66', [[-.047,2.22],[-.10,2.26],[-.161,2.28],
     [-.218,2.33],[-.263,2.41],[-.285,2.46]], .0019);
+  // A tapering woven insert follows the arm from shoulder to bicep.
+  const sleeveLine = new THREE.SplineCurve([
+    [-.46,.028],[-.14,.038],[.26,.044],[.65,.048],[1.02,.044],[1.35,.027],
+    [1.46,-.012],[1.47,-.075],[1.45,-.137],[1.44,-.187]
+  ].map(([angle,height])=>new THREE.Vector2(angle*.085,height)));
+  const ribbon = (color,lo,hi) => {
+    const vertices=[],indices=[],steps=26;
+    for (let i=0;i<=steps;i++) {
+      const t=i/steps, p=sleeveLine.getPoint(t), tangent=sleeveLine.getTangent(t);
+      const taper=1-.69*THREE.MathUtils.smoothstep(t,.72,1);
+      for(const bound of [lo,hi]) {
+        const across=bound*taper;
+        vertices.push(...surface(p.y+tangent.x*across,(p.x-tangent.y*across)/.085,.004).toArray());
+      }
+      if (i<steps) {
+        const a=i*2;
+        indices.push(a,a+1,a+2,a+1,a+3,a+2);
+      }
+    }
+    addMesh(group,indexedSurface(vertices,indices,side),color);
+  };
+  ribbon('#dfd6b9',-.0075,.0075);
+  ribbon('#bfc5ad',.0130,.0178);
   return group;
 }
 
 function makeLowerSleeve(side) {
   const group = new THREE.Group();
-  const surface = cloth(group, side, '#3b7d73', [
+  const surface = cloth(group, side, '#296961', [
     [0,.079,.072,.001,.002], [-.030,.080,.073,.001,.002], [-.075,.077,.072,.005,.002],
     [-.119,.072,.067,.005,.001], [-.150,.068,.064,.005],
     [-.169,.067,.062,.004], [-.185,.062,.058,.003], [-.196,.054,.052,.002],
@@ -132,7 +157,7 @@ function makeLowerSleeve(side) {
   ], .012,0);
   stitch(group, surface, '#316e66', [[0,2.46],[-.035,2.43],[-.091,2.40],
     [-.153,2.34],[-.183,2.30]], .0019);
-  const cuff = cloth(group, side, '#2d625a', [
+  const cuff = cloth(group, side, '#254c47', [
     [-.184,.059,.057,.003],[-.188,.062,.059,.002],
     [-.196,.059,.056,.002],[-.218,.052,.050],[-.226,.050,.048],[-.229,.046,.043],
   ]);
@@ -145,13 +170,13 @@ function makeLowerSleeve(side) {
 
 function makeThigh(side) {
   const group = new THREE.Group();
-  const surface = cloth(group, side, '#435769', [
+  const surface = cloth(group, side, '#334656', [
     [.066,.064,.064,-.014], [.052,.103,.099,-.011], [.023,.121,.115,-.011],
     [-.017,.131,.120,-.009], [-.084,.135,.119,-.008,.001],
     [-.151,.129,.115,-.002,.002], [-.217,.117,.107,.004,.003],
     [-.277,.109,.100,.008,.003], [-.334,.104,.095,.009,.002],
     [-.378,.097,.091,.011,.001],[-.414,.093,.088,.010],[-.440,.091,.085,.008],
-  ], [
+  ].map(([y,rx,rz,x,z])=>[y,rx*.95,rz*.94,x,z]), [
     [-.107,.53,.63,.016,.006,-.029],[-.249,1.78,.48,.018,.005,.033],
     [-.355,.5,.45,.016,.008,-.035],[-.385,2.77,.55,.012,.010,.024],
     [-.418,3.06,.60,.011,.009,-.018],
@@ -164,7 +189,7 @@ function makeThigh(side) {
   // Rear patch pocket and its pentagonal bottom are especially visible when cycling.
   const pocketRows = [[.008,2.16,3.52],[-.036,2.12,3.57],[-.094,2.12,3.55],
     [-.122,2.16,3.48],[-.137,2.46,3.24],[-.151,2.81,2.91]];
-  panel(group, side, surface, '#4a5e70', pocketRows);
+  panel(group, side, surface, '#3a4e5e', pocketRows);
   stitch(group, surface, '#7c888e', [[.001,2.18],[.001,2.51],[.001,2.86],[.001,3.17],
     [.001,3.50]],.0017,.005);
   const outside = [[-.022,1.53],[-.12,1.56],[-.20,1.64],[-.28,1.64],[-.37,1.60],[-.44,1.52]];
@@ -175,12 +200,12 @@ function makeThigh(side) {
 
 function makeShin(side) {
   const group = new THREE.Group();
-  const surface = cloth(group, side, '#435769', [
+  const surface = cloth(group, side, '#334656', [
     [0,.091,.085,.008],[-.041,.092,.087,.005],
     [-.108,.099,.093,-.003],[-.168,.099,.091,-.010],[-.225,.092,.087,-.012],
     [-.296,.081,.080,-.008],[-.342,.079,.078,-.004],[-.377,.075,.075,-.002],
     [-.395,.069,.069],
-  ], [
+  ].map(([y,rx,rz,x,z])=>[y,rx*.95,rz*.94,x,z]), [
     [-.043,3.12,.54,.014,.011,-.014],[-.086,2.61,.64,.014,.008,.029],
     [-.244,1.84,.46,.019,.005,-.033],[-.323,.69,.85,.012,.008,.020],
     [-.354,2.20,.88,.013,.009,-.019],
@@ -189,10 +214,10 @@ function makeShin(side) {
   stitch(group, surface, '#384d5f', outside,.0027);
   stitch(group, surface, '#697b85',outside.map(([y,a])=>[y,a+.056]),.0014,.002);
   // Jeans turned up above the sneaker, including the exposed side-seam selvage.
-  const turnup = cloth(group, side, '#637682', [
+  const turnup = cloth(group, side, '#4d6471', [
     [-.372,.072,.072,-.002],[-.375,.077,.077,-.002],
     [-.385,.077,.077,-.002],[-.409,.072,.072],[-.420,.072,.071],[-.424,.068,.068],
-  ]);
+  ].map(([y,rx,rz,x,z])=>[y,rx*.95,rz*.94,x,z]));
   panel(group, side, turnup, '#839094', [[-.378,1.41,1.50],[-.419,1.40,1.49]], .0015);
   panel(group, side, turnup, '#a57053', [[-.379,1.48,1.505],[-.419,1.47,1.495]], .002);
   // The sock emerges from the trouser leg and enters the shoe. It follows the
@@ -204,18 +229,22 @@ function makeShin(side) {
   return group;
 }
 
-function sewLimb(upper, lower, length, bendZone) {
+function sewLimb(upper, lower, patternLengths, lengths, bendZone) {
   const vertices = [], normals = [], tints = [], indices = [], joints = [], weights = [];
   const edges = new Map();
-  for (const [part,offset] of [[upper,0],[lower,-length]]) {
+  const length = lengths[0], normal = new THREE.Vector3();
+  for (const [index,part] of [upper,lower].entries()) {
+    const offset = index===0 ? 0 : -length;
+    const stretch = lengths[index]/patternLengths[index];
     for (const piece of part.children) {
       const geo = piece.geometry, positions = geo.attributes.position, directions = geo.attributes.normal;
       const first = vertices.length / 3, dye = piece.material.color;
       for (let i = 0; i < positions.count; i++) {
-        const y = positions.getY(i) + offset;
+        const y = positions.getY(i)*stretch + offset;
         const blend = THREE.MathUtils.smoothstep(-y,length-bendZone,length+bendZone);
         vertices.push(positions.getX(i),y,positions.getZ(i));
-        normals.push(directions.getX(i),directions.getY(i),directions.getZ(i));
+        normal.set(directions.getX(i),directions.getY(i)/stretch,directions.getZ(i)).normalize();
+        normals.push(normal.x,normal.y,normal.z);
         if (piece === part.children[0] && Math.abs(y+length)<.000001) {
           const edgeKey = Math.round(positions.getX(i)*1e5)+'/'+Math.round(positions.getZ(i)*1e5);
           const i3 = (first+i)*3;
@@ -247,11 +276,11 @@ function sewLimb(upper, lower, length, bendZone) {
   return geometry;
 }
 
-function articulatedCloth(upperCut, lowerCut, side, length, bendZone) {
+function articulatedCloth(upperCut, lowerCut, side, patternLengths, lengths, bendZone) {
   const key = `${upperCut.name}/${side}`;
-  if (!garments.has(key)) garments.set(key,sewLimb(upperCut(side),lowerCut(side),length,bendZone));
+  if (!garments.has(key)) garments.set(key,sewLimb(upperCut(side),lowerCut(side),patternLengths,lengths,bendZone));
   const upper = new THREE.Bone(), lower = new THREE.Bone();
-  lower.position.y = -length;
+  lower.position.y = -lengths[0];
   upper.add(lower);
   upper.updateMatrixWorld(true);
   const mesh = new THREE.SkinnedMesh(garments.get(key),fabric);
@@ -265,19 +294,32 @@ function articulatedCloth(upperCut, lowerCut, side, length, bendZone) {
 }
 
 export function createHeroArm(side, mode = 'walk') {
-  const [shoulder,forearm] = articulatedCloth(makeUpperSleeve,makeLowerSleeve,side,.285,.088);
+  const [shoulder,forearm] = articulatedCloth(makeUpperSleeve,makeLowerSleeve,side,[.285,.225],armLengths,.088);
   const hand = createHeroHand(side, mode);
   shoulder.position.set(-.003,.523,side * .217);
-  hand.position.y = -.225;
+  hand.position.y = -armLengths[1];
   forearm.add(hand);
   return {shoulder, forearm, hand};
 }
 
 export function createHeroLeg(side) {
-  const [thigh,shin] = articulatedCloth(makeThigh,makeShin,side,.44,.115);
+  const [thigh,shin] = articulatedCloth(makeThigh,makeShin,side,[.44,.44],legLengths,.115);
   const shoe = createHeroShoe(side);
   thigh.position.z = side * .126;
-  shoe.position.y = -.44;
+  shoe.position.y = -legLengths[1];
   shin.add(shoe);
   return {thigh, shin, shoe};
+}
+
+let waistband;
+export function createHeroHips() {
+  if (!waistband) {
+    waistband = new THREE.Group();
+    cloth(waistband,1,'#334656',[
+      [.055,.116,.157,-.012],[.027,.126,.174,-.012],[-.008,.126,.181,-.016],
+      [-.035,.115,.165,-.021],[-.058,.095,.127,-.028],[-.077,.074,.078,-.029],
+      [-.09,.051,.031,-.026],[-.094,.024,.012,-.024]
+    ]);
+  }
+  return waistband.clone(true);
 }

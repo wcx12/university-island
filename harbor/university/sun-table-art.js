@@ -8,29 +8,32 @@ const styles = {
   missed: {paper:'#d5ead0', ink:'#294b3c', seal:'#286b53', mark:'○'},
   wrong: {paper:'#f3c5a5', ink:'#622e2a', seal:'#983c34', mark:'×'},
   drawn: {paper:'#ffe5a0', ink:'#433524', seal:'#93522c', mark:'◆'},
+  spent: {paper:'#e9bca9', ink:'#693a33', seal:'#8a3d31', mark:'×'},
+  aside: {paper:'#c2c2ad', ink:'#5b6659', seal:'#637065'},
 };
 const stylesInAtlas=Object.keys(styles);
 
 // The rank and suit are printed together. One atlas keeps both rows of tiles
 // legible while the entire set of printed faces costs a single draw call.
-function tileAtlas() {
+function tileAtlas(research=false) {
   const w=128,h=176;
+  const columns=research?12:9;
   const canvas=document.createElement('canvas');
-  canvas.width=9*w; canvas.height=stylesInAtlas.length*h;
+  canvas.width=columns*w; canvas.height=stylesInAtlas.length*h;
   const ctx=canvas.getContext('2d');
   stylesInAtlas.forEach((id,row)=>{
     const style=styles[id];
-    for (let rank=1;rank<=9;rank++) {
+    for (let rank=1;rank<=columns;rank++) {
       ctx.save();
       ctx.translate((rank-1)*w,row*h);
       ctx.fillStyle=style.paper; ctx.fillRect(0,0,w,h);
       ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillStyle=style.ink;
-      ctx.font='bold 103px "Trebuchet MS","Segoe UI",Arial,sans-serif';
+      ctx.font='bold '+(rank>9?83:103)+'px "Trebuchet MS","Segoe UI",Arial,sans-serif';
       ctx.fillText(String(rank),w*.50,h*.34);
       ctx.fillStyle=style.seal;
       ctx.font='bold 46px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';
-      ctx.fillText('万',w*.50,h*.79);
+      ctx.fillText(research?'点':'万',w*.50,h*.79);
       if (style.mark) {
         ctx.font='bold 25px "Segoe UI Symbol",sans-serif';
         ctx.fillText(style.mark,w*.86,h*.12);
@@ -96,16 +99,19 @@ export function createSunTableArt(scene,lang,plot) {
   plank(0,top+.075,.77,4.10,.07,.065,'#ae8759');
   const frame=instances(unit,wood,planks.length);
   planks.forEach((p,i)=>setPart(frame,i,...p));
-  const bars=instances(unit,dye,5);
-  const bodies=instances(softened,tileBody,23);
+  const bars=instances(unit,dye,6);
+  // The largest research rack can display a 17-tile win and 12 candidate draws.
+  const slots=29;
+  const bodies=instances(softened,tileBody,slots);
   const coin=own(tileAtlas());
-  const positions=new Float32Array(23*12);
-  const uvs=new Float32Array(23*8);
+  let studyAtlas, columns=9;
+  const positions=new Float32Array(slots*12);
+  const uvs=new Float32Array(slots*8);
   const geo=own(new THREE.BufferGeometry());
   geo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('uv',new THREE.BufferAttribute(uvs,2).setUsage(THREE.DynamicDrawUsage));
   const indices=[];
-  for(let i=0;i<23;i++) {
+  for(let i=0;i<slots;i++) {
     const a=i*4; indices.push(a,a+1,a+2,a,a+2,a+3);
   }
   geo.setIndex(indices);
@@ -123,37 +129,40 @@ export function createSunTableArt(scene,lang,plot) {
       // Place the decal inside the tile's beveled edges.
       p.set(cx*.416,cy*.419,.501).applyMatrix4(dummy.matrix);
       positions.set([p.x,p.y,p.z],i*12+j*3);
-      uvs.set([(rank-.5+cx*.485)/9,1-(row+.5-cy*.488)/stylesInAtlas.length],i*8+j*2);
+      uvs.set([(rank-.5+cx*.485)/columns,1-(row+.5-cy*.488)/stylesInAtlas.length],i*8+j*2);
     }
   }
   // The selectable samples stay in fixed slots; their pick shapes are deliberately
   // a little wider than the bevels, so tapping the edge of a piece still works.
   const hitMaterial=own(new THREE.MeshBasicMaterial({visible:false}));
-  const spacing=.438, sampleWidth=.377, sampleHeight=.49;
-  const choices=Array.from({length:9},(_,i)=>{
+  const choices=Array.from({length:12},(_,i)=>{
     const mesh=new THREE.Mesh(unit,hitMaterial);
     mesh.name='Draw '+String(i+1);
-    mesh.position.set((i-4)*spacing,top+.34,.46);
+    mesh.position.set(0,top+.34,.46);
     mesh.rotation.x=tilt;
-    mesh.scale.set(spacing-.007,.57,.245);
     group.add(mesh);
     return mesh;
   });
 
-  function update({hand,selected=[],phase,draw=null,solution=null,waits=[]}) {
+  function update({hand,selected=[],phase,draw=null,solution=null,waits=[],research=false,rankCount=9,
+    sampleDraw=draw,unavailable=false,aside=false}) {
+    if (research && !studyAtlas) studyAtlas=own(tileAtlas(true));
+    faces.material.map=research?studyAtlas:coin;
+    columns=research?12:9;
     const solved=draw!=null && Boolean(solution);
     const checked=phase==='checked'||phase==='explore';
     const sets=solved ? [[solution.pair,solution.pair],...solution.melds] :
       draw!=null ? [hand,[draw]] : [hand];
-    const step=.288, gap=.105;
+    const gap=.105;
     const total=sets.reduce((sum,set)=>sum+set.length,0);
+    const step=Math.min(.288,(4.44-gap*(sets.length-1))/total);
     let cursor=-((total-1)*step+(sets.length-1)*gap)/2;
     let index=0, marked=false;
     sets.forEach((set,j)=>{
       const start=cursor;
       for(const rank of set) {
         const added=rank===draw && !marked && (solved || j===1);
-        tile(index++,rank,added ? (solved?'drawn':'wrong') : 'ivory',cursor,-.345,.271,.429,.150,added ? .053 : 0);
+        tile(index++,rank,added ? (solved?'drawn':'wrong') : 'ivory',cursor,-.345,step*.94,.429,.150,added ? .053 : 0);
         if(added) marked=true;
         cursor+=step;
       }
@@ -164,12 +173,20 @@ export function createSunTableArt(scene,lang,plot) {
     });
     bars.count=sets.length;
     bars.instanceMatrix.needsUpdate=true; bars.instanceColor.needsUpdate=true;
-    for(let rank=1;rank<=9;rank++) {
+    if (aside) for(let rank=1;rank<=3;rank++) tile(index++,rank,'aside',1.53+rank*.19,-.79,.17,.25,.102,.018);
+    const spacing=Math.min(.438,4.07/rankCount);
+    choices.forEach((mesh,i)=>{
+      mesh.visible=i<rankCount;
+      mesh.position.x=(i-(rankCount-1)/2)*spacing;
+      mesh.scale.set(spacing-.007,.57,.245);
+    });
+    for(let rank=1;rank<=rankCount;rank++) {
       const picked=selected.includes(rank), wins=waits.includes(rank);
       let style=picked?'picked':'ivory';
       if(checked) style=wins?(picked?'win':'missed'):(picked?'wrong':'ivory');
-      tile(index++,rank,style,(rank-5)*spacing,.46,sampleWidth,sampleHeight,.172,
-        draw===rank ? .094 : picked ? .037 : 0);
+      if (research && rank===sampleDraw) style=unavailable?'spent':solved?'win':'wrong';
+      tile(index++,rank,style,(rank-(rankCount+1)/2)*spacing,.46,spacing*.86,.49,.172,
+        sampleDraw===rank ? .094 : picked ? .037 : 0);
     }
     bodies.count=index; bodies.instanceMatrix.needsUpdate=true;
     geo.setDrawRange(0,index*6);

@@ -149,3 +149,21 @@
   }
   .field-shortcuts { justify-content: end }
 }
+
+.university .stage.driving.at-sun-table :is(.ticket-rail,.drive-hud,.drive-guide,.scene-tools,.uni-driving-rail,.touch,.field-pins,.field-shortcuts,#pins,.map-tag,.map-controls,#island-destination) {
+  display:none;
+}
+.university .stage.at-sun-table .field-dock {
+  left:max(8px,env(safe-area-inset-left)); right:max(8px,env(safe-area-inset-right));
+  bottom:max(8px,env(safe-area-inset-bottom)); width:auto; max-height:46%; justify-items:stretch;
+  display:flex; flex-direction:column; align-items:stretch;
+}
+.university .stage.at-sun-table .field-card {
+  width:100%; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  box-sizing:border-box;
+}
+.university .stage.at-sun-table.table-side .field-dock {
+  right:auto; width:clamp(226px,32%,340px); max-height:calc(100% - 22px);
+}
+.sun-sources { display:flex; flex-wrap:wrap; gap:.35rem 1rem; margin:.75rem 0 0; }
+.sun-sources a { color:#3b5a49; font-size:.77rem; text-underline-offset:.2em; }

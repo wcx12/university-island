@@ -69,3 +69,60 @@
 @media (max-height: 520px) and (min-width: 520px) {
   .sun-profile { grid-template-columns: 72px 1fr; align-items: start; gap: 12px }
 }
+
+.field-card[data-field-ui="sun-lab"] {
+  width:100%;
+  border-left-color:#ae7540;
+  background:#fffbed;
+  overflow:auto;
+  overscroll-behavior:contain;
+  max-height:calc(100% - 8px);
+}
+.field-card[data-field-ui="sun-lab"] .field-meta {
+  margin:3px 0;
+  color:#79572f;
+  font:650 11px/1.28 var(--sans);
+  font-variant-numeric:tabular-nums;
+}
+.field-card[data-field-ui="sun-lab"] .field-actions { gap:5px 4px; }
+.field-card[data-field-ui="sun-lab"] .field-actions button { font-size:11px; min-height:30px; }
+.field-card[data-field-ui="sun-lab"] .field-main {order:2;}
+.field-choice-group {display:flex; flex-wrap:wrap; gap:3px; min-width:0;}
+.field-choice-group[data-group="rank"],.field-choice-group[data-group="family"] {
+  order:1; flex:1 0 100%; display:grid; grid-template-columns:repeat(var(--rack-columns,2),minmax(0,1fr));
+}
+.field-choice-group[data-group="order"] {order:2; flex:1 1 auto;}
+.field-choice-group[data-group="order"] button {flex:1; padding-inline:3px;}
+.field-choice-group[data-group="tools"] {order:3; flex:1 0 100%;}
+.field-choice-group[data-group="nav"] {order:4; flex:1 0 100%; border-top:1px solid #d9d8c6; padding-top:4px;}
+.field-card[data-field-ui="sun-lab"] .field-actions [data-kind="rank"] {
+  background:#fff8dd;
+  border:1px solid #bbaa87;
+  border-bottom:3px solid #bbac89;
+  color:#304737;
+  min-width:0;
+  padding:2px 4px;
+  font:700 14px/1 var(--serif);
+}
+.field-card[data-field-ui="sun-lab"] [data-kind="family"] {
+  flex:1 0 42%;
+  min-width:0;
+  text-align:left;
+  white-space:pre;
+  font-family:var(--mono);
+  letter-spacing:.005em;
+}
+.field-card[data-field-ui="sun-lab"] .field-actions [data-kind="rank"][aria-pressed="true"] {
+  color:#fff9e9; background:#315443; border-color:#315443; border-bottom-color:#ba8947;
+}
+.field-card[data-field-ui="sun-lab"] .field-actions [data-field-choice="sun-lab-challenge"] {
+  color:#694322; border-color:#ae8b5d; background:#f3e8c8;
+}
+@media (max-width:700px) {
+  .field-card[data-field-ui="sun-lab"] { max-height:min(41dvh,300px); }
+  .field-card[data-field-ui="sun-lab"] .field-actions button { min-height:32px; }
+  .field-card[data-field-ui="sun-lab"] .field-actions [data-kind="rank"] { min-width:0; }
+}
+@media (max-height:520px) and (min-width:565px) {
+  .field-card[data-field-ui="sun-lab"] { max-height:calc(100dvh - 110px); }
+}

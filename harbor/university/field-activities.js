@@ -26,6 +26,8 @@ export function createFieldActivities(ctx) {
   const title = element('h3','field-title',card);
   title.id='field-activity-title';
   card.setAttribute('aria-labelledby',title.id);
+  const meta=element('p','field-meta',card);
+  meta.hidden=true;
   const hint = element('p','field-hint',card);
   hint.setAttribute('aria-live','polite');
   const buttons = element('div','field-actions',card);
@@ -43,6 +45,7 @@ export function createFieldActivities(ctx) {
   const cursor = new THREE.Vector2();
   let sites=[], nearby=null, active=false, lastScan=-1, message='', messageUntil=0;
   let signature='', lastChoiceIds='', pointer=null;
+  let renderedChoices=[];
   let stopover=null;
   const distance = s => Math.hypot(traveler.root.position.x-s.x,traveler.root.position.z-s.z);
   const inReach = s => traveler.mode==='walk' && distance(s)<=s.radius;
@@ -117,36 +120,67 @@ export function createFieldActivities(ctx) {
     const available=reached ? (site.choices || []).filter(c=>c.act!==site.act || c.mesh) : [];
     const primary = !walk ? site.dismountLabel || t('Explore on foot','下车步行') : !reached ? t('Walk here','走到这里') : site.act ? site.label : '';
     const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
-    const details=JSON.stringify([site.id,site.title,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
+    const details=JSON.stringify([site.id,site.title,site.meta,site.fieldUI,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
     if (details===signature) return;
     signature=details;
     title.textContent=site.title||site.label;
+    if (site.fieldUI) card.dataset.fieldUi=site.fieldUI; else delete card.dataset.fieldUi;
+    meta.textContent=site.meta||''; meta.hidden=!site.meta;
     if (hint.textContent!==explanation) hint.textContent=explanation;
     hint.hidden=!explanation;
     main.hidden=!primary;
     if (primary) mainLabel.textContent=primary;
     const identity=JSON.stringify(available.map(c=>c.id));
+    const previousFocus = choices.contains(document.activeElement) && document.activeElement.dataset.fieldChoice;
     if (identity!==lastChoiceIds) {
-      choices.replaceChildren(...available.map(c=>{
+      choices.replaceChildren();
+      const groups=new Map();
+      renderedChoices=available.map(c=>{
         const button=element('button');
         button.type='button'; button.dataset.fieldChoice=c.id;
+        const group=c.kind || (site.fieldUI==='sun-lab' ? 'tools' : null);
+        if (group) {
+          if (!groups.has(group)) {
+            const wrapper=element('div','field-choice-group',choices);
+            wrapper.dataset.group=group;
+            groups.set(group,wrapper);
+          }
+          groups.get(group).append(button);
+        } else choices.append(button);
         return button;
-      }));
+      });
+      const rack=groups.get('rank');
+      if (rack) rack.style.setProperty('--rack-columns',rack.children.length===12 ? 6 : rack.children.length);
       lastChoiceIds=identity;
     }
     available.forEach((c,i)=>{
-      const b=choices.children[i];
+      const b=renderedChoices[i];
       b.textContent=c.label; b.disabled=Boolean(c.disabled);
+      if (c.kind) b.dataset.kind=c.kind; else delete b.dataset.kind;
+      if (c.description) b.setAttribute('aria-label',c.description); else b.removeAttribute('aria-label');
       const selected=c.selected??c.pressed;
       if (selected===undefined) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed',String(selected));
     });
     choices.hidden=!available.length;
+    if (previousFocus && !choices.contains(document.activeElement)) {
+      const same=renderedChoices.find(button=>button.dataset.fieldChoice===previousFocus && !button.disabled);
+      (same || (!main.hidden ? main : mount)).focus({preventScroll:true});
+    }
   }
   main.onclick=()=>press(nearby?.id);
   choices.onclick=event=>{
     const button=event.target.closest('[data-field-choice]');
     if (button) press(nearby?.id,button.dataset.fieldChoice);
   };
+  choices.addEventListener('keydown',event=>{
+    const group=event.target.closest('.field-choice-group[data-group="rank"],.field-choice-group[data-group="family"]');
+    if (!group || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault(); event.stopPropagation();
+    const nodes=Array.from(group.querySelectorAll('button'));
+    const direction=event.key==='ArrowRight'?1:-1;
+    const index=event.key==='Home'?0:event.key==='End'?nodes.length-1:(nodes.indexOf(event.target)+direction+nodes.length)%nodes.length;
+    nodes[index].focus();
+  });
   function activatePin(id) {
     // A map marker is also a destination. Stop there before performing its action.
     if (traveler.mode!=='walk') {
@@ -212,6 +246,10 @@ export function createFieldActivities(ctx) {
   return {
     getSunBoard:sunTable.getContext,
     walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z]),
+    walkToSunLab:() => {
+      const target=sunTablePlot.stand;
+      if (traveler.mode==='walk' && (distance(target)<=1.25 || activities.walkTo([target.x,target.z]))) sunTable.requestLab();
+    },
     update(elapsed,dt,options) {
       const p=traveler.root.position;
       const player={...options,x:p.x,z:p.z,yaw:traveler.root.rotation.y,mode:traveler.mode,speed:traveler.speed};

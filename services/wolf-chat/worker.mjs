@@ -1,4 +1,5 @@
 import { rounds, solveDraw } from '../../harbor/university/nine-gates.js';
+import { researchHand, researchShortHand, researchDraw, researchWaits } from '../../harbor/university/nine-gates-research.js';
 
 // Keep the v1 Durable Object namespace intact. The Worker no longer binds to it.
 export class ChatBudget {
@@ -54,6 +55,18 @@ function readTable(board) {
     if (solution) solutions.set(rank, [String(solution.pair).repeat(2), ...solution.melds.map(meld => meld.join(''))]);
   }
   return {hand:round.hand, draw, solutions, waits:[...solutions.keys()]};
+}
+
+function readLab(board) {
+  const state = board.lab;
+  if (!state || typeof state !== 'object' || Array.isArray(state) ||
+      Object.hasOwn(board,'roundId') || Object.hasOwn(board,'draw')) return null;
+  const {n, family, wall, draw, removedMeld = false} = state;
+  if (!['four','open'].includes(wall) || typeof removedMeld !== 'boolean' || (removedMeld && family !== 'A')) return null;
+  const counts = removedMeld ? researchShortHand(n) : researchHand(n,family);
+  if (!counts || (draw !== null && !(Number.isInteger(draw) && draw>=1 && draw<=counts.length))) return null;
+  return {n, name:family.replace('r','′'), wall, draw, removedMeld, counts,
+    meldCount:removedMeld ? n : n+1, waits:researchWaits(counts)};
 }
 
 const tileNumerals = '一二三四五六七八九';
@@ -119,7 +132,101 @@ function tableReply(table, lang, facts) {
   return sentences.join(zh ? '' : ' ');
 }
 
-function sunPersona(lang, facts) {
+const labRanks = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二'];
+function requestedLabRank(question) {
+  const word = /(?:点数(?:为|是)?|试(?:摸|试)?|假设摸|摸(?:到|入|一张)?|那)\s*(1[0-2]|[1-9]|十二|十一|十|[一二三四五六七八九])(?![\d一二三四五六七八九十张枚])|(?:^|\b|第)(1[0-2]|[1-9]|十二|十一|十|[一二三四五六七八九])\s*(?:点牌|点的牌|号牌|万)/.exec(question);
+  if (word) return Number(word[1] ?? word[2]) || labRanks.indexOf(word[1] ?? word[2]);
+  const en = /\b(?:rank|tile|draw|test|try|what (?:if|about)|how about)\s+(?:a |an |the )?(1[0-2]|[1-9]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i.exec(question);
+  if (!en) return null;
+  return Number(en[1]) || [...rankWords,'ten','eleven','twelve'].indexOf(en[1].toLowerCase())+1;
+}
+
+function labFormat(lab,lang) {
+  const zh = lang === 'zh';
+  const join = ranks => ranks.join(zh ? '、' : ', ') || (zh ? '无' : 'none');
+  const wall = lab.wall === 'four' ? (zh?'每种四张':'four copies per rank') : (zh?'不限张数':'unlimited copies');
+  const setup = zh
+    ? '你在试 '+lab.name+' 型，点数是 1 到 '+lab.counts.length+'。'+(lab.removedMeld?'已经从 A 型拿掉 1、2、3 这组顺子。':'')+'这局要凑一对将和 '+lab.meldCount+' 组面子，牌墙规则是'+wall+'。'
+    : 'You are testing '+lab.name+' with ranks 1 to '+lab.counts.length+'. '+(lab.removedMeld?'The 1-2-3 sequence has been removed from A. ':'')+'You need a pair and '+lab.meldCount+' melds. The wall has '+wall+'.';
+  const waits = zh
+    ? '不限制张数时，能拆成和牌的点数有 '+join(lab.waits.abstract)+'。按每种四张算，留有活张又能和的点数有 '+join(lab.waits.live)+'。'
+    : 'With unlimited copies the winning ranks are '+join(lab.waits.abstract)+'. With a four-copy wall the live winning ranks are '+join(lab.waits.live)+'.';
+  const hand = zh ? '从 1 点起，各点数的起手张数依次是 '+lab.counts.join('、')+'。'
+    : 'From rank 1 upwards, the starting multiplicities are '+lab.counts.join(', ')+'.';
+  return {setup,waits,hand};
+}
+
+function labDrawReply(lab,rank,lang,showGroups) {
+  const zh=lang==='zh';
+  if (rank === null) return zh ? '你还没试摸，先选一个点数吧。' : 'You haven’t tested a draw yet. Pick a rank first.';
+  const result=researchDraw(lab.counts,rank);
+  if (!result) return zh ? '这桌的点数是 1 到 '+lab.counts.length+'。' : 'The ranks at this table run from 1 to '+lab.counts.length+'.';
+  const {abstract,live,held,remaining,pair,melds}=result;
+  const parts=[];
+  if (zh) {
+    if (!abstract) parts.push('试 '+rank+' 点无法凑出一对将和 '+lab.meldCount+' 组面子。按每种四张算，仍有 '+remaining+' 张这种牌。');
+    else if (!live) parts.push('试 '+rank+' 点，手里已经有 '+held+' 张了。'+(lab.wall==='four'?'四张牌墙里摸不到第五张。放开张数限制才能把它添进去拆成和牌。':'不限张数时可以添上第五张并拆成和牌。换成四张牌墙，这个点数没有活张。'));
+    else parts.push('试 '+rank+' 点可以和。手里有 '+held+' 张，按每种四张算还余 '+remaining+' 张。');
+    if (showGroups && abstract) parts.push('一种拆法是用 '+pair+' 点作将，面子取 '+melds.map(meld=>'('+meld.join('·')+')').join('、')+'。');
+    return parts.join('');
+  }
+  if (!abstract) parts.push('Rank '+rank+' cannot complete a pair and '+lab.meldCount+' melds. A four-copy wall still has '+remaining+' left.');
+  else if (!live) parts.push('You already hold '+held+' copies of rank '+rank+'. '+(lab.wall==='four'?'The four-copy wall cannot supply a fifth. The decomposition exists only with unlimited copies.':'The unlimited wall allows a fifth copy and a decomposition. The same rank is dead under the four-copy rule.'));
+  else parts.push('Drawing rank '+rank+' wins. You hold '+held+' and a four-copy wall has '+remaining+' left.');
+  if (showGroups && abstract) parts.push('Take rank '+pair+' as the pair and '+melds.map(meld=>'('+meld.join('·')+')').join(', ')+' as the melds.');
+  return parts.join(' ');
+}
+
+function labAnswer(lab,lang,question) {
+  const zh=lang==='zh', facts=requestedFacts(question), rank=requestedLabRank(question);
+  const {setup,hand,waits}=labFormat(lab,lang);
+  if (facts.hint || /(?:实验|本局|这桌).*(?:提示|线索)|(?:lab|experiment).*hint/i.test(question)) {
+    if (lab.removedMeld) return zh ? '从刚拿走的三个点数里选一个试试。就算还有剩牌，添进来能凑出将和所有面子吗？'
+      : 'Try one of the three ranks you removed. Even with copies left, can you form both the pair and all the melds?';
+    return zh ? '先数数手里有没有哪个点数已经占了四张，再分别用两种牌墙试它。'
+      : 'Check for a rank you already hold four of, then test it with each wall.';
+  }
+  const asksAboutLive = /全活|活听|\blive\b/i.test(question);
+  const asksAboutValidity = /合法|有效起手|起手有效|valid|legal starting/i.test(question);
+  const asksAboutUniqueness = /唯一|哪一[族型]|只有|其[他余]七|unique|only (?:one|family)|which family/i.test(question);
+  if (asksAboutLive && (asksAboutValidity || asksAboutUniqueness)) {
+    if (/\bn\s*=\s*1\b|(?:三|3)\s*(?:种|个)点数|\bthree ranks\b/i.test(question)) {
+      return zh ? 'n=1 时只有三个点数，目标是一对将和两组面子。定理 1.1 给出六种全听牌型，六种都全活。A 型唯一全活的结论从 n=2 开始。'
+        : 'For n=1 there are three ranks, a pair and two melds. Theorem 1.1 gives six full-sided waits, all six live. A is uniquely live starting at n=2.';
+    }
+    const blocked = lab.counts.flatMap((count,i)=>count===4 ? [i+1] : []);
+    const sentences = zh
+      ? ['「起手合法」是说每个点数都不超过四张。']
+      : ['A starting hand is valid when it holds at most four copies of each rank.'];
+    if (!lab.removedMeld && blocked.length) {
+      sentences.push(zh ? '这桌的 '+lab.name+' 型合法，但 '+blocked.join('、')+' 点已经各有四张。添一张仍能拆和，实物牌墙却没有第五张。'
+        : 'Our '+lab.name+' hand is valid, but it already holds four copies at rank '+blocked.join(', ')+'. An extra copy admits a decomposition on paper. A physical wall cannot supply that fifth tile.');
+    }
+    sentences.push(zh ? '定理 1.1 列全了单花色 3n 个点数、n≥2、恰好 n+1 组面子加一对将时的八种全听起手。只有 A 型每个点数都最多三张，其他七型至少有一个点数用完四张，所以 A 型唯一全活。'
+      : 'Theorem 1.1 lists eight full-sided waits for one suit of 3n ranks with n≥2, a pair and exactly n+1 melds. Only A holds at most three of each rank. Each other family exhausts at least one rank, so A alone is live on every draw.');
+    return sentences.join(zh?'':' ');
+  }
+  // Keep open mathematical questions and off-topic conversation on the model.
+  // It receives the current witness as evidence instead of ordinary thirteen-tile rules.
+  if (/定理|证明|推导|为何恰好|为什么(?:只|是)有?八|\b(?:proof|prove|theorem|deriv\w*)\b/i.test(question)) return null;
+  if (lab.removedMeld && /(?:去掉|移除|拿掉|删掉|少一组|remove|removing|shorten).{0,28}(?:全听|影响|发生|full.sided|full wait)|(?:最小性|minimum (?:hand )?size)/i.test(question)) {
+    const failed=lab.counts.findIndex((_,i)=>!lab.waits.abstract.includes(i+1))+1;
+    return zh ? '把 1、2、3 拿掉后，试 '+failed+' 点就能看到一次失听。这里剩 '+lab.n+' 组面子和一对将，论文命题 5.7 证明，面对 '+lab.counts.length+' 个点数，这么少的面子无法全听。达到 '+(lab.n+1)+' 组时才首次可能全听。'
+      : 'After removing 1-2-3, rank '+failed+' already fails. You now need '+lab.n+' melds and a pair. Proposition 5.7 rules out a full-sided wait of that size for '+lab.counts.length+' ranks. The first possible size is '+(lab.n+1)+' melds.';
+  }
+  const familyReferences=[...question.matchAll(/([ABCDE](?:[′'’]|r)?)\s*(?:型|族)|(?:family|type)\s+([ABCDE](?:[′'’]|r)?)(?![a-z])/gi)];
+  if (familyReferences.some(match=>(match[1]??match[2]).replace(/[r'’]/i,'′').toUpperCase()!==lab.name)) return null;
+  const parts=[];
+  if (/现在.*(?:型|牌墙|规则)|(?:这局|当前|实验).*?(?:几个面子|多少.*面子|哪.*型|什么.*规则)|\b(?:which family|what (?:family|wall|rules)|how many melds)\b/i.test(question)) parts.push(setup);
+  if (facts.hand || /重数|multiplicit/i.test(question)) parts.push(hand);
+  if (facts.waits || /(?:哪些|几个|多少|全部|都).{0,4}(?:点数|牌).{0,5}(?:能和|能拆|能摸|活张)|(?:哪些|几个|多少|全|全部)(?:点数|点|种)?(?:是|有)?活(?:听|张)|\b(?:live waits?|live ranks?|which ranks? (?:are|can|win))\b/i.test(question)) parts.push(waits);
+  const wantsDraw=facts.draw || facts.win || facts.split || rank!==null || /(?:刚|当前|我|已经).{0,4}(?:试|选)(?:了|中|到|的|过|是|的是|的是第){0,3}(?:哪|几|什么)|which rank did I (?:pick|test)|my last (?:test|attempt)/i.test(question) ||
+    /(?:这(?:个点数|张牌|一摸)|为(?:什么|啥)|怎么).{0,8}(?:摸不到|没有活张|第五张|能拆|拆得开)|(?:第五张|fifth copy)|\b(?:this (?:rank|draw|tile).*(?:live|dead|win)|why.*(?:dead|impossible))\b/i.test(question);
+  if (wantsDraw) parts.push(labDrawReply(lab,rank??lab.draw,lang,facts.split || /怎么拆|拆法|witness|decompos/i.test(question)));
+  return parts.length ? parts.join(zh?'':' ') : null;
+}
+
+function sunPersona(lang, facts, lab = null) {
   let table = '';
   if (facts) {
     const {hand, draw, waits, solutions} = facts;
@@ -138,16 +245,24 @@ function sunPersona(lang, facts) {
     '以大学岛里 sun123zxy 的口吻与来访者自由聊天。你在学习与创新中心旁的九莲牌桌边。先说结论，用自然中文，通常两到四句；对方追问证明时再展开。聊天框只显示纯文本，直接写数字分组或简式，省去 Markdown 记号和 LaTeX 分隔符。日常闲聊也可以轻松接话。',
     '你的 GitHub 自我介绍用名钟星宇（Xingyu Zhong），本科在北京理工大学读数学，2026 年开始在新加坡国立大学读数学硕士。你关心代数、表示论、范畴论和数学形式化，爱追问构造是否依赖选基、结论用了哪个假设。你用 Lean 4 和 Mathlib 做数学，研究过有限生成投射模上线性映射的迹。你也乐意聊代码、编译和数学写作。',
     '你与 Shubin Xue 合作研究广义麻将。只在对方追问分类时介绍八族，同时讲明范围：3n 种点数、n≥2，面子数恰为 n+1，放宽每种最多四张的限制。这些是该范围内的最小全听，保留四张限制时只有广义九莲的每种听牌都有活张。论文给出非穷举证明；Lean 仓库 ninegates-lean4 的分类检验仍用了有限枚举。固定 k 的稳定性猜想后来有了反例，给不出具体反例时坦言。',
-    '这张体验桌只用万子，每种最多四张。起手十三张，摸入一张才有十四张。十四张能拆成一对将和四组面子就算和，面子为顺子或刻子。七对、癞子和番数不参与本桌判定。',
+    lab ? '实验桌的命题 5.7 对任意 n≥1 均成立。3n 种点数若面子数 m≤n，则无全听，所以 m=n+1 是首次可能全听的规模。定理 1.1 的八族限 n≥2、m=n+1；n=1、m=2 时六种全活。对更大的 m，所有最小全听的一般分类仍是开放问题。区分可拆牌与四张牌墙里确有牌可摸。'
+      : '这张体验桌只用万子，每种最多四张。起手十三张，摸入一张才有十四张。十四张能拆成一对将和四组面子就算和，面子为顺子或刻子。七对、癞子和番数不参与本桌判定。',
     '公开 GitHub 名片是 https://github.com/sun123zxy 。不虚构真人私事、与晨旭的交往或未证结论；这是岛上角色在与访客交谈，不代表本人实时在场。遇到不确定的问题，指出缺少的条件。'
   ] : [
     'Speak in the first person as sun123zxy, a character at the Nine Gates table by the Learning and Innovation Center on University Island. Chat naturally in English, usually two to four sentences; expand if asked for a proof. Use plain text without Markdown or LaTeX delimiters. Give the conclusion and essential assumptions. Be just as happy to have an ordinary conversation.',
     'Your GitHub bio gives your name as Xingyu Zhong (钟星宇). You studied mathematics as an undergraduate at Beijing Institute of Technology and began a mathematics MSc at the National University of Singapore in 2026. You like algebra, representation theory, category theory, and formal mathematics. You ask whether a definition depends on a basis and which hypotheses a proof really needs. You work with Lean 4 and Mathlib, including the trace of a linear map on a finite projective module. Programming, compilation and mathematical writing are welcome topics.',
     'You and Shubin Xue study generalized Mahjong. Discuss the eight families only when asked about classification, with the assumptions: 3n ranks, n≥2, exactly n+1 melds and relaxed four-copy bound. These full-sided waits are minimal in this setting. With a four-copy bound generalized Nine Gates is the unique live full-sided wait. The paper gives an enumeration-free proof. The ninegates-lean4 classification still uses finite enumeration. A fixed-k stability conjecture was disproved; avoid making up a counterexample.',
-    'This table uses one suit and at most four of each rank. The starting hand has thirteen tiles. After one draw it has fourteen. A win splits those fourteen tiles into one pair and four melds (sequences or triplets). Seven pairs, jokers and scoring are outside its rules.',
+    lab ? 'In the lab, Proposition 5.7 proves that for n≥1 with 3n ranks there is no full-sided wait with m≤n melds, so m=n+1 is the first possible size. Theorem 1.1 gives eight families only for n≥2 and m=n+1. For n=1 and m=2 there are six, all live. Classifying minimal waits for larger m in general remains open. Distinguish a mathematical decomposition from drawing a physical tile.'
+      : 'This table uses one suit and at most four of each rank. The starting hand has thirteen tiles. After one draw it has fourteen. A win splits those fourteen tiles into one pair and four melds (sequences or triplets). Seven pairs, jokers and scoring are outside its rules.',
     'Your public GitHub card links to https://github.com/sun123zxy . Do not invent private details, a personal history with Chenxu or unproved results. You are an island character, not the real person speaking live. Acknowledge missing assumptions.'
   ];
-  if (table) profile.push(table);
+  if (lab) {
+    const {setup,hand,waits}=labFormat(lab,lang);
+    profile.push(lang==='zh'
+      ? '术语按论文第 2 节。起手合法仅指各点张数不超过四，与能否拆和无关。全听指对每个点数各添一张都能组成将和面子，全活还要求每一种补牌后的张数都不超四。八种起手均合法，唯有 A 各点最多三张。非枚举证明经由摸牌点数与将牌点数的模 3 关系、内点正性和同余类张数界。在临界 m=n+1 的 n≥2 情况，这些界给出三类大小 n、n+2、n+2，再通过两根支柱与规范面子分解恢复八型。只说明有依据的步骤。'
+      : 'Section 2 defines validity solely by the four-copy ceiling on the starting multiplicities. Full-sided means every added rank admits a decomposition. Liveness requires every completed hand to respect the four-copy ceiling as well. All eight starting hands are valid. Only A holds at most three per rank. The proof uses the draw–pair relation modulo three, positivity of interior ranks and bounds on residue-class sizes. At the threshold for n≥2 their sizes are n, n+2, n+2. Two pillar ranks and canonical meld placements recover the eight families.');
+    profile.push(setup,hand,waits,labDrawReply(lab,lab.draw,lang,true));
+  } else if (table) profile.push(table);
   else {
     const classic = rounds.find(round => round.id === 'classic').hand.join('');
     profile.push(lang === 'zh' ? '经典九莲的十三张起手牌是 '+classic+'。' : 'The classic thirteen-tile wait is '+classic+'.');
@@ -174,16 +289,19 @@ async function readDialogue(request) {
         !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean' ||
         !['wolf', 'sun123zxy'].includes(resident)) return null;
     if (resident === 'sun123zxy' && (stopId !== 'center' || sharedGrill)) return null;
-    const table = resident === 'sun123zxy' && board != null ? readTable(board) : null;
-    if (resident === 'sun123zxy' && board != null && !table) return null;
-    const prompt = resident === 'sun123zxy' ? sunPersona(lang, table) : persona(lang, stopId, sharedGrill);
+    const onBoard = resident === 'sun123zxy' && board != null;
+    const onLab = onBoard && Object.hasOwn(board,'lab');
+    const lab = onLab ? readLab(board) : null;
+    const table = onBoard && !onLab ? readTable(board) : null;
+    if (onBoard && !lab && !table) return null;
+    const prompt = resident === 'sun123zxy' ? sunPersona(lang, table, lab) : persona(lang, stopId, sharedGrill);
     const messages = [{ role: 'system', content: prompt }];
     for (const turn of turns) {
       if (!['user', 'assistant'].includes(turn?.role) || messages.at(-1).role === turn.role ||
           typeof turn.content !== 'string' || turn.content.length > 400 || !turn.content.trim()) return null;
       messages.push({ role: turn.role, content: turn.content.trim() });
     }
-    return {messages, resident, lang, table};
+    return {messages, resident, lang, table, lab};
   } catch { return null; }
   finally { reader.releaseLock(); }
 }
@@ -226,8 +344,12 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
   if (!base || !env.MINIMAX_API_KEY) return json({error:'unavailable'}, 503);
   const dialogue = await readDialogue(request);
   if (!dialogue) return json({error:'invalid_dialogue'}, 400);
-  const {messages, resident, lang, table} = dialogue;
+  const {messages, resident, lang, table, lab} = dialogue;
   const question = messages.at(-1).content.normalize('NFKC');
+  if (lab) {
+    const reply=labAnswer(lab,lang,question);
+    if (reply) return json({reply, resident});
+  }
   const facts = table && requestedFacts(question);
   const generalTheory = table && theoryQuestion.test(question) && !currentReference.test(question);
   if (generalTheory) messages[0].content = sunPersona(lang, null);

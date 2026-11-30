@@ -191,6 +191,66 @@ test('preserves free conversation at the table and checks unsolicited numerical 
   }
 });
 
+test('paper lab uses its own generalized hand and the selected wall for concrete questions', async () => {
+  const ask = async (lab,lang,question) => {
+    const request=post({resident:'sun123zxy', stopId:'center', lang, board:{lab},
+      turns:[{role:'user',content:question}]});
+    const response=await handleChat(request,environment,()=>assert.fail('Use the verified experiment'));
+    assert.equal(response.status,200,question);
+    return (await response.json()).reply;
+  };
+  const familyB={n:3,family:'B',wall:'four',draw:6};
+  const dead=await ask(familyB,'zh','为什么这张牌摸不到？它怎么拆？');
+  assert.match(dead,/有 4 张/);
+  assert.match(dead,/摸不到第五张/);
+  assert.match(dead,/作将/);
+  assert.equal((dead.match(/\(\d·\d·\d\)/g)??[]).length,4);
+  const definition=await ask(familyB,'zh','为什么 B 型起手合法却不算全活？论文怎么证明哪一族唯一？');
+  assert.match(definition,/起手合法」是说每个点数都不超过四张/);
+  assert.match(definition,/B 型合法，但 6 点已经各有四张/);
+  assert.match(definition,/n≥2、恰好 n\+1/);
+  assert.match(definition,/其他七型至少有一个点数用完四张/);
+  assert.match(await ask(familyB,'en','Is A still uniquely live for n=1?'),/all six live/);
+  const open=await ask({...familyB,wall:'open'},'en','Does this draw win? Show a legal decomposition.');
+  assert.match(open,/unlimited wall allows a fifth copy/);
+  assert.match(open,/pair/);
+  const noAttempt=await ask({...familyB,draw:null},'zh','我刚摸的这张能和吗？');
+  assert.match(noAttempt,/还没试摸/);
+  const twelve=await ask({n:4,family:'A',wall:'four',draw:10},'en','Try twelve. Show the melds.');
+  assert.match(twelve,/rank 12 wins/);
+  assert.equal((twelve.match(/\([\d·]+\)/g)??[]).length,5);
+  const shorter={n:3,family:'A',wall:'open',draw:2,removedMeld:true};
+  assert.match(await ask(shorter,'zh','这张能和吗？'),/2 点无法凑出一对将和 3 组面子/);
+  assert.match(await ask(shorter,'en','Which tiles am I waiting for?'),/winning ranks are 1, 3, 6, 9\./);
+  assert.match(await ask(shorter,'zh','去掉一组还能全听吗？'),/命题 5\.7/);
+});
+
+test('the paper lab allows ordinary conversation and supplies accurate research context', async () => {
+  for (const [lang,question,patterns] of [
+    ['zh','你觉得北湖的鸭子怎么样？',[/在试 E 型/,/1 到 12/,/一对将和 5 组面子/,/n=1、m=2 时六种全活/]],
+    ['en','How does the proof distinguish a live wait from a formal one?',[/testing E/,/ranks 1 to 12/,/a pair and 5 melds/,/n=1 and m=2 there are six/]],
+  ]) {
+    const request=post({resident:'sun123zxy',stopId:'center',lang,board:{lab:{n:4,family:'E',wall:'four',draw:4}},
+      turns:[{role:'user',content:question}]});
+    const response=await handleChat(request,environment,(_url, opts)=>{
+      const {messages}=JSON.parse(opts.body);
+      for (const pattern of patterns) assert.match(messages[0].content,pattern);
+      assert.doesNotMatch(messages[0].content,/起手十三张|starting hand has thirteen/);
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'Let’s talk.'}}]});
+    });
+    assert.deepEqual(await response.json(),{resident:'sun123zxy',reply:'Let’s talk.'});
+  }
+  const valid={n:3,family:'E',wall:'four',draw:4};
+  for (const board of [
+    {lab:{...valid,n:1000}}, {lab:{...valid,family:'F'}}, {lab:{...valid,draw:10}},
+    {lab:{...valid,wall:'bad'}}, {lab:{...valid,removedMeld:true}}, {lab:valid,roundId:'classic'}, {lab:null},
+  ]) {
+    const response=await handleChat(post({resident:'sun123zxy', stopId:'center',lang:'zh',board,
+      turns:[{role:'user',content:'聊聊牌'}]}),environment,()=>assert.fail('Invalid state'));
+    assert.equal(response.status,400);
+  }
+});
+
 test('maps MiniMax throttling to HTTP 429 and forwards its retry header if provided', async () => {
   const limited = await handleChat(post(),environment,() => new Response('busy', {status:429, headers:{'Retry-After':'55'}}));
   assert.equal(limited.status, 429);

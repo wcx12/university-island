@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createHeroHead, poseHeroHead } from './hero-head.js';
 import { createHeroTorso } from './hero-torso.js';
-import { createHeroArm, createHeroLeg } from './hero-limbs.js';
+import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach } from './hero-limbs.js';
 
 const sides = [-1, 1];
 const clamp = THREE.MathUtils.clamp;
@@ -63,11 +63,12 @@ export function createHeroRig(mode = 'walk') {
   root.name = 'Campus traveller / '+mode;
   head.name = 'Hero head';
   chest.add(createHeroTorso({backpack:mode!=='drive'}),head);
-  head.position.set(.012,.685,0);
+  head.position.set(.012,.694,0);
+  head.scale.setScalar(.75);
   const arms = sides.map(side=>createHeroArm(side,mode)), legs = sides.map(createHeroLeg);
   if (mode==='walk') measureSole(legs[0].shoe);
   chest.add(...arms.map(arm=>arm.shoulder));
-  root.add(chest,...legs.map(leg=>leg.thigh));
+  root.add(createHeroHips(),chest,...legs.map(leg=>leg.thigh));
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const reachStart = Array.from({length:3},()=>new THREE.Quaternion());
   const ankles = [new THREE.Vector3(),new THREE.Vector3()];
@@ -95,7 +96,9 @@ export function createHeroRig(mode = 'walk') {
     const motion = quiet ? .3 : 1;
     // At double support the pelvis lowers to accommodate both extended heels.
     const spread = Math.abs(feet[1].x-feet[0].x);
-    root.position.set(.024*reach,.953-.090*Math.min(.66,spread)-.052*reach,weight*.027*motion);
+    const rest = 1-activity;
+    root.position.set(.006*rest+.024*reach,heroLegReach+.089-.085*Math.min(.66,spread)*activity-.052*reach,
+      weight*.027*motion+.010*rest);
     for (let i=0;i<2;i++) {
       const foot=feet[i], pitch=foot.pitch;
       const c=Math.cos(pitch), s=Math.sin(pitch), pivot=pitch>0 ? -.11 : .185;
@@ -104,13 +107,15 @@ export function createHeroRig(mode = 'walk') {
       const ankle=ankles[i].set(foot.x+pivot*(1-c)-.095*s,foot.y+clearance,foot.z);
       const dx=ankle.x-root.position.x;
       const dz=foot.z-root.position.z-legs[i].thigh.position.z;
-      const hipLimit=ankle.y+Math.sqrt(Math.max(0,.878**2-dx*dx-dz*dz));
+      const hipLimit=ankle.y+Math.sqrt(Math.max(0,(heroLegReach-.002)**2-dx*dx-dz*dz));
       root.position.y=Math.min(root.position.y,hipLimit);
     }
     const counter = clamp((feet[1].x-feet[0].x)/.63,-1,1);
     chest.position.y = .0028*breath;
-    chest.rotation.set(-weight*.043*motion,.093*counter*motion+.085*reach,-.042*activity-.185*reach+.004*breath);
-    head.rotation.set(weight*.021*motion,-.065*counter*motion+.19*steering,-.080*reach+.025*activity-.006*breath);
+    chest.rotation.set(-weight*.043*motion+.017*rest,.093*counter*motion+.066*rest+.085*reach,
+      .013*rest-.042*activity-.185*reach+.004*breath);
+    head.rotation.set(weight*.021*motion-.020*rest,-.065*counter*motion-.073*rest+.19*steering,
+      -.080*reach+.025*activity+.012*rest-.006*breath);
     poseHeroHead(head,blink(elapsed,quiet));
 
     for (let i=0;i<2;i++) {
@@ -121,13 +126,23 @@ export function createHeroRig(mode = 'walk') {
       shoulder.rotation.set(-side*(.106+.043*activity),-side*.035,-.091-.57*swing);
       forearm.rotation.set(0,side*.045,.215-.12*swing);
       hand.rotation.set(-side*.025,0,-.066-.056*swing);
-      if (reach>0 && side===1) {
+      const pocket = side===-1 ? rest*(1-reach) : 0;
+      if ((reach>0 && side===1) || pocket>.001) {
         const bones = [shoulder,forearm,hand];
         for (let k=0;k<3;k++) reachStart[k].copy(bones[k].quaternion);
-        target.set(.403,.351,.26);
-        orientation.setFromAxisAngle(zAxis,1.05);
-        solveLimb(shoulder,forearm,hand,target,pole.set(-.2,-1,.45),orientation);
-        for (let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-reach);
+        if (side===1) {
+          target.set(.403,.351,.26);
+          orientation.setFromAxisAngle(zAxis,1.05);
+          pole.set(-.2,-1,.45);
+        } else {
+          // Rest the far hand at the welt of the jacket's left pocket.
+          target.set(.132,.211,-.173);
+          orientation.setFromAxisAngle(zAxis,-.23);
+          pole.set(-.65,-1,-.50);
+        }
+        solveLimb(shoulder,forearm,hand,target,pole,orientation);
+        const amount=side===1 ? reach : pocket;
+        for (let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-amount);
       }
     }
   }

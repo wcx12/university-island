@@ -1,5 +1,5 @@
-.hero-directory { display:grid; gap:.28rem; }
-.hero-directory a { color:#285f50; font-size:.8rem; text-underline-offset:.2em; }
+.hero-directory-card .resident-avatar { background:#d9e1da; }
+.hero-directory-card .resident-avatar img { width:355%; left:-128%; top:-22%; }
 #hero-dialog { box-sizing:border-box; width:min(38rem,calc(100vw - 1.3rem)); max-height:94dvh; margin:auto; padding:0; border:1px solid #a7ad97; border-radius:16px; color:#223c32; background:#f7f5ea; overflow:auto; }
 #hero-dialog::backdrop { background:#142f2aea; }
 #hero-dialog header { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.3rem .85rem; }
@@ -7,7 +7,7 @@
 #hero-dialog button { font:inherit; color:inherit; cursor:pointer; background:transparent; border:0; }
 #hero-dialog [data-hero-close] { width:44px; height:44px; display:grid; place-items:center; border:1px solid #c7cdc0; border-radius:50%; }
 #hero-dialog [data-hero-close] svg { width:18px; height:18px; }
-.hero-stage { width:100%; height:clamp(14rem,56dvh,32rem); background:#d7dfcc; overflow:hidden; touch-action:none; cursor:grab; }
+.hero-stage { width:100%; height:clamp(14rem,56dvh,32rem); background:#d9e1da; overflow:hidden; touch-action:none; cursor:grab; }
 .hero-stage:active { cursor:grabbing; }
 .hero-stage canvas,.hero-stage img { display:block; width:100%; height:100%; object-fit:contain; }
 .hero-stage [hidden],#hero-dialog [hidden] { display:none; }

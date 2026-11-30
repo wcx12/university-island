@@ -1,6 +1,7 @@
 import {rounds, solveDraw, winningDraws} from './nine-gates.js';
 import {createSunTableArt} from './sun-table-art.js';
 import {createSunModel} from './sun-model.js';
+import {createNineGatesLab} from './nine-gates-lab.js';
 
 // The east end of the center's forecourt leaves a clear walk to the existing chalkboard.
 export const sunTablePlot = {
@@ -20,7 +21,7 @@ export function createSunTable({scene, lang, openSun}) {
   const host = createSunModel(scene,{...plot.seat,y:.12,yaw:0});
   const ranks = [1,2,3,4,5,6,7,8,9];
   const waitsByRound = rounds.map(round=>winningDraws(round.hand));
-  const closeView = {x:plot.x,y:1.18,z:plot.z-.15,width:6.6,height:5.15};
+  const closeView = {x:plot.x,y:1.18,z:plot.z-.15,width:6.6,height:5.15,table:true};
   const base = {
     ...plot.stand, id:'center-nine-gates', site:'center', radius:1.25,
     pinX:plot.x+1.95, pinY:2.00, pinZ:plot.z-.92,
@@ -29,22 +30,32 @@ export function createSunTable({scene, lang, openSun}) {
   let roundIndex=0, phase='intro', playing=false, rulesOpen=false, draw=null;
   const guesses=new Set();
   let solution=null, site;
+  let inLab=false, labRequested=false;
+  const lab=createNineGatesLab({lang,art,repaint:paint,host,exit:exitLab,chat:openSun});
 
   function gameContext() {
+    if (inLab) return lab.context();
     return phase==='intro' ? null : {roundId:rounds[roundIndex].id,draw};
   }
   function paint() {
-    art.update({hand:rounds[roundIndex].hand,selected:[...guesses],phase,draw,solution,
+    art.update(inLab ? lab.artState() : {hand:rounds[roundIndex].hand,selected:[...guesses],phase,draw,solution,
       waits:waitsByRound[roundIndex]});
     site=describe();
   }
   function start() {
+    labRequested=false;
     playing=true;
     if (phase==='intro') phase='guess';
     paint();
   }
   function leave() {
-    playing=false; rulesOpen=false; paint();
+    playing=false; rulesOpen=false; inLab=false; labRequested=false; paint();
+  }
+  function enterLab() {
+    playing=true; rulesOpen=false; inLab=true; labRequested=false; paint();
+  }
+  function exitLab() {
+    inLab=false; start();
   }
   function toggleRules() {
     rulesOpen=!rulesOpen; paint();
@@ -103,6 +114,11 @@ export function createSunTable({scene, lang, openSun}) {
       '摸 '+draw+' 万可和。sun123zxy 留出 '+pair+' 作将，其余拆成 '+groups+'。');
   }
   function describe() {
+    if (inLab) {
+      const state=lab.describe();
+      state.choices.push({id:'sun-leave',label:t('Leave the table','离开牌桌'),act:leave,kind:'nav'});
+      return {...base,...state,view:closeView};
+    }
     const choices=[];
     if (playing && !rulesOpen) {
       for (const rank of ranks) {
@@ -115,6 +131,7 @@ export function createSunTable({scene, lang, openSun}) {
       }
       choices.push({id:'sun-rules',label:t('Table rules','牌桌规则'),act:toggleRules});
     }
+    choices.push({id:'sun-lab',label:t('Paper experiments','论文实验桌'),act:enterLab});
     if (openSun) choices.push({id:'sun-talk',label:t('Talk to sun123zxy','和 sun123zxy 聊聊'),act:()=>openSun(gameContext())});
     if (playing) choices.push({id:'sun-leave',label:t('Leave the table','离开牌桌'),act:leave});
     let act=start, label=phase==='intro'?t('Play with sun123zxy','和 sun123zxy 摆牌'):t('Resume this hand','继续这局');
@@ -125,10 +142,16 @@ export function createSunTable({scene, lang, openSun}) {
   }
   paint();
   return {
-    interactions:()=>[site], getContext:gameContext,
+    interactions:()=>[site], getContext:gameContext, requestLab:()=>{labRequested=true;},
     update(elapsed,dt,player) {
       host.update(elapsed,dt,player);
-      if (playing && (player.mode!=='walk' || Math.hypot(player.x-base.x,player.z-base.z)>base.radius+.3)) leave();
+      const distance=Math.hypot(player.x-base.x,player.z-base.z);
+      if (playing && (player.mode!=='walk' || distance>base.radius+.3)) {
+        // Following a research link from the original game first returns the
+        // traveller to the forecourt. Keep that requested visit during the walk.
+        playing=false; rulesOpen=false; inLab=false; paint();
+      }
+      if (labRequested && player.mode==='walk' && distance<=base.radius) enterLab();
     },
     dispose() {art.dispose(); host.dispose();}
   };

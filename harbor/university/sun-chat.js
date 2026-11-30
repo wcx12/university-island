@@ -65,7 +65,13 @@ export function createSunChat({lang, getBoard = () => null}) {
     try {
       const board = getBoard();
       const payload = {lang, stopId:'center', resident:'sun123zxy', turns};
-      if (board) payload.board = {roundId:board.roundId, draw:board.draw ?? null};
+      if (board?.lab) {
+        const {n, family, wall, draw, removedMeld} = board.lab;
+        payload.board = {lab:{n, family, wall, draw:draw ?? null}};
+        if (removedMeld) payload.board.lab.removedMeld = true;
+      } else if (board) {
+        payload.board = {roundId:board.roundId, draw:board.draw ?? null};
+      }
       const reply = await requestResidentReply({endpoint, payload, signal:controller.signal});
       if (controller.signal.aborted) return;
       line('assistant', reply);

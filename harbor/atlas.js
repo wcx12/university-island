@@ -96,7 +96,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     resident?.addStopAction(stop,body);
     if (tableResident && stop.id === 'center') {
       const meet = el('button','wolf-stop-link',car ? t('Join sun123zxy at the Nine Gates table','到东侧牌桌找 sun123zxy') : t('Meet sun123zxy','认识 sun123zxy'));
-      meet.type='button'; meet.onclick=startAtSunTable;
+      meet.type='button'; meet.onclick=()=>startAtSunTable();
       exhibit.append(meet);
     }
     if (!panel.open) panel.showModal();
@@ -118,17 +118,19 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     setDriving(true);
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
-  function startAtSunTable() {
+  function startAtSunTable(mode='play') {
     if (panel.open) panel.close();
     if (!car || !field) { tableResident?.open(); return; }
     if (tableResident?.isOpen()) tableResident.close();
     startAt(stops.find(stop=>stop.id==='center'));
     changeTransport('walk');
-    field.walkToSun();
+    if (mode==='research') field.walkToSunLab();
+    else field.walkToSun();
   }
   function readHash() {
-    if (location.hash === '#protagonist') heroView?.open();
+    if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
     else if (location.hash === '#sun123zxy') tableResident?.open();
+    else if (location.hash === '#nine-gates-lab' && tableResident) startAtSunTable('research');
     else if (location.hash === '#play-sun123zxy' && tableResident) startAtSunTable();
     else if (location.hash === '#lang-er-xia') resident?.open();
     else if (campus && location.hash.startsWith('#play-')) {
@@ -163,7 +165,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       });
     });
     window.addEventListener('hashchange', event => {
-      if (heroView?.isOpen() && location.hash !== '#protagonist') heroView.close();
+      if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
       const previousHash = new URL(event.oldURL).hash;
@@ -312,7 +314,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     activities?.dispose(); activities = null;
     delete mount.dataset.ready;
     renderer?.setAnimationLoop(null); mount.replaceChildren(); $('#pins').replaceChildren();
-    stage.classList.remove('driving'); stage.classList.add('static-mode');
+    stage.classList.remove('driving','at-sun-table','table-side'); stage.classList.add('static-mode');
     $('.drive-hud').hidden = $('.touch').hidden = $('.scene-tools').hidden = $('#enter-stop').hidden = true;
     car = null; driving = false; clearInput();
     resident?.setNearby(null);
@@ -428,6 +430,17 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,renderer,activities,changeTransport,clearInput,
       openSun:() => tableResident?.open({atTable:true})});
+    const tableCard=stage.querySelector('.field-card');
+    let cardWidth=0, cardHeight=0, tableShiftX=0, tableShiftY=0;
+    if (tableCard && typeof ResizeObserver !== 'undefined') {
+      const observer=new ResizeObserver(([entry])=>{
+        const box=entry.borderBoxSize?.[0];
+        cardWidth=box?.inlineSize ?? entry.target.offsetWidth;
+        cardHeight=box?.blockSize ?? entry.target.offsetHeight;
+      });
+      observer.observe(tableCard);
+      renderer.domElement.addEventListener('webglcontextlost',()=>observer.disconnect(),{once:true});
+    }
     const place = el('span','drive-place');
     $('.drive-hud').append(place);
     place.hidden = true;
@@ -497,7 +510,15 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
       const driveWidth = Math.max(parkedView?.minWidth ?? closeWidth,(parkedView?.height ?? (parked ? closeHeight+3 : closeHeight))*ratio);
       const onsiteView=field?.view;
-      const goalW = driving ? (onsiteView ? Math.max(onsiteView.width,onsiteView.height*ratio) : driveWidth) : overviewWidth;
+      const atTable=driving && Boolean(onsiteView?.table);
+      const sideTable=atTable && w>=635 && w/h>1.1;
+      stage.classList.toggle('at-sun-table',atTable);
+      stage.classList.toggle('table-side',sideTable);
+      // Frame the tiles in the unoccupied part of the canvas. Raycasting uses
+      // this projection too, so the 3D ranks and their click targets move together.
+      const panelX=sideTable ? Math.min(w*.43,cardWidth+20) : 0;
+      const panelY=atTable && !sideTable ? Math.min(h*.52,cardHeight+15) : 0;
+      const goalW = driving ? (onsiteView ? Math.max(onsiteView.width*w/(w-panelX),onsiteView.height*w/(h-panelY)) : driveWidth) : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
       const paused = panel.open || talking() || activities?.hasModal();
@@ -525,7 +546,10 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       offset.lerp(driving ? wideView : atlasAngle,blend);
       camera.position.copy(center).add(offset); camera.lookAt(center);
       const viewH = viewW/ratio;
-      Object.assign(camera,{left:-viewW*.5,right:viewW*.5,top:viewH*.50,bottom:-viewH*.50});
+      tableShiftX=THREE.MathUtils.lerp(tableShiftX,panelX/(2*w),blend);
+      tableShiftY=THREE.MathUtils.lerp(tableShiftY,panelY/(2*h),blend);
+      Object.assign(camera,{left:viewW*(-.5-tableShiftX),right:viewW*(.5-tableShiftX),
+        top:viewH*(.5-tableShiftY),bottom:viewH*(-.5-tableShiftY)});
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       field?.project(camera,w,h);
       if (!reduced.matches) world.animate(elapsed,dt);

@@ -22,18 +22,18 @@ export function createHeroView({getRenderer, onOpen}) {
 
   function studio() {
     scene = new THREE.Scene();
-    scene.background = new THREE.Color('#d7dfcc');
+    scene.background = new THREE.Color('#d9e1da');
     scene.fog = new THREE.Fog(scene.background,8.5,22);
-    scene.add(new THREE.HemisphereLight(0xfff6e8,0xc5c6b5,1.47));
-    const key = new THREE.DirectionalLight(0xffebcc,2.15);
-    key.position.set(3,6,4); key.castShadow = true;
+    scene.add(new THREE.HemisphereLight(0xfffaf4,0xc7cfd4,1.52));
+    const key = new THREE.DirectionalLight(0xffeee1,1.9);
+    key.position.set(4.2,4.5,3.3); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .004;
-    const rim = new THREE.DirectionalLight(0xe9f2ff,1.13);
-    rim.position.set(-3,4,-2);
+    const rim = new THREE.DirectionalLight(0xe7f0ff,1.32);
+    rim.position.set(-2.2,3.5,-3.2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(140,140),
-      new THREE.MeshStandardMaterial({color:0xcbd3bd,roughness:1}));
+      new THREE.MeshStandardMaterial({color:0xc3cfc9,roughness:1}));
     floor.rotation.x=-Math.PI/2; floor.position.y=-.014; floor.receiveShadow=true;
     scene.add(floor,key,rim);
     models = createTravelModels();
@@ -70,7 +70,7 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer.getSize(renderSize);
     if (width!==renderSize.x || height!==renderSize.y) renderer.setSize(width,height,false);
     if (mode==='car') car.update(reduced.matches ? 0 : dt);
-    else models.animate(mode,reduced.matches ? 0 : dt,reduced.matches ? 0 : mode==='bike' ? 2.1 : .82);
+    else models.animate(mode,reduced.matches ? 0 : dt,reduced.matches ? 0 : mode==='bike' ? 2.1 : detail ? 0 : .82);
     const aspect=width/height;
     const length=mode==='walk' ? .77 : mode==='bike' ? 2.69 : 3.15;
     const breadth=mode==='walk' ? .83 : mode==='bike' ? .79 : 1.52;
@@ -104,8 +104,11 @@ export function createHeroView({getRenderer, onOpen}) {
     }
     renderer=null; owner=null; pointer=null; previous=0;
   }
-  function open() {
-    if (dialog.open) return;
+  function open(portrait=false) {
+    if (dialog.open) {
+      detail=portrait; details.setAttribute('aria-pressed',String(detail));
+      return;
+    }
     onOpen();
     dialog.showModal();
     renderer=getRenderer();
@@ -114,7 +117,7 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer.getSize(originalSize);
     try {
       if (!scene) studio();
-      detail=false; details.setAttribute('aria-pressed','false');
+      detail=portrait; details.setAttribute('aria-pressed',String(detail));
       select('walk');
       controls.hidden=false; still.hidden=true; stage.tabIndex=0;
       stage.append(renderer.domElement);
@@ -151,7 +154,7 @@ export function createHeroView({getRenderer, onOpen}) {
   dialog.addEventListener('close',()=>{
     if (dialog.open) return;
     release();
-    if (location.hash==='#protagonist') history.replaceState(history.state,'',location.pathname+location.search);
+    if (['#protagonist','#protagonist-portrait'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
   });
   return {open, close:()=>dialog.close(), isOpen:()=>dialog.open, render,
     contextLost() { if (renderer) {release(); staticView();} }};

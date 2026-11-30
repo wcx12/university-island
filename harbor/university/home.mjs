@@ -53,15 +53,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <html lang="${t('en','zh-CN')}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
-<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/coast.css"><link rel="stylesheet" href="${base}assets/harbor/exhibits.css"><link rel="stylesheet" href="${base}assets/harbor/university.css"><link rel="stylesheet" href="${base}assets/harbor/university-exhibits.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/university-rooms.css"><link rel="stylesheet" href="${base}assets/harbor/university-guidance.css${revision}"><link rel="stylesheet" href="${base}assets/harbor/photo-hunt.css">
-<link rel="stylesheet" href="${base}assets/harbor/wolf-dialogue.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/mobility.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/lake-observation.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/discussion-table.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/field-activities.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/grill-ticket.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/sun-resident.css${revision}">
-<link rel="stylesheet" href="${base}assets/harbor/hero-view.css${revision}">
+<link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/campus.css${revision}">
 </head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
@@ -108,7 +100,8 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to visit or read its story','选一个地点前往，或翻看故事')} ${icon('arrow')}</span></header>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
-      <div class="hero-directory"><h3>${t('Island residents','岛上人物')}</h3><a href="#protagonist" aria-haspopup="dialog">${t('View the protagonist','近看主角')} ↗</a></div>
+      <h3>${t('Island residents','岛上人物')}</h3>
+      <a class="resident-card hero-directory-card" href="#protagonist-portrait" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/hero-preview.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Chenxu Wang','王晨旭')}</b><small>${t('View the protagonist','近看主角')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/lang-er-xia.jpg" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/sun123zxy.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <noscript><p id="sun123zxy">${t('Xingyu Zhong studies algebra, combinatorics and formal mathematics.','钟星宇喜欢代数、组合和数学形式化。')} <a href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p></noscript>
@@ -138,10 +131,11 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <header class="sun-profile">
       <a class="sun-art" href="${base}assets/harbor/sun123zxy.webp${revision}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open the full island portrait of sun123zxy','查看 sun123zxy 的大学岛原创角色大图')}"><img data-sun-portrait src="${base}assets/harbor/sun123zxy.webp${revision}" alt="${t('Original island portrait of sun123zxy','sun123zxy 的大学岛原创角色画像')}" width="125" height="125" loading="lazy"></a>
       <div class="sun-identity"><h2 id="sun-title">sun123zxy</h2><p class="sun-name">${t('Xingyu Zhong · BIT mathematics graduate','钟星宇 · 北理工数学本科')}</p><p class="sun-bio">${t('Studies Mahjong with combinatorics and formalizes the proofs in Lean 4.','用组合数学研究麻将听牌，也用 Lean 4 把证明写成可以检查的代码。')}</p>
-        <div class="sun-links"><a data-sun-github href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">${t('GitHub profile','GitHub 主页')} ${icon('external')}</a><a data-sun-play href="#play-sun123zxy">${t('Visit the table','去九莲牌桌')}</a></div>
+        <div class="sun-links"><a data-sun-play href="#play-sun123zxy">${t('Visit the table','去九莲牌桌')}</a><a data-sun-lab href="#nine-gates-lab">${t('Try the eight hands','试试八种全听')}</a><a data-sun-github href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ${icon('external')}</a></div>
       </div>
     </header>
     <div data-sun-chat></div>
+    <footer class="sun-sources"><a href="https://arxiv.org/abs/2611.06944" target="_blank" rel="noopener noreferrer">${t('Read Beyond Nine Gates','读《Beyond Nine Gates》原论文')} ↗</a><a href="https://sun123zxy.github.io/ninegates-viz/" target="_blank" rel="noopener noreferrer">${t('Authors’ interactive explorer','作者的交互演示')} ↗</a></footer>
   </div>
 </dialog>
 <script src="${base}assets/harbor/university.js${revision}" defer></script>

@@ -1,8 +1,8 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
-const skin = new Color('#dbab88');
-const knuckle = new Color('#d39b7b');
-const nail = new Color('#e3b49b');
+const skin = new Color('#ebba9f');
+const knuckle = new Color('#dba38f');
+const nail = new Color('#edbfb1');
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: .82 });
 const hands = new Map();
 const acrossPalm = new Vector3(1, 0, 0);

@@ -8,6 +8,8 @@
 
 [打开 sun123zxy 的名片](https://wcx12.github.io/university-island/zh/#sun123zxy)可以与他自由对话、访问他的 GitHub。[去九莲牌桌](https://wcx12.github.io/university-island/zh/#play-sun123zxy)可以在学习与创新中心东侧和他一起摸牌。先从一万到九万任挑一张，再换掉手里的一张五万，试试哪几张还能和。坐在牌桌边聊天时，他能看到你正在试的那手牌。
 
+[论文实验桌](https://wcx12.github.io/university-island/zh/#nine-gates-lab)可以摆出 6、9 或 12 种点数下的八类全听牌型。先试九点数的 B 型，点六，再切换每种牌的张数限制，就能看到四张全在手里时所缺的第五张。也可以从广义九莲取走一组顺子，试试哪些点数还能和。游戏依据 Shubin Xue 和 Xingyu Zhong 的预印本 [Beyond Nine Gates](https://arxiv.org/abs/2611.06944)。
+
 ## 本地预览
 
 在仓库根目录运行以下命令。构建使用 Node.js 24，预览可用 Python 3 启动静态服务器。
