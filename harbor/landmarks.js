@@ -8,7 +8,7 @@ export function addLandmarks(scene) {
   return buildLandmarks(scene, stops, [addWest, addEast]);
 }
 
-export function buildLandmarks(scene, stops, builders, cellSize = 0) {
+export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
   const district = new THREE.Group();
   scene.add(district);
   const obstacles = [];
@@ -49,8 +49,13 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
     mesh.position.set(x,y,z); parent.add(mesh); return mesh;
   }
+  function box(parent, x, y, z, w, h, d, color) {
+    const mesh = solid(parent, cube, color, x, y, z);
+    mesh.scale.set(w, h, d);
+    return mesh;
+  }
   const kit = {
-    solid, cyl, sign,
+    solid, cyl, sign, box,
     plot(id) {
       const {x, z} = stops.find(stop => stop.id === id);
       const group = new THREE.Group();
@@ -58,9 +63,10 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0) {
       district.add(group);
       return group;
     },
-    box(parent, x, y, z, w, h, d, color) {
-      const mesh = solid(parent, cube, color, x, y, z);
-      mesh.scale.set(w, h, d); return mesh;
+    groundBox(...args) {
+      const mesh = box(...args);
+      ground?.add(mesh);
+      return mesh;
     },
     beam(parent, a, b, radius, color) {
       const direction = new THREE.Vector3(b[0]-a[0], b[1]-a[1], b[2]-a[2]);

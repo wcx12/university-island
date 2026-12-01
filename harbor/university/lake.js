@@ -47,7 +47,8 @@ function addWillow(kit,x,z,height,turn) {
 export function addNorthLake(kit, inscription) {
   const {root,group,box,cylinder,polygon,stone,beam,obstacles} = kit;
   const {shoreline,island} = northLake;
-  const flat=(points,y,color)=>polygon(root,points,y,color);
+  const flat=(points,y,color)=>kit.groundPolygon(root,points,y,color);
+  const water=(points,y,color)=>polygon(root,points,y,new THREE.MeshBasicMaterial({color}));
   // From the outer edge of the running path down to the blue-green shallows.
   flat(bankOffset(shoreline,2.05),.018,'#d4bf9c');
   flat(bankOffset(shoreline,1.87),.031,'#b37358');
@@ -55,15 +56,14 @@ export function addNorthLake(kit, inscription) {
   flat(bankOffset(shoreline,.49),.057,'#a5b17d');
   flat(bankOffset(shoreline,.18),.068,'#c1bda0');
 
-  const stillWater = color => new THREE.MeshBasicMaterial({color});
-  flat(shoreline,.079,stillWater('#78b4a6'));
-  flat(bankOffset(shoreline,-.48),.090,stillWater('#5c9f97'));
+  water(shoreline,.079,'#78b4a6');
+  water(bankOffset(shoreline,-.48),.090,'#5c9f97');
   // The deeper water opens beyond the footbridge and its small pavilion.
-  flat([[21.9,-77.0],[22.7,-74.6],[25.3,-73.9],[29.4,-74.7],[32.3,-73.4],
+  water([[21.9,-77.0],[22.7,-74.6],[25.3,-73.9],[29.4,-74.7],[32.3,-73.4],
     [35.5,-72.8],[39.5,-75.8],[44.3,-75.6],[48,-73.3],[50.6,-73.9],
     [54.2,-76.9],[57.8,-79.1],[56.7,-82.0],[53.2,-83.6],[48.0,-84.9],
     [44.4,-86.8],[39.9,-87.6],[33.9,-86.8],[29.6,-87.8],[24.6,-85.7],
-    [21.9,-82.3]],.101,stillWater('#4d938e'));
+    [21.9,-82.3]],.101,'#4d938e');
 
   flat(island,.116,'#c2b694');
   flat(bankOffset(island,-.28),.13,'#a1b27a');
@@ -99,7 +99,7 @@ export function addNorthLake(kit, inscription) {
     stone(x,.13,z,s,.36*s,s*.74,'#acb2a1',.4);
   }
   // Broken horizontal reflections preserve open water at driving distance.
-  const glint=stillWater('#8bb8ab');
+  const glint=new THREE.MeshBasicMaterial({color:'#8bb8ab'});
   for(const [x,z,length] of [[22.7,-76,1.8],[26.1,-77.8,2.5],[28,-78.1,.7],[32.3,-70.2,1.7],
     [35.1,-76,2.7],[41.2,-82.7,3.2],[42.9,-83.0,.80],[47.3,-78.9,2.1],[53.3,-80.4,2.2]]) {
     const ripple=box(root,x,.119,z,length,.012,.065,glint,.035);

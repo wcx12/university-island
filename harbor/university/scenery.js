@@ -191,7 +191,7 @@ export function addScenery(kit) {
     if(samples.length<2) return;
     const a=samples.map(p=>[p.x+p.nx*inner,p.z+p.nz*inner]);
     const b=samples.map(p=>[p.x+p.nx*outer,p.z+p.nz*outer]);
-    polygon(root,[...a,...b.reverse()],y,color);
+    kit.groundPolygon(root,[...a,...b.reverse()],y,color);
   }
   function street(routeIndex, from, to, width, side) {
     const {points,width:roadWidth}=routes[routeIndex];
@@ -228,7 +228,7 @@ export function addScenery(kit) {
   // paths and road paint sit at distinct heights and are traversable.
   function doorstep(x,z,rz,width,angle=0) {
     const g=group();g.position.set(x,.114,z);g.rotation.y=angle;
-    box(g,0,0,0,width,.044,rz,'#d1b799');
+    kit.groundBox(g,0,0,0,width,.044,rz,'#d1b799');
     for(let d=-rz*.5+.22;d<rz*.5;d+=.55) {
       box(g,0,.026,d,width*.93,.011,.034,'#b0997c');
     }
@@ -247,7 +247,7 @@ export function addScenery(kit) {
     const p=roadside(points[i],i,points,1), angle=-Math.atan2(p.tz,p.tx);
     for(let stripe=-3;stripe<=3;stripe++) {
       const r=stripe*width/8;
-      const paint=box(root,p.x+p.nx*r,.103,p.z+p.nz*r,1.65,.011,.33,'#e9d6ad',angle);
+      const paint=kit.groundBox(root,p.x+p.nx*r,.103,p.z+p.nz*r,1.65,.011,.33,'#e9d6ad',angle);
       paint.castShadow=false;
     }
   }
@@ -352,7 +352,7 @@ export function addScenery(kit) {
       if(!isLand(px,pz)) return;
       shape.push([px,pz]);
     }
-    polygon(root,shape,-.008,tone);
+    kit.groundPolygon(root,shape,-.008,tone);
   }
   [[-77,84,12,7,-.32],[-105,100,11,6,-.31],[-24,-79,13,7,-.35],
     [0,-71,10,6,-.40],[-64,-63,11,6,-.31],[38,83,12,7,.41],
@@ -383,10 +383,10 @@ export function addScenery(kit) {
     if(!vacant(x,z,Math.hypot(width/2,depth/2))) return;
     const corners=[point(-width/2,-depth/2),point(width/2,-depth/2),
       point(width/2,depth/2),point(-width/2,depth/2)];
-    polygon(root,corners,.002,'#c4b581');
+    kit.groundPolygon(root,corners,.002,'#c4b581');
     for(let i=0;i<Math.floor(depth/1.1);i++) {
       const v=-depth/2+.8+i*1.1;
-      polygon(root,[point(-width/2+.5,v),point(width/2-.5,v),
+      kit.groundPolygon(root,[point(-width/2+.5,v),point(width/2-.5,v),
         point(width/2-.5,v+.53),point(-width/2+.5,v+.53)],.009,
         i%3===0?'#b2a56a':'#97a570');
     }

@@ -5,7 +5,7 @@ import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach } from './he
 
 const sides = [-1, 1];
 const clamp = THREE.MathUtils.clamp;
-const xAxis = new THREE.Vector3(1,0,0), zAxis = new THREE.Vector3(0,0,1);
+const xAxis = new THREE.Vector3(1,0,0), yAxis = new THREE.Vector3(0,1,0), zAxis = new THREE.Vector3(0,0,1);
 const direction = new THREE.Vector3(), bend = new THREE.Vector3(), joint = new THREE.Vector3();
 const boneDirection = new THREE.Vector3(), boneRotation = new THREE.Quaternion();
 const target = new THREE.Vector3(), offset = new THREE.Vector3(), pole = new THREE.Vector3();
@@ -72,10 +72,15 @@ export function createHeroRig(mode = 'walk') {
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const reachStart = Array.from({length:3},()=>new THREE.Quaternion());
   const ankles = [new THREE.Vector3(),new THREE.Vector3()];
+  const pelvisInverse = new THREE.Quaternion(), solePitch = new THREE.Quaternion();
 
-  function placeFoot(index, x, y, z, pitch) {
+  function placeFoot(index, x, y, z, pitch, yaw=0) {
     target.set(x,y,z).sub(root.position);
-    orientation.setFromAxisAngle(zAxis,pitch);
+    orientation.setFromAxisAngle(yAxis,yaw).multiply(solePitch.setFromAxisAngle(zAxis,pitch));
+    if (mode==='walk') {
+      target.applyQuaternion(pelvisInverse);
+      orientation.premultiply(pelvisInverse);
+    }
     const {thigh,shin,shoe} = legs[index];
     solveLimb(thigh,shin,shoe,target,pole.set(1,0,sides[index]*.055),orientation);
   }
@@ -90,43 +95,55 @@ export function createHeroRig(mode = 'walk') {
     solveLimb(shoulder,forearm,hand,target,pole.set(-.36,-1,sides[index]*.48),orientation);
   }
 
-  function poseWalk(feet, weight, activity, steering, reach, elapsed) {
+  function poseWalk(gait, steering, reach, elapsed, floor=[0,0]) {
+    const {feet,load,activity,forward,lateral,turn}=gait;
     const quiet = reduced?.matches;
     const breath = quiet ? 0 : Math.sin(elapsed*2.15)*(1-activity);
-    const motion = quiet ? .3 : 1;
-    // At double support the pelvis lowers to accommodate both extended heels.
-    const spread = Math.abs(feet[1].x-feet[0].x);
+    const motion = quiet ? .22 : 1;
     const rest = 1-activity;
-    root.position.set(.006*rest+.024*reach,heroLegReach+.089-.085*Math.min(.66,spread)*activity-.052*reach,
-      weight*.027*motion+.010*rest);
+    const counter=clamp((feet[1].x-feet[0].x)/.63,-1,1);
+    const glance=quiet ? 0 : rest*(1-reach)*Math.max(0,Math.sin(elapsed*.54-.9))**3;
+    // Lower the swing hip and rotate the pelvis toward the incoming heel.
+    // The shoulders counter-rotate; the planted soles remain world-aligned.
+    root.rotation.set(-.040*load*motion,.070*counter*motion,-.017*forward*activity*motion,'YXZ');
+    pelvisInverse.copy(root.quaternion).invert();
+    const midX=clamp((feet[0].x+feet[1].x)*.34,-.14,.14);
+    const midZ=clamp((feet[0].z+feet[1].z)*.52,-.23,.23);
+    const ground=THREE.MathUtils.lerp(floor[0],floor[1],.5+.45*load);
+    root.position.set(.006*rest+.024*reach+midX,
+      ground+heroLegReach+.078-.035*activity-.018*(1-Math.abs(load))*activity-.050*reach,
+      midZ+load*.034*motion+.010*rest+.012*lateral*activity);
     for (let i=0;i<2;i++) {
       const foot=feet[i], pitch=foot.pitch;
       const c=Math.cos(pitch), s=Math.sin(pitch), pivot=pitch>0 ? -.11 : .185;
       const sample=clamp((pitch+.5)*32/.75,0,32);
       const clearance=THREE.MathUtils.lerp(soleHeights[Math.floor(sample)],soleHeights[Math.ceil(sample)],sample%1);
-      const ankle=ankles[i].set(foot.x+pivot*(1-c)-.095*s,foot.y+clearance,foot.z);
-      const dx=ankle.x-root.position.x;
-      const dz=foot.z-root.position.z-legs[i].thigh.position.z;
-      const hipLimit=ankle.y+Math.sqrt(Math.max(0,(heroLegReach-.002)**2-dx*dx-dz*dz));
+      const roll=pivot*(1-c)-.095*s;
+      const ankle=ankles[i].set(foot.x+Math.cos(foot.yaw)*roll,foot.y+floor[i]+clearance,foot.z-Math.sin(foot.yaw)*roll);
+      const hip=offset.copy(legs[i].thigh.position).applyQuaternion(root.quaternion);
+      const dx=ankle.x-root.position.x-hip.x, dz=ankle.z-root.position.z-hip.z;
+      const hipLimit=ankle.y-hip.y+Math.sqrt(Math.max(0,(heroLegReach-.002)**2-dx*dx-dz*dz));
       root.position.y=Math.min(root.position.y,hipLimit);
     }
-    const counter = clamp((feet[1].x-feet[0].x)/.63,-1,1);
-    chest.position.y = .0028*breath;
-    chest.rotation.set(-weight*.043*motion+.017*rest,.093*counter*motion+.066*rest+.085*reach,
-      .013*rest-.042*activity-.185*reach+.004*breath);
-    head.rotation.set(weight*.021*motion-.020*rest,-.065*counter*motion-.073*rest+.19*steering,
-      -.080*reach+.025*activity+.012*rest-.006*breath);
+    chest.position.y=.0036*breath;
+    chest.rotation.set(.077*load*motion+.017*rest+.025*lateral,
+      -.153*counter*motion+.058*rest+.085*reach, .013*rest-.043*forward*activity-.185*reach+.005*breath);
+    head.rotation.set(-.035*load*motion-.017*rest,-chest.rotation.y-root.rotation.y+.13*turn+.10*steering+.105*glance,
+      -.08*reach+.039*forward*activity+.007*rest-.006*breath);
     poseHeroHead(head,blink(elapsed,quiet));
 
     for (let i=0;i<2;i++) {
       const side = sides[i], foot = feet[i], ankle = ankles[i];
-      placeFoot(i,ankle.x,ankle.y,ankle.z,foot.pitch);
-      const swing = clamp(foot.x/.31,-1,1);
+      placeFoot(i,ankle.x,ankle.y,ankle.z,foot.pitch,foot.yaw);
+      const swing = Math.tanh((foot.x-side*.022)/.32);
       const {shoulder,forearm,hand} = arms[i];
-      shoulder.rotation.set(-side*(.106+.043*activity),-side*.035,-.091-.57*swing);
-      forearm.rotation.set(0,side*.045,.215-.12*swing);
-      hand.rotation.set(-side*.025,0,-.066-.056*swing);
+      shoulder.rotation.set(-side*(.106+.035*activity+.12*Math.abs(lateral)*activity)+.032*lateral*load,
+        -side*.035+.048*lateral*activity,-.084-.63*swing);
+      forearm.rotation.set(0,side*(.055+.055*swing),.235-.19*swing+.065*Math.abs(lateral)*activity);
+      hand.rotation.set(-side*.028,side*.023*swing,-.072-.066*swing);
       const pocket = side===-1 ? rest*(1-reach) : 0;
+      const handCurl=.28+.20*activity+.16*swing+.26*pocket;
+      hand.morphTargetInfluences[0]=side===1 ? handCurl*(1-reach) : handCurl;
       if ((reach>0 && side===1) || pocket>.001) {
         const bones = [shoulder,forearm,hand];
         for (let k=0;k<3;k++) reachStart[k].copy(bones[k].quaternion);
@@ -152,11 +169,13 @@ export function createHeroRig(mode = 'walk') {
     const quiet = reduced?.matches;
     const phase = cycle.cranks.rotation.z;
     const sway = quiet ? 0 : Math.sin(phase)*effort;
+    const breath = quiet ? 0 : Math.sin(elapsed*2.05)*(.35+.65*rest);
     // Slide off the nose of the saddle and put the near foot down at a stop.
     root.position.set(-.249+.182*rest,1.174-.230*rest,sway*.008+.085*rest);
-    chest.position.x=.012;
-    chest.rotation.set(-sway*.026-.065*rest,-.023*turn,-.375-.022*effort+.205*rest);
-    head.rotation.set(sway*.013+.038*rest,.18*turn,.286-.172*rest);
+    chest.position.set(.012+.009*effort,.003*breath,0);
+    chest.rotation.set(-sway*.030-.065*rest,-.031*turn-.019*sway,
+      -.350-.047*effort+.185*rest);
+    head.rotation.set(sway*.015+.038*rest,.22*turn+.015*sway,.272+.026*effort-.158*rest-.004*breath);
     poseHeroHead(head,blink(elapsed,quiet));
     for (let i=0;i<2;i++) {
       const anchor = cycle.grips[i];
@@ -181,12 +200,16 @@ export function createHeroRig(mode = 'walk') {
     }
   }
 
-  function poseDriver(steering = 0, elapsed = 0) {
+  function poseDriver(steering = 0, elapsed = 0, speed = 0) {
     const turn = clamp(steering,-1,1), wheelAngle = turn*.43;
-    chest.position.x=.026;
-    chest.rotation.set(-turn*.025,turn*.032,.018);
-    head.rotation.set(.017*turn,.2*turn,-.035);
-    poseHeroHead(head,blink(elapsed,reduced?.matches));
+    const reverse=THREE.MathUtils.smoothstep(-speed,0,1.7);
+    const cruise=THREE.MathUtils.smoothstep(speed,0,7);
+    const quiet=reduced?.matches;
+    const breath=quiet ? 0 : Math.sin(elapsed*2.08)*(1-.6*cruise);
+    chest.position.set(.026+.008*reverse,.002*breath,0);
+    chest.rotation.set(-turn*(.018+.011*cruise),turn*.032+.050*reverse,.018+.012*cruise);
+    head.rotation.set(.017*turn,.21*turn+.24*reverse,-.035-.011*cruise-.003*breath);
+    poseHeroHead(head,blink(elapsed,quiet));
     for (let i=0;i<2;i++) {
       const side = sides[i];
       contact.set(-.002,.020,side*.192).applyAxisAngle(xAxis,wheelAngle);

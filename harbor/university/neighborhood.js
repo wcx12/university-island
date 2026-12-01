@@ -61,7 +61,7 @@ function rental(kit) {
   const { plot, box, beam, cyl, block } = kit;
   const g = plot('home');
   const sage = '#729589', tile = '#416563', mortar = '#e8c99d', brick = '#c58262';
-  box(g,0,.09,-.8,13.9,.18,7.3,'#c8b496');
+  kit.groundBox(g,0,.09,-.8,13.9,.18,7.3,'#c8b496');
   box(g,-1.15,2.38,-1.25,5.8,4.47,4.70,mortar);
   box(g,-1.15,.47,-1.24,5.94,.62,4.8,brick);
   box(g,-1.15,2.42,-1.24,5.98,.16,4.85,'#d9af80');
@@ -93,7 +93,7 @@ function rental(kit) {
   cyl(g,-2.10,.99,1.40,.065,.065,.11,'#e8b567',8).rotation.x=Math.PI/2;
   const awning=box(g,-2.42,2.56,1.43,1.83,.14,1.06,'#bd7756');
   awning.rotation.x=.13;
-  box(g,-2.42,.19,1.59,1.62,.22,.8,'#b59a83');
+  kit.groundBox(g,-2.42,.19,1.59,1.62,.22,.8,'#b59a83');
 
   // A lower adjoining brick volume, a side window and the little walled yard.
   box(g,2.59,1.24,-1.12,1.72,2.15,3.16,'#d59a77');
@@ -119,7 +119,7 @@ function barbecue(kit) {
   const { plot, box, cyl, sign, block }=kit;
   const g=plot('grill');
   const coal='#413e38', oxblood='#a54439', ember='#e97945', honey='#f7c374';
-  box(g,0,.11,-.91,14.4,.22,7.2,'#c9aa88');
+  kit.groundBox(g,0,.11,-.91,14.4,.22,7.2,'#c9aa88');
   box(g,-.45,1.97,-1.58,8.5,3.48,4.03,'#993f37');
   box(g,-.45,.52,-1.58,8.69,.62,4.18,'#72483a');
   box(g,-.45,3.83,-1.52,9.18,.36,4.61,coal);
@@ -175,7 +175,7 @@ function fishHouse(kit) {
   const { plot, box, cyl, beam, sign, block }=kit;
   const g=plot('fish');
   const sea='#347c80', indigo='#304e69', foam='#f5e7bb', ocher='#d87948';
-  box(g,0,.14,-.77,13.30,.28,7.02,'#c5ab8b');
+  kit.groundBox(g,0,.14,-.77,13.30,.28,7.02,'#c5ab8b');
   // The narrow upper story gives the corner a vertical silhouette.
   box(g,-1.04,1.88,-1.56,7.37,3.20,3.84,'#d1d8ba');
   box(g,-2.67,4.17,-1.93,3.46,1.48,2.97,'#95bcb0');
@@ -260,8 +260,8 @@ function discussionRoom(kit) {
   const {plot,box,cyl,beam,sign,block}=kit;
   const g=plot('center');
   const ocher='#c47b4d', ivory='#f1d9a5', chalk='#efdfae', green='#286054';
-  box(g,0,.11,-1.0,13.70,.22,7.27,'#ccaf87');
-  box(g,-.1,.26,-1.19,12.77,.13,6.64,'#d0a177');
+  kit.groundBox(g,0,.11,-1.0,13.70,.22,7.27,'#ccaf87');
+  kit.groundBox(g,-.1,.26,-1.19,12.77,.13,6.64,'#d0a177');
   box(g,-.1,2.23,-3.73,12.24,3.85,.30,'#cf9570');
   box(g,-5.95,2.10,-1.68,.33,3.64,4.12,'#c38c60');
   // The rear half of a folded roof leaves the chalkboard and debate visible from above.

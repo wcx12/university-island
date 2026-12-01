@@ -11,14 +11,22 @@ export function createHeroView({getRenderer, onOpen}) {
   const controls = dialog.querySelector('[data-hero-controls]');
   const still = dialog.querySelector('[data-hero-still]');
   const details = dialog.querySelector('[data-hero-detail]');
+  const playback = dialog.querySelector('[data-hero-play]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const originalSize = new THREE.Vector2(), renderSize = new THREE.Vector2();
   const focus = new THREE.Vector3(), bounds = new THREE.Box3();
-  const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3();
+  const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3(), portraitAnchor = new THREE.Vector3();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
   let renderer, owner, scene, models, car, figure, head;
   let mode = 'walk', detail = false, yaw = .63, pitch = .10, previous = 0, fullHeight = 2.4;
   let pointer = null, lastX = 0, lastY = 0;
+  let playing = false, clipTime = 0;
+
+  function setPlaying(value) {
+    playing=value;
+    previous=0;
+    playback.textContent=playing ? playback.dataset.pause : playback.dataset.play;
+  }
 
   function studio() {
     scene = new THREE.Scene();
@@ -29,29 +37,37 @@ export function createHeroView({getRenderer, onOpen}) {
     key.position.set(4.2,4.5,3.3); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
-    key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .004;
+    key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .002;
     const rim = new THREE.DirectionalLight(0xe7f0ff,1.32);
     rim.position.set(-2.2,3.5,-3.2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(140,140),
       new THREE.MeshStandardMaterial({color:0xc3cfc9,roughness:1}));
-    floor.rotation.x=-Math.PI/2; floor.position.y=-.014; floor.receiveShadow=true;
+    floor.rotation.x=-Math.PI/2; floor.position.y=-.001; floor.receiveShadow=true;
     scene.add(floor,key,rim);
     models = createTravelModels();
     scene.add(models.walk,models.bike);
   }
   function select(next) {
     mode=next;
+    clipTime=0;
     if (next === 'car' && !car) car=createCar(scene,[],()=>true,{parkX:0,parkZ:0},createHeroCockpit);
     models.walk.visible=next==='walk'; models.bike.visible=next==='bike';
     if (car) car.root.visible=next==='car';
-    if (next==='car') car.update(0);
+    if (next==='car') { car.stop(); car.update(0); }
     else models.reset(next);
     figure=next==='car' ? car.root : models[next];
     head=figure.getObjectByName('Hero head') ?? figure.getObjectByName('hero-head');
     figure.updateWorldMatrix(true,true);
     // Frame the visible figure from the road to its crown. The bind-pose
     // bounds of skinned trousers extend beyond the feet in a seated pose.
-    fullHeight = head ? bounds.setFromObject(head).max.y : 2.4;
+    fullHeight = 2.4;
+    if (head) {
+      bounds.setFromObject(head).getSize(headSize);
+      fullHeight=bounds.max.y;
+      bounds.getCenter(portraitAnchor);
+      portraitAnchor.y-=headSize.y*.32;
+      head.worldToLocal(portraitAnchor);
+    }
     if (next==='bike') fullHeight += .22; // The rider rises from a planted foot onto the saddle.
     focus.set(0,fullHeight*.50,0);
     // Stand on the driver's side of the car when switching to the cockpit.
@@ -61,16 +77,28 @@ export function createHeroView({getRenderer, onOpen}) {
       button.setAttribute('aria-pressed',String(button.dataset.heroMode===next));
     }
   }
+  function advanceClip(dt) {
+    clipTime=(clipTime+dt)%5.8;
+    if (mode==='car') {
+      car.update(dt,{left:clipTime>.8 && clipTime<1.8,right:clipTime>2.5 && clipTime<3.5});
+      return;
+    }
+    // Show a push-off, a few strides at island speed, and the full stop.
+    const pace=mode==='walk' ? 2.35 : 3.1;
+    const accel=mode==='walk' ? 17 : 3.8;
+    const braking=mode==='walk' ? 17 : 2.2;
+    const speed=Math.max(0,Math.min(pace,(clipTime-.22)*accel,(4.10-clipTime)*braking));
+    models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:clipTime<2.7});
+  }
   function render(time) {
     if (!renderer || (previous && time-previous<1000/31)) return;
-    const dt=previous ? Math.min(.065,(time-previous)/1000) : 0;
+    const dt=previous ? Math.min(.15,(time-previous)/1000) : 0;
     previous=time;
     const width=stage.clientWidth, height=stage.clientHeight;
     if (!width || !height) return;
     renderer.getSize(renderSize);
     if (width!==renderSize.x || height!==renderSize.y) renderer.setSize(width,height,false);
-    if (mode==='car') car.update(reduced.matches ? 0 : dt);
-    else models.animate(mode,reduced.matches ? 0 : dt,reduced.matches ? 0 : mode==='bike' ? 2.1 : detail ? 0 : .82);
+    if (playing && dt>0) advanceClip(dt);
     const aspect=width/height;
     const length=mode==='walk' ? .77 : mode==='bike' ? 2.69 : 3.15;
     const breadth=mode==='walk' ? .83 : mode==='bike' ? .79 : 1.52;
@@ -79,10 +107,7 @@ export function createHeroView({getRenderer, onOpen}) {
     let span=Math.max(projectedHeight*1.13,(side*length+front*breadth)*1.10/aspect);
     let target=focus;
     if (detail && head) {
-      head.updateWorldMatrix(true,true);
-      bounds.setFromObject(head).getSize(headSize);
-      bounds.getCenter(headCenter);
-      headCenter.y-=headSize.y*.32;
+      head.localToWorld(headCenter.copy(portraitAnchor));
       span=Math.max(headSize.y*2.25,headSize.z*2.1/aspect);
       target=headCenter;
     }
@@ -118,6 +143,7 @@ export function createHeroView({getRenderer, onOpen}) {
     try {
       if (!scene) studio();
       detail=portrait; details.setAttribute('aria-pressed',String(detail));
+      setPlaying(!reduced.matches);
       select('walk');
       controls.hidden=false; still.hidden=true; stage.tabIndex=0;
       stage.append(renderer.domElement);
@@ -134,6 +160,8 @@ export function createHeroView({getRenderer, onOpen}) {
     button.onclick=()=>{ yaw+=Number(button.dataset.heroTurn)*Math.PI/6; };
   }
   details.onclick=()=>{ detail=!detail; details.setAttribute('aria-pressed',String(detail)); };
+  playback.onclick=()=>setPlaying(!playing);
+  reduced.addEventListener('change',()=>{ if (dialog.open) setPlaying(!reduced.matches); });
   stage.addEventListener('pointerdown',e=>{
     if (!renderer || e.button!==0 || pointer!==null) return;
     pointer=e.pointerId; lastX=e.clientX; lastY=e.clientY;

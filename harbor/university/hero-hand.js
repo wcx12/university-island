@@ -129,7 +129,7 @@ function sculptPalm(p, color, angle) {
   }
 }
 
-function relaxed(writer) {
+function relaxed(writer, curl) {
   loft(writer, [
     section(-.003,.019,0,.029,.021), section(-.004,.003,0,.033,.022),
     section(-.004,-.013,-.001,.034,.023), section(-.003,-.030,-.002,.039,.024),
@@ -138,21 +138,25 @@ function relaxed(writer) {
   ], acrossPalm, 36, .86, sculptPalm);
   // Index, middle, ring and pinky have progressively stronger resting flexion.
   const fingers = [
-    [.031,-.052,.061,.013,.0088,.005], [.011,-.055,.067,.018,.0093,.003],
-    [-.009,-.054,.063,.023,.0091,-.002], [-.027,-.049,.054,.026,.0079,-.006]
+    [.031,-.052,.061,.52,.0088,.004], [.011,-.055,.067,.70,.0093,.002],
+    [-.009,-.054,.063,.87,.0091,-.002], [-.027,-.049,.054,.99,.0079,-.005]
   ];
-  for (const [x,y,length,curl,radius,spread] of fingers) {
-    const centers = spans.map(t => point(x + spread * t, y - length * (t - .095 * t ** 3),
-      .004 + .004 * Math.sin(Math.PI * t) - curl * t ** 1.75));
-    digit(writer, centers, radius, acrossPalm, point(0,0,1));
+  for (const [x,y,length,flex,radius,spread] of fingers) {
+    // Bend the finger along an arc so the fingertip can curl toward the
+    // palm without changing the length of the finger or flipping the nail.
+    const bend=flex+curl*.94, r=length/bend;
+    const centers=spans.map(t=>point(x+spread*t*(1-.45*curl),
+      y-r*Math.sin(bend*t), .004-r*(1-Math.cos(bend*t))));
+    const angle=bend*spans[7];
+    digit(writer,centers,radius,acrossPalm,point(0,-Math.sin(angle),Math.cos(angle)));
   }
   // Thenar pad and abducted thumb start within the palm to keep a soft web.
   loft(writer, [
     section(.013,-.014,-.009,.012,.009), section(.022,-.023,-.012,.015,.011),
     section(.030,-.033,-.014,.014,.011), section(.036,-.042,-.016,.010,.009)
   ], acrossPalm, 16);
-  const thumb = spans.map(t => point(.027 + .031*t - .006*t*t,
-    -.024 - .048*t, -.010 - .009*t - .009*t*t));
+  const thumb = spans.map(t => point(.027 + .031*t - (.006+.010*curl)*t*t,
+    -.024 - .048*t, -.010 - .009*t - (.009+.008*curl)*t*t));
   digit(writer, thumb, .0112, acrossPalm, point(.84,0,.55));
 }
 
@@ -198,8 +202,17 @@ export function createHeroHand(side, mode = 'walk') {
   const key = (grip ? 'grip' : 'relaxed') + (side < 0 ? '-z' : '+z');
   if (!hands.has(key)) {
     const writer = surfaceWriter();
-    (grip ? gripping : relaxed)(writer);
-    hands.set(key, writer.finish(side));
+    if (grip) gripping(writer);
+    else relaxed(writer,0);
+    const geometry=writer.finish(side);
+    if (!grip) {
+      const cupped=surfaceWriter();
+      relaxed(cupped,1);
+      const pose=cupped.finish(side);
+      geometry.morphAttributes.position=[pose.attributes.position];
+      geometry.morphAttributes.normal=[pose.attributes.normal];
+    }
+    hands.set(key,geometry);
   }
   const hand = new Mesh(hands.get(key), material);
   hand.name = 'hero-hand-' + key;

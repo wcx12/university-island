@@ -202,7 +202,7 @@ export function createHeroCockpit(chassis) {
       // The seven marks span 0–36 km/h; reverse reads road speed too.
       speedNeedle.rotation.x=firstMark+markSpacing*6*THREE.MathUtils.clamp(Math.abs(speed)/10,0,1);
       elapsed+=Math.min(dt,.15);
-      if (driver.root.visible) driver.poseDriver(steering,elapsed);
+      if (driver.root.visible) driver.poseDriver(steering,elapsed,speed);
     },
     setOccupied(occupied) {
       driver.root.visible=occupied;

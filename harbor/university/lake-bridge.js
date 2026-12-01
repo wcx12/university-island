@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function addLakeBridge({ group, box, beam, cylinder, obstacles }) {
+export function addLakeBridge({ group, box, groundBox, beam, cylinder, obstacles }) {
   const bridge = group();
   bridge.position.set(33.9, 0, -71);
   const span = 5.5, halfDeck = 1.08;
@@ -41,7 +41,7 @@ export function addLakeBridge({ group, box, beam, cylinder, obstacles }) {
   }
   for (let i = 0; i < 25; i++) {
     const x = -span + 2 * span * (i + .5) / 25;
-    box(bridge, x, deck(x) + .03, 0, 2 * span / 25, .13, 2.27, stones[i % 3]);
+    groundBox(bridge, x, deck(x) + .03, 0, 2 * span / 25, .13, 2.27, stones[i % 3]);
   }
   for (const side of [-1, 1]) {
     const z = side * .99;
@@ -63,7 +63,7 @@ export function addLakeBridge({ group, box, beam, cylinder, obstacles }) {
   pavilion.position.set(41.8, 0, -72.2);
   const timber = '#975943', roof = '#506c68';
   for (const [y, w, h, color] of [[.12, 3.14, .24, '#c5c1a8'], [.30, 2.97, .12, '#e2d9bd']]) {
-    box(pavilion, 0, y, 0, w, h, w, color);
+    groundBox(pavilion, 0, y, 0, w, h, w, color);
   }
   for (const x of [-1.13, 1.13]) {
     for (const z of [-1.13, 1.13]) {

@@ -4,7 +4,7 @@
 
 [进入大学岛](https://wcx12.github.io/university-island/zh/) · [English](https://wcx12.github.io/university-island/) · [和狼二夏聊聊](https://wcx12.github.io/university-island/zh/#lang-er-xia) · [TF-VPR 看图找地点](https://wcx12.github.io/university-island/zh/#photo-hunt)
 
-[近看主角](https://wcx12.github.io/university-island/zh/#protagonist)可以旋转视角，查看步行、骑行和驾驶时的主角模型。
+[近看主角](https://wcx12.github.io/university-island/zh/#protagonist)可以切换步行、骑行和驾驶。点「暂停动作」能定格在某一步，拖动模型可以从侧面看鞋底落地，也可以切到特写看脸。
 
 [打开 sun123zxy 的名片](https://wcx12.github.io/university-island/zh/#sun123zxy)可以与他自由对话、访问他的 GitHub。[去九莲牌桌](https://wcx12.github.io/university-island/zh/#play-sun123zxy)可以在学习与创新中心东侧和他一起摸牌。先从一万到九万任挑一张，再换掉手里的一张五万，试试哪几张还能和。坐在牌桌边聊天时，他能看到你正在试的那手牌。
 

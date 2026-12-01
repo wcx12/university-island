@@ -14,6 +14,7 @@ import { addAcademics } from './academics.js';
 import { createWolfModel } from './wolf-model.js';
 import { createWolfBehavior } from './wolf-behavior.js';
 import { createCampusTraveler } from './mobility.js';
+import { createCampusGround } from './ground.js';
 import { createBumperRide } from './bumper-ride.js';
 import { createSecondPersonCamera } from './second-person-camera.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
@@ -25,17 +26,19 @@ import { createHeroView } from './hero-view.js';
 import { sunTableObstacles } from './sun-table.js';
 
 const appearance = locateWolf(stops);
-let companion;
+let companion, ground;
 
 function buildWorld(scene) {
-  const world = buildTerrain(scene, { geography, stops, addScenery, campus: true,
-    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48) });
+  ground = createCampusGround();
+  const world = buildTerrain(scene, { geography, stops, addScenery, campus: true, ground,
+    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles());
   const model = createWolfModel(scene, appearance);
   companion = createWolfBehavior({model, appearance, stops, geography, obstacles:world.obstacles});
   return {...world, companion, setEyeLevelSky:createObserverSky(scene)};
 }
 
-startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createTraveler:createCampusTraveler, campus: true,
+startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera,
+  createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt), campus: true,
   createEncounter: options => createWolfEncounter(appearance, {...options, getBehavior:() => options.canDrive() ? companion : null}),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });

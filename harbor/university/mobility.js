@@ -17,7 +17,7 @@ function turnAngle(from, to) {
   return Math.atan2(Math.sin(to-from), Math.cos(to-from));
 }
 
-export function createCampusTraveler(scene, obstacles, onLand, start) {
+export function createCampusTraveler(scene, obstacles, onLand, start, heightAt = () => .13) {
   const car = createCar(scene, obstacles, onLand, start, createHeroCockpit);
   const root = car.root;
   const bodywork = new Group();
@@ -31,12 +31,34 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
   let mode = 'car', speed = 0, steering = 0;
   let forwardStride = 0, sideStride = 0;
   let reach = null;
+  let groundCos = 1, groundSin = 0;
+
+  function floorOffset(localX,localZ) {
+    const {x,y,z} = root.position;
+    return heightAt(x + groundCos*localX + groundSin*localZ, z - groundSin*localX + groundCos*localZ) - y;
+  }
+  function followGround() {
+    if (mode === 'car') return;
+    groundCos = Math.cos(root.rotation.y);
+    groundSin = Math.sin(root.rotation.y);
+    const p = root.position;
+    if (mode === 'walk') {
+      p.y = heightAt(p.x,p.z);
+      return;
+    }
+    const [rear,front] = models.bikeAxles;
+    const rearY = heightAt(p.x+groundCos*rear,p.z-groundSin*rear);
+    const frontY = heightAt(p.x+groundCos*front,p.z-groundSin*front);
+    const slope = (frontY-rearY)/(front-rear);
+    models.bike.rotation.z = Math.atan(slope);
+    p.y = rearY - rear*slope;
+  }
 
   function stop() {
     reach = null;
     speed = steering = forwardStride = sideStride = 0;
     car.stop();
-    if (mode !== 'car') models.animate(mode, 0, 0, 0);
+    if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
   }
   function touchesParkedCar(x,z,yaw,footprint) {
     if (bodywork.parent !== parkedCar) return false;
@@ -87,8 +109,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
       if (side) [x,z] = side;
     }
     car.reset(x,z,yaw);
+    followGround();
     stop();
-    models?.reset(mode);
+    models?.reset(mode,{dx:0,dz:0,yaw:0,floorOffset});
   }
   function setMode(next) {
     if (mode === next) return true;
@@ -126,7 +149,10 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     const yaw=input.firstPersonHeading, position=root.position;
     const forward=Number(Boolean(input.forward))-Number(Boolean(input.back));
     const right=Number(Boolean(input.right))-Number(Boolean(input.left));
-    const pace=input.brake ? 0 : topSpeed.walk/Math.max(1,Math.hypot(forward,right));
+    const magnitude=Math.max(1,Math.hypot(forward,right));
+    const unitForward=forward/magnitude, unitSide=right/magnitude;
+    const directionPace=1-.28*unitSide**2-.16*Math.max(-unitForward,0)**2;
+    const pace=input.brake ? 0 : topSpeed.walk*directionPace/magnitude;
     forwardStride=approach(forwardStride,forward*pace,17*dt);
     sideStride=approach(sideStride,right*pace,17*dt);
     const c=Math.cos(yaw), s=Math.sin(yaw);
@@ -201,7 +227,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
         const phase = Math.max(0,reach.elapsed-reach.turnTime);
         const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
           Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
-        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(root.rotation.y,oldYaw)});
+        followGround();
+        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),floorOffset});
         if (phase >= .63) reach = null;
         return;
       }
@@ -215,8 +242,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start) {
     }
     const dx=root.position.x-oldX, dz=root.position.z-oldZ, yaw=root.rotation.y;
     const c=Math.cos(yaw), s=Math.sin(yaw);
+    followGround();
     models.animate(mode,dt,speed,steering,0,{
-      dx:c*dx-s*dz, dz:s*dx+c*dz, yaw:turnAngle(yaw,oldYaw),
+      dx:c*dx-s*dz, dz:s*dx+c*dz, yaw:turnAngle(oldYaw,yaw), floorOffset,
       pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),
     });
   }

@@ -36,8 +36,8 @@ function addLibrary(kit) {
   const g = plot('library');
   const brick = '#b35f43', red = '#984e39', cream = '#f5ddb0', sand = '#c9a57d';
   const roof = '#457968', brass = '#e6ad55', ink = '#284c50', glass = '#478084';
-  box(g,-.4,.13,-.88,14.4,.26,7.15,'#bd9c78');
-  box(g,-.4,.29,-1.13,14.1,.16,6.57,'#e8cea4');
+  kit.groundBox(g,-.4,.13,-.88,14.4,.26,7.15,'#bd9c78');
+  kit.groundBox(g,-.4,.29,-1.13,14.1,.16,6.57,'#e8cea4');
   box(g,-.8,2.32,-2.20,12.60,3.92,4.46,brick);
   box(g,-.8,.69,-2.20,12.78,.68,4.55,sand);
   box(g,-.8,4.2,-2.18,12.94,.20,4.63,cream);
@@ -101,7 +101,7 @@ function addLibrary(kit) {
   hipRoof(kit,g,entry,3.01,.91,3.14,1.89,.48,roof);
   sign(g,'图 书 馆',entry,4.59,.474,2.48,.65,'#ffebbc',ink);
   for(const [y,z,w] of [[.12,2.57,3.87],[.23,2.18,3.56],[.35,1.85,3.35]]) {
-    box(g,entry,y,z,w,.15,.67,sand);
+    kit.groundBox(g,entry,y,z,w,.15,.67,sand);
   }
   // A pushcart and a book drop make the larger facade readable close up.
   box(g,3.05,.84,1.72,.88,1.12,.75,roof);
@@ -127,8 +127,8 @@ function addTeaching(kit) {
   const peach = '#ef9864', mint = '#8bcabc';
   // A single classroom block. The projecting stairwell contains the front
   // door, with one piece of coursework displayed on either side of the steps.
-  box(hall,0,.12,-.69,14.45,.24,7.02,'#c3aa87');
-  box(hall,0,.29,-.74,14.06,.12,6.75,'#e5d0a7');
+  kit.groundBox(hall,0,.12,-.69,14.45,.24,7.02,'#c3aa87');
+  kit.groundBox(hall,0,.29,-.74,14.06,.12,6.75,'#e5d0a7');
   box(hall,0,2.80,-2.34,13.06,4.9,4.20,brick);
   box(hall,0,.57,-2.34,13.23,.44,4.27,frame);
   for (const y of [3.03,5.12]) box(hall,0,y,-2.34,13.32,.16,4.42,cream);
@@ -159,7 +159,7 @@ function addTeaching(kit) {
   box(hall,0,3.21,1.08,3.44,.19,1.57,slate);
   sign(hall,'教 学 楼',0,4.70,.80,2.83,.72,cream,ink);
   for (const [y,z,w] of [[.42,1.56,2.87],[.29,1.95,3.13],[.18,2.32,3.37]]) {
-    box(hall,0,y,z,w,.16,.55,frame);
+    kit.groundBox(hall,0,y,z,w,.16,.55,frame);
   }
   // A graph model and the two-moons chalk sketch sit in the same forecourt.
   box(hall,-4.58,.51,1.23,2.56,.33,1.48,frame);
@@ -193,9 +193,9 @@ function addStudio(kit) {
   const glaze = '#8cbbb4', floor = '#cfab83', mint = '#70d1bf', amber = '#f6a363';
   // An open-front workshop with a continuous sawtooth roof. Its rear canopy
   // leaves the workbench and the two paper displays visible from above.
-  box(shop,0,.12,-1.0,14.92,.24,7.06,'#b99f80');
-  box(shop,0,.31,-1.03,14.51,.15,6.73,cream);
-  box(shop,0,.48,-1.24,14.01,.22,5.93,floor);
+  kit.groundBox(shop,0,.12,-1.0,14.92,.24,7.06,'#b99f80');
+  kit.groundBox(shop,0,.31,-1.03,14.51,.15,6.73,cream);
+  kit.groundBox(shop,0,.48,-1.24,14.01,.22,5.93,floor);
   box(shop,0,2.65,-3.98,14.01,4.26,.40,copper);
   for (const x of [-6.76,6.76]) {
     box(shop,x,2.65,-2.82,.43,4.26,2.53,copper);

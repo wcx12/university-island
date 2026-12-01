@@ -19,7 +19,7 @@ function seededRandom(seed) {
   };
 }
 
-export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery, addScenicSites, campus = false }) {
+export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery, addScenicSites, campus = false, ground }) {
   const { routes, bridges, landContours, canDriveOnLand, isLand, roadDistance, lookouts, hills } = geography;
   const root=new THREE.Group();
   root.name=campus ? 'University Island' : 'Research coast';
@@ -84,6 +84,16 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     m.rotation.x=-Math.PI/2;m.castShadow=false;
     return m;
   }
+  function groundPolygon(...args) {
+    const mesh = polygon(...args);
+    ground?.add(mesh);
+    return mesh;
+  }
+  function groundBox(...args) {
+    const mesh = box(...args);
+    ground?.add(mesh);
+    return mesh;
+  }
   function stone(x,y,z,w,h,d,color,angle=random()*6) {
     const m=meshPart(root,stones,color,x,y,z);
     m.rotation.y=angle; m.scale.set(w,h,d);return m;
@@ -128,8 +138,8 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
       const face=stripMesh(vertices,indices,layers[i-1],true);
       face.material.side=THREE.DoubleSide;
     }
-    polygon(root,contour,-.024,'#e0c79d');
-    polygon(root,offsetCoast(contour,-1.25),-.013,(campus ? '#a9bf86' : ['#adc285','#c4c797','#c0b491','#bacb8b'][index%4]));
+    groundPolygon(root,contour,-.024,'#e0c79d');
+    groundPolygon(root,offsetCoast(contour,-1.25),-.013,(campus ? '#a9bf86' : ['#adc285','#c4c797','#c0b491','#bacb8b'][index%4]));
     const waterline=offsetCoast(contour,2.35);
     for(let i=0;i<waterline.length;i+=2) {
       const [x,z]=waterline[i], [nx,nz]=waterline[(i+1)%waterline.length];
@@ -151,6 +161,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     });
     const mesh=stripMesh(vertices,indices,color);
     mesh.material.side=THREE.DoubleSide;
+    ground?.add(mesh);
   }
   const paved=campus ? '#778783' : '#687e78', gravel='#cda67b', cream='#efe0b0';
   for(const [i,route] of routes.entries()) {
@@ -209,7 +220,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   stationPlots.forEach(([x,z],i)=>{
     if (stops[i].apron === false) return;
     const r=campus ? 8.8 : 7.3, back=z-(campus ? 5.5 : 4.7),front=z+4.7;
-    polygon(root,[[x-r+1,back],[x+r-2,back-.7],[x+r,back+1],[x+r,front-1],[x+r-1,front],
+    groundPolygon(root,[[x-r+1,back],[x+r-2,back-.7],[x+r,back+1],[x+r,front-1],[x+r-1,front],
       [x-r+.75,front],[x-r,front-.6],[x-r,back+1]],.002,apronColors[i%apronColors.length]);
   });
 
@@ -219,7 +230,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     if(scenicSites.some(([sx,sz])=>Math.abs(x-sx)<6.2+r && Math.abs(z-sz)<4+r)) return false;
     return roadDistance(x,z)>r+2.78;
   }
-  const animateScenery=addScenery({root,group,box,cylinder,beam,stone,polygon,shadow,random,
+  const animateScenery=addScenery({root,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,
     obstacles,isLand,isClear,landContours,lookouts,hills,roadDistance,routes});
   // Low crests in the outer water avoid overloading the coast with an even grid.
   const ripple=new THREE.MeshBasicMaterial({color:'#a6dacf'});

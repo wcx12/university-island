@@ -15,6 +15,7 @@
 .hero-controls { justify-content:space-between; gap:.45rem; padding:.65rem .9rem; }
 .hero-modes { gap:2px; }
 .hero-orbit { gap:2px; }
+.hero-orbit [data-hero-play] { min-width:4.4em; }
 .hero-modes button,.hero-orbit button { min-height:42px; min-width:38px; border-radius:7px; }
 #hero-dialog .hero-modes button { display:flex; align-items:center; gap:.3em; padding:0 .65rem; font-size:.9rem; }
 .hero-modes svg { width:18px; height:18px; }
