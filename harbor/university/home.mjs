@@ -1,5 +1,6 @@
 import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
+import { elevenDirectoryCard, elevenDialog } from './eleven-markup.mjs';
 import { profileEditions, stops, worksById } from './content.js';
 
 export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
@@ -110,6 +111,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <a class="resident-card hero-directory-card" href="#protagonist-portrait" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/hero-preview.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Chenxu Wang','王晨旭')}</b><small>${t('View the protagonist','近看主角')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/lang-er-xia.jpg" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/sun123zxy.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      ${elevenDirectoryCard({lang,base,revision})}
       <noscript><p id="sun123zxy">${t('Xingyu Zhong studies algebra, combinatorics and formal mathematics.','钟星宇喜欢代数、组合和数学形式化。')} <a href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p></noscript>
       <noscript><p id="lang-er-xia">${t('Lang Erxia is a friend and neighbour who studies spectral graph theory in the library and talks maths at the Innovation Center on Friday evenings.','狼二夏是住在小窝附近的朋友，喜欢在图书馆学谱图理论，周五晚上常在创新中心给同学讲题。')}</p></noscript>
     </div>
@@ -144,6 +146,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <footer class="sun-sources"><a href="https://arxiv.org/abs/2611.06944" target="_blank" rel="noopener noreferrer">${t('Read Beyond Nine Gates','读《Beyond Nine Gates》原论文')} ↗</a><a href="https://sun123zxy.github.io/ninegates-viz/" target="_blank" rel="noopener noreferrer">${t('Authors’ interactive explorer','作者的交互演示')} ↗</a></footer>
   </div>
 </dialog>
+${elevenDialog({lang,base,revision})}
 <script src="${base}assets/harbor/university.js${revision}" defer></script>
 </body></html>`;
 }

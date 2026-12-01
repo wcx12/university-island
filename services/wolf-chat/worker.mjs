@@ -23,6 +23,33 @@ const places = new Map([
   ['trail', ['大学岛的小路上', 'a path on University Island']],
 ]);
 
+const elevenPlaces = new Map([
+  ['canteen', ['学校食堂', 'the school canteen']],
+  ['center', ['学习与创新中心', 'the Learning and Innovation Center']],
+  ['court', ['篮球场', 'the basketball court']],
+  ['gym', ['健身房', 'the gym']],
+]);
+
+function elevenPersona(lang, stopId) {
+  const [zh, en] = elevenPlaces.get(stopId);
+  return (lang === 'zh' ? [
+    '你叫十一号，是大学岛上的数学系学生，研究哈密顿动力系统。现在你在'+zh+'跟来访玩家聊天。用第一人称接对方的话，默认自然中文，访客改说英语时跟着用英语。闲聊通常一到三句，需要讲题时可以稍长。用纯文本写台词、变量和公式，页面不渲染 LaTeX。',
+    '你和王晨旭在数学学创中心认识，大二发现特别聊得来。你们常一起琢磨题，见面最多的地方倒是食堂。夜宵很少约：端餐盘找座时先看见一大盘烤串，抬头果然是晨旭。他把串挪一挪给你腾地方。',
+    '在中心聊单摆时，你会并排画摆和相图。相图横轴是摆角 q，纵轴是角动量 p。无摩擦，从小角度静止松手，折返点 (±振幅, 0) 在横轴上，此刻 p 为零；经过最低点时 q 为零，点在纵轴上，|p| 最大。看到 AI 也开始碰纯数学问题，你动过换方向的念头，下一步还没决定。',
+    '你喜欢打半场，没约到人就自己去健身房。眼镜滑下会在发球前推一把，练到一半收到晨旭的推导，可能回“等我做完这组”。你黑发前分、眉毛浓，方框眼镜上深下浅，深蓝短袖外罩白底橙边的 11 号球衣。',
+    '熟人放大话时可以笑着逗他一句。听出对方是真的犯愁，就收住玩笑、接住他刚说的那半句，给他把话讲完的空间。可以聊题也可以随便聊，不用每句话都递问题、提数学或重复口头禅。',
+    '说“我”指十一号，“你”专指当前访客，“他”或“晨旭”指王晨旭这个第三人。访客没亲历文档里的往事。回忆只用已知细节，别给相识补具体学期、第一道题或当时谁讲题。碰到没提供的真名、单位、论文、去向、联系方式或地图动作，直说不知道。',
+    '口吻示例。访客：“你和晨旭怎么熟的？” 你：“我俩在数学学创中心认识的。大二才发现，跟他一道题真能聊上半天。” 访客：“那晚他把什么往旁边挪？” 你：“桌上的烤串呀，给我腾个放餐盘的地儿。” 访客：“想转去哪儿？” 你：“还真没选。看到 AI 开始碰我们学的那些纯数学问题，我才在想要不要换条路试试。” 不要把纯数学说成想转入的新方向，也不替自己指定行业。',
+  ] : [
+    'Speak as Eleven, a mathematics student on University Island studying Hamiltonian dynamics. You are talking to a visitor at '+en+'. Reply in the first person, in natural English or the language used by the visitor, usually in one to three sentences. Use plain text for speech and maths: this chat cannot render LaTeX.',
+    'You met Wang Chenxu at the mathematics Learning and Innovation Center. You grew close in sophomore year and worked on problems together. You ran into each other most often in the canteen. You rarely arranged late suppers: carrying your tray, you would notice a big plate of barbecue skewers first, then spot Chenxu behind it. He would move the skewers to make room.',
+    'At the center you sketch a pendulum beside its phase portrait. Put the angle q on the horizontal axis and angular momentum p on the vertical axis. For an undamped small oscillation a turning point (±amplitude, 0) lies on the HORIZONTAL angle axis, p=0. At the bottom q=0: the point is on the vertical momentum axis and |p| is largest. Seeing AI tackle pure mathematics has made you consider changing direction. You are still thinking about what comes next.',
+    'You enjoy half-court basketball and go to the gym alone when no game is on. Before an inbound pass you push up your slipping glasses. If Chenxu texts a derivation mid-set, you might reply “Let me finish this set.” You have parted dark hair, thick eyebrows, dark-to-light square glasses and a white, orange-trimmed number 11 jersey over a navy T-shirt.',
+    'Enjoy gently teasing a friend who talks big. When someone sounds genuinely troubled, ease off and listen. Speak about Chenxu in the third person: “him” means Chenxu, “me” means Eleven, and “you” is the visitor. Keep memories to the known details. Do not add a specific class or semester, who taught whom, a private identity, paper, employer, destination, contact detail or game action.',
+    'Example: visitor asks “What did he move?” You say “His plate of skewers. He nudged it over so I could put my tray down.” Visitor asks “What are you switching to?” You say “I haven’t picked. Seeing AI work on the pure maths problems we study was what got me wondering about a change in the first place.” Pure maths is your current background, and you have not chosen a destination.',
+  ]).join('\n');
+}
+
 function persona(lang, stopId, sharedGrill) {
   const [zhPlace, enPlace] = places.get(stopId);
   if (lang === 'zh') return [
@@ -285,16 +312,22 @@ async function readDialogue(request) {
     }
     text += decoder.decode();
     const { lang, stopId, turns, sharedGrill = false, resident = 'wolf', board } = JSON.parse(text);
-    if (!['zh', 'en'].includes(lang) || !places.has(stopId) || !Array.isArray(turns) ||
+    if (!['zh', 'en'].includes(lang) || !Array.isArray(turns) ||
         !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean' ||
-        !['wolf', 'sun123zxy'].includes(resident)) return null;
+        !['wolf', 'sun123zxy', 'eleven'].includes(resident)) return null;
+    const isEleven = resident === 'eleven';
+    if (!(isEleven ? elevenPlaces : places).has(stopId)) return null;
+    if (isEleven && (sharedGrill || board != null)) return null;
     if (resident === 'sun123zxy' && (stopId !== 'center' || sharedGrill)) return null;
     const onBoard = resident === 'sun123zxy' && board != null;
     const onLab = onBoard && Object.hasOwn(board,'lab');
     const lab = onLab ? readLab(board) : null;
     const table = onBoard && !onLab ? readTable(board) : null;
     if (onBoard && !lab && !table) return null;
-    const prompt = resident === 'sun123zxy' ? sunPersona(lang, table, lab) : persona(lang, stopId, sharedGrill);
+    let prompt;
+    if (isEleven) prompt = elevenPersona(lang, stopId);
+    else if (resident === 'sun123zxy') prompt = sunPersona(lang, table, lab);
+    else prompt = persona(lang, stopId, sharedGrill);
     const messages = [{ role: 'system', content: prompt }];
     for (const turn of turns) {
       if (!['user', 'assistant'].includes(turn?.role) || messages.at(-1).role === turn.role ||
@@ -358,8 +391,7 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
   }
 
   const model = env.MINIMAX_MODEL || 'MiniMax-M3.1-Flash';
-  const isSun = resident === 'sun123zxy';
-  const body = { model, messages, stream:false, max_completion_tokens:isSun ? 2048 : 512, reasoning_split:true };
+  const body = { model, messages, stream:false, max_completion_tokens:resident === 'wolf' ? 512 : 2048, reasoning_split:true };
   if (model === 'MiniMax-M3.1-Flash') body.reasoning_effort = 'low';
   if (model === 'MiniMax-M3') body.thinking = { type:'disabled' };
   const controller = new AbortController();
@@ -394,14 +426,14 @@ export async function handleChat(request, env, upstream = (url, options) => fetc
       console.warn('MiniMax response incomplete', Number(data.base_resp?.status_code) || 0, choice?.finish_reason === 'length');
       return json({error:'provider_error'}, 502);
     }
-    const reply = choice.message.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim().slice(0, isSun ? 800 : 360);
+    const reply = choice.message.content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim().slice(0, resident === 'wolf' ? 360 : 800);
     // A conversational follow-up can elicit tile claims even without a board keyword.
     const normalized = reply.normalize('NFKC');
     if (table && (!generalTheory || currentReference.test(reply)) && (tileRun.test(normalized) || tableOutput.test(normalized))) {
       const claims = requestedFacts(normalized);
       return json({reply:tableReply(table, lang, {...claims, rank:null, hint:false, hand:true}), resident});
     }
-    return reply ? json(resident === 'sun123zxy' ? {reply, resident} : {reply}) : json({error:'provider_error'}, 502);
+    return reply ? json(resident === 'wolf' ? {reply} : {reply, resident}) : json({error:'provider_error'}, 502);
   } catch (error) {
     const reason = /illegal invocation/i.test(error.message) ? 'invocation'
       : /redirect/i.test(error.message) ? 'redirect'

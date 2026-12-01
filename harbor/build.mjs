@@ -29,10 +29,10 @@ await build({
 // map, interaction dock and touch controls become visible in the same paint.
 const campusStyles = ['coast', 'exhibits', 'university', 'university-exhibits', 'university-rooms',
   'university-guidance', 'photo-hunt', 'wolf-dialogue', 'mobility', 'lake-observation',
-  'discussion-table', 'field-activities', 'grill-ticket', 'sun-resident', 'hero-view'];
+  'discussion-table', 'field-activities', 'grill-ticket', 'sun-resident', 'hero-view', 'eleven-resident', 'eleven-pendulum'];
 const styles = await Promise.all(campusStyles.map(name => readFile(path.join(assets,name+'.css'),'utf8')));
 await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
-const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'wolf-turntable.webp'];
+const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'wolf-turntable.webp', 'eleven-portrait.webp'];
 const version = createHash('sha256');
 for (const content of await Promise.all(versionedAssets.map(name => readFile(path.join(assets, name))))) version.update(content);
 const chatVersion = version.digest('hex').slice(0, 12);

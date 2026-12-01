@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -43,8 +43,9 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   });
   const tableResident = createSunResident?.({...encounterOptions, goPlay:startAtSunTable,
     getBoard:() => field?.getSunBoard() ?? null});
+  const elevenResident = createElevenResident?.({...encounterOptions, goToEleven:startAtEleven});
   const heroView = createHeroView?.({...encounterOptions, getRenderer:() => car && renderer});
-  function talking() { return resident?.isOpen() || tableResident?.isOpen() || heroView?.isOpen(); }
+  function talking() { return resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
   let context, oscillator, gain;
   let sound = false;
   function driveLabel(atHome) {
@@ -108,6 +109,11 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       meet.type='button'; meet.onclick=()=>startAtSunTable();
       exhibit.append(meet);
     }
+    if (elevenResident && stop.id === 'center') {
+      const meet = el('a','wolf-stop-link',t('Draw a pendulum with Eleven','和十一号一起画单摆'));
+      meet.href = car ? '#meet-eleven-center' : '#eleven-pendulum';
+      exhibit.append(meet);
+    }
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
     const selectedTab = workId && body.querySelector('[role="tab"][aria-selected="true"]');
@@ -148,6 +154,29 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (mode==='research') field.walkToSunLab();
     else field.walkToSun();
   }
+  function startAtEleven(place='canteen') {
+    if (panel.open) panel.close();
+    if (!car || !field) {
+      elevenResident?.open({place,view:place==='center' ? 'pendulum' : 'chat'});
+      return;
+    }
+    elevenResident.close();
+    const centerStop=stops.find(stop=>stop.id==='center');
+    const onFootNearby=driving && car.mode==='walk' &&
+      Math.hypot(car.root.position.x-centerStop.parkX,car.root.position.z-centerStop.parkZ)<26;
+    if (onFootNearby) {
+      activities.reset();
+      if (field.walkToEleven(place)) {
+        stage.scrollIntoView({block:'center',behavior:'instant'});
+        return;
+      }
+    }
+    startAt(centerStop);
+    changeTransport('walk');
+    if (!field.walkToEleven(place)) {
+      $('#status').textContent=t('Approach the marked spot on foot to meet Eleven.','步行走到地点标记旁，可以约十一号过来。');
+    }
+  }
   function selectCamera(next, walkOnEntry=false) {
     if (!car || (next==='first' && !firstView) || (next==='second' && !eyeView)) return;
     if (next!=='third') {
@@ -177,11 +206,18 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     selectCamera(view===cameraPreference?'third':view);
   });
   function readHash() {
+    const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
     if (location.hash === '#first-person' && campus) selectCamera('first',true);
     else if (location.hash === '#second-person' && campus) selectCamera('second',true);
     else if (location.hash === '#bumper-ride' && campus) startBumperRide();
     else if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
     else if (location.hash === '#sun123zxy') tableResident?.open();
+    else if (location.hash === '#eleven' || location.hash === '#eleven-pendulum') {
+      if (panel.open) panel.close();
+      const drawing=location.hash==='#eleven-pendulum';
+      elevenResident?.open({place:drawing ? 'center' : field?.getElevenPlace() ?? 'canteen',view:drawing ? 'pendulum' : 'chat'});
+    }
+    else if (meeting && elevenResident) startAtEleven(meeting[1]);
     else if (location.hash === '#nine-gates-lab' && tableResident) startAtSunTable('research');
     else if (location.hash === '#play-sun123zxy' && tableResident) startAtSunTable();
     else if (location.hash === '#lang-er-xia') resident?.open();
@@ -220,6 +256,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
+      if (elevenResident?.isOpen() && !['#eleven','#eleven-pendulum'].includes(location.hash)) elevenResident.close();
       const previousHash = new URL(event.oldURL).hash;
       // Returning to the unqualified island link restores the map. Other
       // campus links can open activities while preserving the selected eyes.
@@ -516,6 +553,16 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     function drawPosition() {
       map.drawImage(baseMap,0,0);
       activities?.drawMap(map,xs,zs);
+      if (field?.elevenPosition) {
+        const {x,z}=field.elevenPosition;
+        const px=xs(x), pz=zs(z);
+        map.save();
+        map.fillStyle='#ef9042'; map.strokeStyle='#492d21'; map.lineWidth=1;
+        map.beginPath(); map.arc(px,pz,3.3,0,Math.PI*2); map.fill(); map.stroke();
+        map.beginPath(); map.moveTo(px-3,pz); map.lineTo(px+3,pz);
+        map.moveTo(px,pz-3); map.quadraticCurveTo(px-1.6,pz,px,pz+3); map.stroke();
+        map.restore();
+      }
       if (world.companion) {
         const wolf = world.companion.position;
         map.save();
@@ -539,7 +586,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       clearInput,
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,
-      openSun:() => tableResident?.open({atTable:true})});
+      openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     bumperRide=createBumperRide?.({stage,lang,geography,world,scene,field,traveler:car,replay:startBumperRide});
     const tableCard=stage.querySelector('.field-card');
     let cardWidth=0, cardHeight=0, tableShiftX=0, tableShiftY=0;

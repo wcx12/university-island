@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, routes } from './geography.js';
 import { addNorthLake } from './lake.js';
+import { elevenPlacesReserve } from './eleven-places.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
 // around the lecture rooms are silver-green, and pines shelter the headlands.
@@ -62,7 +63,7 @@ export function addScenery(kit) {
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return !nearNorthLake(x, z, r + 2.1) && isClear(x, z, r) &&
+    return !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }

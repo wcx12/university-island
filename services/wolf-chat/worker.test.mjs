@@ -265,6 +265,37 @@ test('maps MiniMax throttling to HTTP 429 and forwards its retry header if provi
   }
 });
 
+test('Eleven speaks in his own scene with the supplied conversation in either language', async () => {
+  const turns = [
+    {role:'user',content:'成立什么条件？'},
+    {role:'assistant',content:'先把摩擦忽略掉。'},
+    {role:'user',content:'你说的那幅图呢？'},
+  ];
+  for (const [stopId, zh, en] of [
+    ['center','学习与创新中心','Learning and Innovation Center'], ['canteen','学校食堂','school canteen'],
+    ['court','篮球场','basketball court'], ['gym','健身房','the gym'],
+  ]) {
+    for (const [lang, name, subject, place] of [['zh','十一号','哈密顿',zh], ['en','Eleven','Hamiltonian',en]]) {
+      const response = await handleChat(post({lang, resident:'eleven', stopId, turns}), environment, (_url, options) => {
+        const {messages} = JSON.parse(options.body);
+        const [opening] = messages[0].content.split('\n');
+        for (const expected of [name, subject, place]) assert.ok(opening.includes(expected));
+        assert.doesNotMatch(messages[0].content, /狼二夏|Lang Erxia|sun123zxy|Mahjong/);
+        assert.deepEqual(messages.slice(1), turns);
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'OK'}}]});
+      });
+      assert.deepEqual(await response.json(), {resident:'eleven',reply:'OK'});
+    }
+  }
+  for (const invalid of [
+    {resident:'eleven',stopId:'grill'}, {resident:'eleven',stopId:'center',sharedGrill:true},
+    {resident:'eleven',stopId:'center',board:{roundId:'classic',draw:1}}, {resident:'wolf',stopId:'canteen'},
+  ]) {
+    const response = await handleChat(post({...dialogue,...invalid}),environment,()=>assert.fail('Invalid resident context'));
+    assert.equal(response.status,400);
+  }
+});
+
 test('keeps provider failure details out of the reply', async () => {
   const err = await handleChat(post(),environment,() => Response.json({error:'test-only-credential'},{status:401}));
   assert.deepEqual(await err.json(), {error:'provider_error'});

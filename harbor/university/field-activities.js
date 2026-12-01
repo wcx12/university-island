@@ -5,6 +5,7 @@ import { createWorldChalk } from './world-chalk.js';
 import { createWorldKeepsakes } from './world-keepsakes.js';
 import { createWorldTeaching } from './world-teaching.js';
 import { createSunTable, sunTablePlot } from './sun-table.js';
+import { createElevenScene } from './eleven-scene.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -18,7 +19,8 @@ export function createFieldActivities(ctx) {
   const t = (en,zh) => lang === 'zh' ? zh : en;
   const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
-  systems.push(sunTable);
+  const eleven=createElevenScene(ctx);
+  systems.push(sunTable,eleven);
   const layer = element('div','field-pins',stage);
   const dock = element('div','field-dock',stage);
   const card = element('section','field-card',dock);
@@ -196,7 +198,7 @@ export function createFieldActivities(ctx) {
   function project(camera,w,h) {
     const visible=new Set();
     if (active) for (const site of sites) {
-      if (distance(site)>localLimit) continue;
+      if (distance(site)>(site.pinRange??localLimit)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
       const x=(projected.x+1)*w/2, y=(1-projected.y)*h/2;
       if (x<18||x>w-18||y<28||y>h-20||Math.abs(projected.z)>1) continue;
@@ -246,6 +248,9 @@ export function createFieldActivities(ctx) {
   return {
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
     getSunBoard:sunTable.getContext,
+    get elevenPosition(){return eleven.position;},
+    walkToEleven:eleven.rendezvous,
+    getElevenPlace:eleven.getPlace,
     walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z]),
     walkToSunLab:() => {
       const target=sunTablePlot.stand;

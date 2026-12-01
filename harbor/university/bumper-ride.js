@@ -85,7 +85,8 @@ export function createBumperRide({stage,lang,geography,world,scene,field,travele
   const controller=createCampusBumps({targets,canLand:(x,z)=>traveler.canWalkAt(x,z,.12),
     onBump(target,hit) {
       if (!hit.reducedMotion) sparkles.pop(hit.x,hit.z);
-      const name=target.id==='wolf' ? t('Lang Erxia','狼二夏') : target.id==='sun123zxy' ? 'sun123zxy' : t('A guest','排队的同学');
+      const names={wolf:t('Lang Erxia','狼二夏'),sun123zxy:'sun123zxy',eleven:t('Eleven','十一号')};
+      const name=names[target.id] ?? t('A guest','排队的同学');
       const text=t(name+' bounced into the air!',name+'被弹起来了！');
       live.textContent=text;
       if (lane && target===wolf.bumpTarget) {

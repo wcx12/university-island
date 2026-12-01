@@ -221,6 +221,7 @@ export function createDriveActivities({
   }
   const ticket = createPocketTicket({stage, lang, activities:{openHash}});
   return {
+    planFootpath:footpaths.plan,
     addPanelActions(stop,body) {
       guide.addPanelAction(stop,body);
       if (stop.id === 'home') hunt.addHomeShortcut(body);
