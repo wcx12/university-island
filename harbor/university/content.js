@@ -3,8 +3,16 @@ import { northLake } from './geography.js';
 const github = 'https://github.com/';
 const coursework = github + 'wcx12/BIT-The-mathematical-foundation-of-big-Data';
 const fusion = github + 'wcx12/FusionTrack';
+const teachingMaterials = 'https://wcx12.github.io/shuxuepeiyou/领军计划/';
+const calculusPdf = teachingMaterials + '讲义/2026-05-22-积分计算、微分方程与极值/积分计算、微分方程与极值.pdf';
+const productRuleDemo = teachingMaterials + '可视化网页/2026-05-22-乘积微分法则可视化/';
 const source = (title, href, description) => ({ title, href, description });
 const publication = (title, href) => ({ title, href });
+
+export const firstYearMemory = {
+  zh: '“基本在教学楼自习，或者家里睡觉。”',
+  en: '“I mostly studied on my own in the teaching building, or slept at home.”',
+};
 
 export const elevenMeetingPlaces = [
   {id:'canteen', zh:'学校食堂', en:'Campus canteen'},
@@ -67,6 +75,25 @@ export const worksById = {
         source('Open the course report', coursework + '/blob/main/第二次作业/report/谱聚类.pdf', 'See how two algorithms colour the same two moons, with figures from all three experiments.'),
       ],
       all: publication('Browse the coursework source', coursework),
+    },
+  },
+  'calculus-handout': {
+    id: 'calculus-handout',
+    zh: {
+      name: '积分计算、微分方程与极值', short: '大四讲义', category: '大四 · 教学作品 · 2026 年 5 月',
+      intro: '讲义用乘积求导公式推导分部积分法。想看看这个公式的几何含义，可以打开配套演示，拖动增量滑块，看矩形多出的面积怎样分成两个长条和一个小角。',
+      items: [
+        source('翻开原讲义（PDF）', calculusPdf, '积分计算、微分方程与极值的题目和解答。'),
+        source('动手试试乘积微分', productRuleDemo, '拖动滑块，比较一阶项和高阶项各占多大。'),
+      ],
+    },
+    en: {
+      name: 'Integration, Differential Equations and Extrema', short: 'Final-year handout', category: 'Final-year teaching materials · May 2026',
+      intro: 'The handout uses the product rule to derive integration by parts. To see the geometry behind the rule, move the increment sliders in the companion demo and watch the rectangle’s extra area split into two strips and a small corner.',
+      items: [
+        source('Read the original handout (PDF)', calculusPdf, 'Problems and solutions on integration, differential equations and extrema. In Chinese.'),
+        source('Try the product rule demo', productRuleDemo, 'Move the sliders to compare the first-order and higher-order terms. In Chinese.'),
+      ],
     },
   },
   fusion: {
@@ -174,17 +201,17 @@ const places = [
   },
   {
     id: 'teaching', district: 'campus', x: 9, z: -45, y: 7.0,
-    workIds: ['combinatorics', 'spectral'],
+    workIds: ['combinatorics', 'spectral', 'calculus-handout'],
     zh: {
-      name: '教学楼', short: '教学楼', category: '大学课程',
-      artifact: '组合数学与大数据数学基础',
-      intro: '上组合数学课时，我顺着兴趣自学了图论。大二的《大数据数学基础》则留下了一份能重看的作业：一份谱聚类报告，还有我用 Manim 做的动画。',
+      name: '教学楼', short: '教学楼', category: '自习、课程与教学作品',
+      artifact: '大一的自习、图论草稿和大四的讲义',
+      intro: firstYearMemory.zh + ' —— 王晨旭，回忆大一',
       items: [],
     },
     en: {
-      name: 'Teaching Building', short: 'Teaching Building', category: 'University courses',
-      artifact: 'Combinatorics and Mathematical Foundations of Big Data',
-      intro: 'Taking combinatorics led me to study graph theory on my own. From my second-year Mathematical Foundations of Big Data course, I still have a spectral clustering report and an animation I made with Manim.',
+      name: 'Teaching Building', short: 'Teaching Building', category: 'Self-study, coursework and teaching materials',
+      artifact: 'First-year memories, graph paper and a final-year handout',
+      intro: firstYearMemory.en + ' — Chenxu Wang, on his first year at BIT',
       items: [],
     },
   },

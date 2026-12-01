@@ -1,3 +1,4 @@
+import {firstYearMemory} from './content.js';
 import {createStudyArt} from './evening-studies-art.js';
 
 // The paper desk and the slate fit on the level, upper tiers of the two existing
@@ -53,7 +54,11 @@ export function createEveningStudies({scene,lang,stops,world,evening}) {
       label:carried?t('Unfold your paper','摊开随身草稿'):t('Unfold the graph paper','展开图论草稿'),
       hint:carried?t('Read the sheet you are carrying.','课上画的那一页还夹在书里。'):
         t('A question to take away from combinatorics class. Try it here or carry it to the club.','组合数学下课了。窗边有张图论草稿，可以带去学创中心接着想。'),
-      act(){ deskPhase=carried?'read':'open'; }};
+      act(){ deskPhase=carried?'read':'open'; },
+      choices:[{id:'study-first-year',label:t('Chenxu’s first year','晨旭的大一'),act(){deskPhase='memory';}}]};
+    if (deskPhase==='memory') return {...desk,view:deskView,
+      title:t('Chenxu remembers his first year','晨旭回忆大一'),hint:firstYearMemory[lang],
+      label:t('Back to the desk','回到书桌'),act(){deskPhase='';}};
     if (deskPhase==='open') {
       const link=()=>{deskPhase='linked';};
       return {...desk,label:t('Connect C to D','给 C 和 D 连一条边'),act:link,view:deskView,
