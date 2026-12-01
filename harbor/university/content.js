@@ -171,6 +171,8 @@ export const worksById = {
 const places = [
   {
     id: 'home', district: 'life', x: residenceSite.x, z: residenceSite.z, y: 8.7,
+    parkX:residenceSite.x-5.8,parkZ:residenceSite.z+4.25,
+    arrival:{x:residenceSite.x-9.6,z:residenceSite.z+8.15,lookX:residenceSite.x-2.6,lookZ:residenceSite.z+2.4},
     parkedView: { x: residenceSite.x+1.7, y: 3.65, z: residenceSite.z-15, minWidth: 63, height: 37 },
     zh: {
       name: '校外的家 · Hillside', short: '校外的家', category: '校外生活',

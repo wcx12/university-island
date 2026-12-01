@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Box3, OrthographicCamera, Scene, Vector3} from 'three';
+import {Box3, OrthographicCamera, PerspectiveCamera, Raycaster, Scene, Vector3} from 'three';
 import {buildLandmarks} from '../landmarks.js';
 import {profileEditions, stops} from './content.js';
 import {addNeighborhood} from './neighborhood.js';
@@ -57,6 +57,38 @@ function assertChairFits(traveler, home) {
   });
 }
 
+function assertArrivalSightlines(scene,home) {
+  const at=(x,y,z)=>new Vector3(home.x+x,y,home.z+z);
+  const camera=new PerspectiveCamera();
+  camera.position.copy(at(1.22,1.80,-3.39));
+  camera.updateMatrixWorld();
+  const opaque=[];
+  const envelope=scene.getObjectByName('Hillside · main shell').parent;
+  const furniture=scene.getObjectByName('Hillside · social').parent;
+  for(const root of [envelope,furniture]) {
+    root.updateWorldMatrix(true,true);
+    const activeLods=[];
+    root.traverse(node=>{
+      if(!node.isLOD) return;
+      for(const group of node.children) activeLods.push([group,group.visible]);
+      node.update(camera);
+    });
+    root.traverseVisible(node=>{if(node.isMesh && !node.material.transparent) opaque.push(node);});
+    for(const [group,visible] of activeLods) group.visible=visible;
+  }
+  function firstHit(from,to,stopShort=0) {
+    const delta=to.clone().sub(from);
+    const ray=new Raycaster(from,delta.clone().normalize(),.03,delta.length()-stopShort);
+    return ray.intersectObjects(opaque,false)[0];
+  }
+  const canopy=firstHit(at(-5.8,1.55,4.25),at(-5.8,6,4.25));
+  assert.ok(canopy && canopy.point.y>3 && canopy.point.y<5,'the car arrives under the entrance canopy');
+  assert.equal(firstHit(camera.position,at(4.4,5.3,-7.35),1.5),undefined,'the gallery opens a sightline to the tree crown');
+  assert.equal(firstHit(at(3.65,1.8,-5.25),at(3.65,11,-5.25)),undefined,'the tree court stays open through both storeys');
+  const atriumCeiling=firstHit(at(-.72,1.8,-2.20),at(-.72,10,-2.20));
+  assert.ok(atriumCeiling && atriumCeiling.point.y>7.30,'the entrance hall rises to the roof through the upper floor');
+}
+
 test('walk through the furnished Hillside house, use the lift and return to a saved university evening', t => {
   const restoreCanvas=installCanvas();
   let room,archive,state;
@@ -71,6 +103,15 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   const local = (x,z) => [home.x+x,home.z+z];
   const traveler = createCampusTraveler(scene,world.obstacles,canDriveOnLand,
     {parkX:home.x,parkZ:home.z+7},ground.heightAt);
+  const dropOff=local(-5.8,4.25);
+  assert.ok(traveler.canDriveAt(...local(0,6),0));
+  for(const yaw of [0,Math.PI]) for(let x=-12;x<5.5;x+=.25) {
+    assert.ok(traveler.canDriveAt(...local(x,4.25),yaw),'the covered turnout admits the car in both directions');
+  }
+  for(const [x,z] of [[-9.24,2.21],[1.26,1.65],[2.86,-4.67],[-8.78,1.74]]) {
+    assert.equal(traveler.canWalkAt(...local(x,z)),false,'the rain canopy, garden and tree-court supports are solid');
+  }
+  traveler.reset(...dropOff,0);
   assert.ok(traveler.setMode('walk'));
   state = createEveningState({});
   state.start();
@@ -80,7 +121,8 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   const mapCamera=new OrthographicCamera(-130,130,95,-95,.1,700);
   mapCamera.position.set(home.x+30,100,home.z+50);mapCamera.lookAt(home.x,0,home.z-12);
   mapCamera.updateMatrixWorld();
-  const ctx = {scene,world,stops,lang:'zh',traveler,activities:{walkTo:() => true},evening:state,stage,getCamera:()=>mapCamera};
+  let requestedWalk;
+  const ctx = {scene,world,stops,lang:'zh',traveler,activities:{walkTo(point){requestedWalk=point;return true;}},evening:state,stage,getCamera:()=>mapCamera};
   room = createEveningHome(ctx);
   const overview={active:false,mode:'car',x:0,z:0,reduced:true};
   room.update(0,1/60,overview);
@@ -141,8 +183,8 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   }
 
   const entry=local(-2.42,2.13), threshold=local(-2.42,1.12);
-  traveler.reset(...entry);
-  arrive(...entry);
+  const dismount=traveler.root.position;
+  walk([dismount.x,dismount.z],entry,'covered drop-off to the locked front door');
   assert.equal(traveler.canWalkAt(...threshold),false);
   const roof=scene.getObjectByName('Hillside · roof'), fixed=scene.getObjectByName('Hillside · ground fixed');
   assert.ok(roof.visible && fixed.visible);
@@ -166,7 +208,15 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   assert.ok(state.get().door,'the door cannot close on the visitor in its sweep');
 
   const writing=local(hillsideHome.deskApproach.x,hillsideHome.deskApproach.z);
-  walk(entry,writing,'door to the office chair');
+  spot('home-evening-door').act();
+  assert.deepEqual(requestedWalk,writing,'bringing a sketch home leads to the familiar writing desk');
+  state.set({draft:'none'});
+  spot('home-evening-door').act();
+  const treeGallery=local(1.22,-3.39);
+  assert.deepEqual(requestedWalk,treeGallery,'returning without keepsakes leads to the gallery overlooking the tree');
+  walk(entry,treeGallery,'the main door opens onto the tree gallery');
+  state.set({draft:'annotated'});
+  walk(treeGallery,writing,'gallery to the office chair');
   assert.ok(traveler.canWalkAt(...migrated.slice(0,2)),'a migrated checkpoint is on open floor');
   for (const [x,z] of [[hillsideHome.chair.x,hillsideHome.chair.z],[-4.04,-1.8],[-5.18,-3.4]]) {
     assert.equal(traveler.canWalkAt(...local(x,z)),false,'office furniture blocks walking');
@@ -175,6 +225,7 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   stage.dataset.cameraView='first';
   arrive(...writing);
   assert.equal(roof.visible,true,'the first-person visitor looks up to an enclosed house');
+  assertArrivalSightlines(scene,home);
   stage.dataset.cameraView='third';
   arrive(...writing);
   spot('home-evening-desk').act();
@@ -204,8 +255,43 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   }
   go('hillside-sundeck');
 
+  for (const [id,reclined] of [['hillside-sofa',false],['hillside-daybed',true]]) {
+    const front=go(id);
+    assert.ok(traveler.canWalkAt(front.x,front.z,.14),'furniture has a walkable approach: '+id);
+    assert.equal(room.visitHillsideRoom(id),true,'explicit walk-in link opens the furniture');
+    assert.ok(Math.hypot(traveler.root.position.x-front.x,traveler.root.position.z-front.z)<.001);
+    spot(id).act();
+    assert.equal(traveler.isSeated,true,id);
+    assert.equal(traveler.isReclining,reclined);
+    assert.equal(spot(id).label,'起身','the occupied seat keeps its controls within reach');
+    // The old street-facing camera put the archive wall in front of the sofa.
+    // Follow the third-person ray to the guest's torso in the real cutaway.
+    const torso=traveler.root.position.clone().add(new Vector3(0,reclined?.78:1.35,0));
+    const offset=spot(id).view.cameraOffset.clone().normalize();
+    const observer=new Raycaster(torso.clone().addScaledVector(offset,25),offset.negate(),.01,24.6);
+    const opaque=[];
+    scene.updateMatrixWorld(true);
+    for(const group of scene.children) if(group!==traveler.root) group.traverseVisible(node=>{
+      if(node.isMesh && node.material.visible && !node.material.transparent) opaque.push(node);
+    });
+    const hit=observer.intersectObjects(opaque,false)[0];
+    assert.ok(!hit,id+' photographer sight line is blocked by '+hit?.object.name);
+    const atSeat=[traveler.root.position.x,traveler.root.position.z,traveler.root.rotation.y];
+    assert.equal(traveler.canWalkAt(...atSeat.slice(0,2)),false,'the sofa or daybed stays solid to walking');
+    assert.ok(spot(id).choices.some(c=>c.id===(reclined?'house-blue-hour':'house-stereo')));
+    spot(id).act();
+    assert.equal(traveler.isSeated,false);
+    assert.ok(traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z,.14));
+    assert.equal(room.restoreHomeCheckpoint(atSeat,'main'),true);
+    assert.ok(Math.hypot(traveler.root.position.x-front.x,traveler.root.position.z-front.z)<.001,
+      'resuming after saving on the cushion starts at its clear aisle');
+  }
+
   takeLift('upper');
   assert.ok(Math.abs(traveler.root.position.y-4.38)<.002,'upper-level feet rest on the raised slab');
+  const upperLanding=traveler.root.position;
+  assert.equal(navigator.plan([upperLanding.x,upperLanding.z],local(-.72,-2.20)),null,
+    'right-click walking on the upper floor cannot lead into the open atrium');
   assert.equal(traveler.setMode('bike'),false);
   {
     const {x,z}=traveler.root.position;

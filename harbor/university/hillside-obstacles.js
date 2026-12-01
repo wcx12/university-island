@@ -4,6 +4,7 @@ import {socialSolids} from './hillside-social.js';
 import {upperSolids} from './hillside-private.js';
 import {lowerSolids} from './hillside-entertainment.js';
 import {addHillsideTerraceObstacles} from './hillside-terrace.js';
+import {addArrivalSolids} from './hillside-arrival.js';
 
 function leafTest(x,z,radius,cos,sin) {
   const along=x*cos-z*sin, perpendicular=x*sin+z*cos;
@@ -31,6 +32,7 @@ export function addHillsideObstacles(kit,plot) {
     }
   }
   for(const edge of mainEnvelopeWalls) wall('main',edge.a,edge.b);
+  addArrivalSolids(rect);
   for(const edge of upperEnvelopeWalls) wall('upper',edge.a,edge.b);
   for(const [x,z] of mainEnvelopePiers) rect('main',x-.15,x+.15,z-.15,z+.15);
   for(const level of ['main','upper']) {

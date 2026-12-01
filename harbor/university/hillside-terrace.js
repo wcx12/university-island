@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {addPoolGarden} from './hillside-pool-garden.js';
+import {honedLimestone} from './hillside-limestone.js';
+import {poolReflectionShader} from './hillside-pool-reflection.js';
 import {innerCourtWater, poolOutline, residencePlatformOutline, terracePlanPoint as plan, wetEdge, withinPlanPolygon} from './hillside-terrace-plan.js';
 
 const deckY=.18;
@@ -24,12 +26,14 @@ function shapeOf(points,asHole=false) {
   path.closePath(); return path;
 }
 
-function waterMaterial() {
+function waterMaterial(site) {
   const uniforms=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{
     clock:{value:0},deep:{value:new THREE.Color('#124d84')},pale:{value:new THREE.Color('#288db6')},
-    sky:{value:new THREE.Color('#9bcaca')},
+    sky:{value:new THREE.Color('#9bcaca')},estateOrigin:{value:new THREE.Vector2(site.x,site.z)},
+    poolPanorama:{value:null},poolElevation:{value:null},panoramaReady:{value:0},elevationReady:{value:0},
+    sunset:{value:0},blueHour:{value:0},
   }]);
-  return new THREE.ShaderMaterial({uniforms,fog:true,
+  return new THREE.ShaderMaterial({name:'Hillside · reflective water',uniforms,fog:true,
     vertexShader:`
       varying vec2 worldXZ;
       varying vec3 surfacePosition;
@@ -48,6 +52,7 @@ function waterMaterial() {
       varying vec2 worldXZ;
       varying vec3 surfacePosition;
       #include <fog_pars_fragment>
+      ${poolReflectionShader}
       void main() {
         vec2 p=worldXZ;
         float a=sin(dot(p,vec2(1.41,.88))+.7*clock);
@@ -61,14 +66,18 @@ function waterMaterial() {
         float caustic=pow(max(0.,1.-abs(facets)*1.3),5.)*
           (1.-smoothstep(.25,1.1,length(fwidth(distorted*6.5))));
         vec3 viewDir=normalize(cameraPosition-surfacePosition);
-        vec3 n=normalize(vec3(.075*a,1.,.085*b));
-        float fresnel=.08+.51*pow(1.-max(dot(n,viewDir),0.),3.5);
+        vec3 n=normalize(vec3(.011*a+.006*sin(dot(p,vec2(5.9,2.2))+clock*.94),1.,
+                              .012*b+.007*sin(dot(p,vec2(-3.1,7.3))+clock*1.2)));
+        float glance=1.-max(dot(n,viewDir),0.);
+        float fresnel=.038+.85*pow(glance,3.9);
         float ripple=.49+.09*a+.07*b;
         float glint=pow(max(0.,sin(dot(distorted,vec2(13.2,8.6))+2.*b+clock*.44)),15.)
           *(.5+.5*a)*(1.-smoothstep(.5,1.7,length(fwidth(distorted*8.))));
         vec3 water=mix(deep,pale,ripple)+vec3(.039,.120,.125)*caustic+vec3(.10,.13,.13)*glint;
-        water*=1.-.085*grout;
-        gl_FragColor=vec4(mix(water,sky,fresnel),1.);
+        water*=mix(vec3(1.),vec3(.09,.16,.26),blueHour)*(1.-.085*grout);
+        vec3 local=vec3(worldXZ.x-estateOrigin.x,surfacePosition.y,worldXZ.y-estateOrigin.y);
+        vec3 reflection=reflectedEstate(local,reflect(-viewDir,n),sky);
+        gl_FragColor=vec4(mix(water,reflection,fresnel),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -97,6 +106,11 @@ function inBounds(polygon,x,z,radius) {
 // Each footprint also builds the visible furnishing, so the walkable strips
 // between the dining table, paving and deck chairs retain their actual width.
 const beds=[plan(363,478),plan(434,478)];
+const daybedLength=2.34;
+export const poolDaybed={
+  center:beds[1], seatOffset:[0,-.02], approachOffset:[-1.18,0],
+  yaw:Math.PI/2, height:.442,
+};
 const secondPier=plan(609,524);
 const terraceSeats=[
   {p:plan(703,487),w:.80,d:3.94,yaw:0},
@@ -121,7 +135,7 @@ export function addHillsideTerraceObstacles(kit,plot) {
     const water=box((minX+maxX)/2,(minZ+maxZ)/2,maxX-minX,maxZ-minZ,'Hillside · pool basin');
     water.blocksCircle=(worldX,worldZ,r)=>inBounds(poly,worldX-plot.position.x,worldZ-plot.position.z,r);
   }
-  for(const [x,z] of beds) box(x,z,1.50,2.08,'Hillside · daybed');
+  for(const [x,z] of beds) box(x,z,1.50,daybedLength+.04,'Hillside · daybed');
   box(dining[0],dining[1],2.92,2.12,'Hillside · outdoor dining');
   box(...plan(811,469),1.14,4.22,'Hillside · outdoor kitchen');
   const [barX,barZ]=plan(780,407);
@@ -143,24 +157,6 @@ function patioFloor(root,outline,holes,y,material) {
   const floor=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
   floor.rotation.x=-Math.PI/2;floor.position.y=y;floor.receiveShadow=true;root.add(floor);
   return floor;
-}
-
-function terraceMaterials() {
-  const size=192, pixels=new Uint8Array(size*size*4);
-  // Honed limestone laid on a staggered grid. The joint width is specified in
-  // real metres through the shape's planar UV mapping, including the curved rim.
-  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
-    const row=Math.floor(y/64),joint=(x+(row%2)*48)%96, seam=y%64;
-    const grain=Math.sin((x*143+y*267)%91)*2+Math.sin(x*.12+y*.04);
-    const gap=joint===0||seam===0?13:0, k=(y*size+x)*4;
-    pixels[k]=219+grain-gap;pixels[k+1]=216+grain-gap;pixels[k+2]=201+grain-gap;pixels[k+3]=255;
-  }
-  const t=new THREE.DataTexture(pixels,size,size);
-  t.name='Honed poolside limestone'; t.colorSpace=THREE.SRGBColorSpace;
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/2.8,1/2.8);
-  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps=true;t.needsUpdate=true;
-  return new THREE.MeshStandardMaterial({map:t,roughness:.72});
 }
 
 function fascia(kit,g,path,bottom,top,color) {
@@ -211,7 +207,7 @@ function cushionGeometry(w,h,d,r) {
 
 function sunBed(kit,root,x,z,slim=false) {
   const bed=place(root,'Teak recliner',x,deckY,z);
-  const w=slim?1.1:1.40,d=slim?1.65:2.04;
+  const w=slim?1.1:1.40,d=slim?1.65:daybedLength;
   for(const side of [-1,1]) {
     kit.box(bed,side*(w*.5-.11),.15,0,.10,.30,d-.23,teak);
     kit.box(bed,side*(w*.5-.04),.285,0,.07,.15,d,teak);
@@ -391,8 +387,8 @@ function fireplace(kit,root) {
 
 export function addHillsideTerrace(kit,plot) {
   const root=kit.cutaway(plot,'Hillside · terrace');
-  patioFloor(root,residencePlatformOutline,[poolOutline,innerCourtWater],.163,terraceMaterials());
-  const water=waterMaterial();
+  patioFloor(root,residencePlatformOutline,[poolOutline,innerCourtWater],.163,honedLimestone(.72));
+  const water=waterMaterial(plot.position);
   waterSheet(root,poolOutline,water);waterSheet(root,innerCourtWater,water);
   fascia(kit,root,[...poolOutline,poolOutline[0]],-1.2,deckY-.018,'#27516b');
   fascia(kit,root,wetEdge,-.4,deckY-.019,'#396777');

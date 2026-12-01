@@ -2,6 +2,7 @@ import {createEveningRoomArt} from './evening-room-art.js';
 import {homeMementos, packingMementos} from './evening-home-items.js';
 import {insideHome,hillsideHome} from './hillside-layout.js';
 import {createHillsideTour} from './hillside-tour.js';
+import {arrivalCourt} from './hillside-arrival.js';
 
 export function createEveningHome({scene,world,stops,lang,traveler,activities,evening,stage,getCamera}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
@@ -35,7 +36,8 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     const landing=initial.door || onChair ? desk : door;
     evening.set({homeLayout:'hillside',...(oldRoom || onChair?{checkpoint:[landing.x,landing.z,saved[2]]}:{})});
   }
-  let inRoom=false, atDesk=false, packingOpen=false, entering=false;
+  const court={x:home.x+arrivalCourt.x,z:home.z+arrivalCourt.z};
+  let inRoom=false, atDesk=false, packingOpen=false, entering=null;
   const paint=(dt=0,reduced=true,player)=>{
     const state=evening.get();
     const before=art.door.rotation.y;
@@ -48,13 +50,18 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     threshold.setAngle(art.door.rotation.y);
   };
   paint();
+  function enterHouse(destination) {
+    if(art.door.rotation.y<hillsideHome.openAngle-.018) entering=destination;
+    else {entering=null;activities.walkTo([destination.x,destination.z]);}
+    return destination===desk?t('Follow the gallery to the writing desk.','沿门厅走到书房的写字桌旁。'):
+      t('Follow the brass inlay to the open tree court.','沿石地的铜线走进门厅，前面就是露天树庭。');
+  }
+  function writingVisit(state) {
+    return state.active && homeMementos(state).some(item=>item!=='key');
+  }
   function useDoor() {
-    if (evening.get().door) {
-      if (art.door.rotation.y<hillsideHome.openAngle-.018) entering=true;
-      else activities.walkTo([desk.x,desk.z]);
-      return t('Follow the gallery to the writing desk.','沿门厅走到书房的写字桌旁。');
-    }
     const state=evening.get();
+    if(state.door) return enterHouse(writingVisit(state)?desk:court);
     // A first free-roam visit can begin at home as well as outside the classroom.
     evening.set({door:true,...(!state.active && !state.shelf.length?{active:true}:{})});
     return t('The latch clicks. Push the door and come inside.','门锁咔哒一声。推开门，就可以进屋了。');
@@ -62,7 +69,7 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   function closeDoor() {
     const {x,z}=traveler.root.position;
     if (threshold.inSwing(x,z,.33)) return t('Step back from the door before closing it.','往门外退一步，就能合上门。');
-    entering=false;evening.set({door:false});
+    entering=null;evening.set({door:false});
   }
   function deskLight() {
     const on=!evening.get().lamp;
@@ -133,8 +140,12 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     interactions() {
       const state=evening.get();
       const spots=tour.level==='main'?[{...door,act:useDoor,label:state.door?t('Walk inside','走进屋里'):t('Unlock the front door','用钥匙开门'),
-        hint:t('Chenxu lived off campus at university. The entrance gallery leads to the study and the lift.','大学时，晨旭一个人住在校外。从门厅可以走进书房，也可以乘电梯去套房和放映厅。'),
-        choices:state.door && !inRoom?[{id:'close-front-door',label:t('Close the door','关门'),act:closeDoor}]:[]}]:[];
+        hint:t('From the covered drop-off, the brass lines in the hall lead toward the tree. The writing desk is just inside on the left.',
+          '从雨棚下进门，地上的铜线通向树庭。左手边是书房。'),
+        choices:state.door && !inRoom?[
+          writingVisit(state)?{id:'home-enter-court',label:t('Walk to the tree court','去树庭'),act:()=>enterHouse(court)}:
+            {id:'home-enter-study',label:t('Go to the study','去书房'),act:()=>enterHouse(desk)},
+          {id:'close-front-door',label:t('Close the door','关门'),act:closeDoor}]:[]}]:[];
       if(tour.level==='main' && state.door && inRoom) {
         spots.push(deskSpot(state));
         if(!atDesk) spots.push(caseSpot(state));
@@ -154,8 +165,10 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
       if (packingOpen && (!inRoom || Math.hypot(player.x-luggage.x,player.z-luggage.z)>luggage.radius+.15)) packingOpen=false;
       paint(dt,player.reduced,player);
       if (entering) {
-        if (!walking || player.paused || Math.hypot(player.x-door.x,player.z-door.z)>door.radius+.1) entering=false;
-        else if (art.door.rotation.y>=hillsideHome.openAngle-.018) {entering=false;activities.walkTo([desk.x,desk.z]);}
+        if (!walking || player.paused || Math.hypot(player.x-door.x,player.z-door.z)>door.radius+.1) entering=null;
+        else if (art.door.rotation.y>=hillsideHome.openAngle-.018) {
+          const next=entering;entering=null;activities.walkTo([next.x,next.z]);
+        }
       }
     },
     dispose() { threshold.setAngle(0); stand(); tour.dispose(); art.dispose(); },

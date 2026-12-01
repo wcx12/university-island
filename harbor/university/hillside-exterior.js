@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
 import {houseFloorOutline,mainEnvelopePiers,mainEnvelopeWalls,upperEnvelopeWalls,planPoint} from './hillside-envelope.js';
 import {addHillsideTerrace} from './hillside-terrace.js';
+import {cladLimestonePanel,honedLimestone} from './hillside-limestone.js';
 import {innerCourtWater} from './hillside-terrace-plan.js';
+import {addArrivalArchitecture,addGalleryBalustrade,galleryOpening} from './hillside-arrival.js';
 import {addCourtyardTree,addBalconyPlanting} from './hillside-planting.js';
 
 // The dimensions come from the architect's three plan sheets and section.
@@ -49,7 +51,11 @@ function materials() {
     depthWrite:false,side:THREE.DoubleSide,
   });
   const led=new THREE.MeshBasicMaterial({color:'#ffdfab',toneMapped:false});
-  return {glass,led};
+  const window=glass.clone();
+  window.name='Hillside · pool glazing';
+  // Keep facade panes in their own static batch beside the balcony glass.
+  window.opacity=.14;
+  return {glass,window,led};
 }
 
 function atCampusDistance(group, close, overview) {
@@ -68,12 +74,12 @@ function atCampusDistance(group, close, overview) {
   };
 }
 
-function bandedWall(kit,wall,width,bottom,top,finish,surfaces) {
+function bandedWall(kit,wall,width,bottom,top,finish,surfaces,poolSide) {
   const h=top-bottom,mid=(top+bottom)*.5, x0=-width/2;
   if(finish==='glass') {
     const panels=Math.max(1,Math.round(width/2.30));
     const pane=kit.box(wall,0,mid,0,width,h-.10,.031,clerestory);
-    pane.material=surfaces.glass;pane.castShadow=false;
+    pane.material=poolSide?surfaces.window:surfaces.glass;pane.castShadow=false;
     for(const y of [bottom+.035,top-.033]) kit.box(wall,0,y,0,width,.066,.11,bronze);
     for(let i=0;i<=panels;i++) {
       const post=(i===0 || i===panels) ? .068 : .043;
@@ -90,10 +96,11 @@ function bandedWall(kit,wall,width,bottom,top,finish,surfaces) {
   } else {
     kit.box(wall,0,mid,0,width,h,.24,travertine);
     const n=Math.max(1,Math.ceil(width/2.42)), bands=Math.max(2,Math.round(h/1.16));
+    const stone=surfaces.stone??=honedLimestone(.66);
     for(let i=0;i<n;i++) for(let j=0;j<bands;j++){
-      const lint=['#e3dbca','#ddd5c3','#d9cfbc','#e7dfd0'];
-      kit.box(wall,x0+(i+.5)*width/n,bottom+(j+.5)*h/bands,0,
-        width/n-.014,h/bands-.013,.254,lint[(i*3+j)%4]);
+      const tile=kit.box(wall,x0+(i+.5)*width/n,bottom+(j+.5)*h/bands,0,
+        width/n-.014,h/bands-.013,.254,travertine);
+      cladLimestonePanel(tile,i,j,stone);
     }
   }
 }
@@ -103,7 +110,7 @@ function walls(kit,fixed,near,spans,base,head,surfaces,overview=false) {
     const [wall,width]=wallFrame(front?near:fixed,a,b);
     if(overview && finish!=='glass') {
       kit.box(wall,0,(base+head)/2,0,width,head-base,.19,finish==='slats'?oak:travertine);
-    } else bandedWall(kit,wall,width,base,head,finish,surfaces);
+    } else bandedWall(kit,wall,width,base,head,finish,surfaces,!front);
   }
 }
 
@@ -127,9 +134,9 @@ function ceilings(kit,group,patches,y) {
   }
 }
 
-function slab(kit,group,points,top,thickness,surfaces) {
+function slab(kit,group,points,top,thickness,surfaces,voids=[]) {
   const outline=toPlan(points);
-  prism(kit,group,outline,top,thickness,ivory);
+  prism(kit,group,outline,top,thickness,ivory,voids);
   // Recessed continuous reveal: it catches the light under the cantilever.
   for(let i=0;i<outline.length;i++){
     const a=outline[i], b=outline[(i+1)%outline.length];
@@ -168,10 +175,12 @@ function upperBalcony(kit,group,surfaces,overview=false) {
   }
   // The first slab already carries the full street-side bar and its lift landing.
   if(overview) {
-    for(const p of outlines) prism(kit,group,toPlan(p),upperFloor,.44,ivory);
+    for(const p of outlines) prism(kit,group,toPlan(p),upperFloor,.44,ivory,p===outlines[0]?[galleryOpening]:[]);
     return;
   }
-  for(const p of outlines) slab(kit,group,p,upperFloor,.44,surfaces);
+  slab(kit,group,outlines[0],upperFloor,.44,surfaces,[galleryOpening]);
+  slab(kit,group,outlines[1],upperFloor,.44,surfaces);
+  addGalleryBalustrade(kit,group,surfaces.glass,upperFloor);
   ceilings(kit,group,[[180,190,224,313],[225,284,404,314],[449,355,556,408],
     [449,282,474,354],[580,224,624,252]],upperFloor-.454);
   guard(kit,group,[180,189],[180,314],upperFloor,surfaces.glass);
@@ -201,10 +210,6 @@ function entry(kit,parent,surfaces) {
   kit.box(parent,-2.42,3.56,1.13,1.76,.90,.22,'#946e52');
   for(const x of [-3.33,-1.51]) kit.box(parent,x,1.63,1.13,.068,2.90,.22,bronze);
   kit.box(parent,-2.42,3.08,1.13,1.86,.080,.23,bronze);
-  // The visitor enters below a slender flat visor, as on the street elevation.
-  const canopy=toPlan([[290,118],[388,118],[388,139],[290,139]]);
-  prism(kit,parent,canopy,3.74,.19,ivory);
-  ceilings(kit,parent,[[291,119,387,138]],3.53);
   const x=-1.10;
   kit.box(parent,x,1.73,1.36,.13,.65,.045,bronze);
   const slot=kit.box(parent,x,1.75,1.39,.068,.46,.015,ivory);
@@ -274,9 +279,12 @@ export function addHillsideExterior(kit,plot) {
     bedrooms=cut('upper'), roof=cut('roof');
   // The grade slab follows the diagonal / stepped silhouette. Only this face
   // is registered as walking ground so the roof cannot lift a visitor below it.
-  kit.groundSurface(prism(kit,fixed,houseFloorOutline,grade,.58,ivory,[innerCourtWater]));
+  const mainFloor=prism(kit,fixed,houseFloorOutline,grade,.58,ivory,[innerCourtWater]);
+  mainFloor.material=honedLimestone(.46);
+  kit.groundSurface(mainFloor);
   walls(kit,fixed,street,mainEnvelopeWalls,grade,upperFloor-.42,surfaces);
   entry(kit,street,surfaces);
+  addArrivalArchitecture(kit,fixed,street,surfaces);
   for(const [x,z] of mainEnvelopePiers) kit.box(fixed,x,2.06,z,.16,3.76,.21,metal);
   const [tx,tz]=planPoint(424.4,228.5);
   atCampusDistance(fixed,

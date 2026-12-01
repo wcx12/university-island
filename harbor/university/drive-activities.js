@@ -194,6 +194,9 @@ export function createDriveActivities({
     moveTo(point);
   }
   function moveTo(point) {
+    // A seated visitor's hips are inside the solid cushion. Start a new
+    // walking route from their unobstructed aisle, as keyboard movement does.
+    if (point && car.isSeated && !car.standUp()) return false;
     const navigator = car.mode === 'walk' ? footpaths : roads;
     const path = point && navigator.plan(position(),point);
     if (!path) {

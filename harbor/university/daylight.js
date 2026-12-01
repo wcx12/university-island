@@ -3,6 +3,10 @@ import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
 export const sunOffset=new Vector3(-108,140,78);
 export const eveningSunOffset=new Vector3(-158,66,54);
+const blueHourOffset=new Vector3(-165,36,58);
+const daylight={direction:sunOffset,sun:0xffead1,power:2.28,sky:0xe5f1fa,ground:0xdbc5ab,fill:1.60};
+const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
+const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
 
 export function createCampusDaylight(scene) {
   const fill=new HemisphereLight(0xe5f1fa,0xdbc5ab,1.60);
@@ -22,20 +26,20 @@ export function createCampusDaylight(scene) {
   let previousSpan=0, lastShadow=-Infinity, previousCamera;
 
   return function update(center,viewWidth,aspect,camera,driving,time,evening=false) {
-    const nextDirection=evening ? eveningSunOffset : sunOffset;
-    const changed=direction!==nextDirection;
+    const light=scene.userData.hillsideBlueHour ? blueHour : (evening ? sunset : daylight);
+    const changed=direction!==light.direction;
     if (changed) {
-      direction=nextDirection;
+      direction=light.direction;
       horizontal.set(direction.x,0,direction.z).normalize();
       right.set(horizontal.z,0,-horizontal.x);
       sinElevation=direction.y/direction.length();
       // Amber west light on brick and leaves, with enough blue skylight for
       // the shaded doorways, blackboard and the road east of the campus gate.
-      sun.color.setHex(evening ? 0xffcf9b : 0xffead1);
-      sun.intensity=evening ? 2.37 : 2.28;
-      fill.color.setHex(evening ? 0xd1dbf1 : 0xe5f1fa);
-      fill.groundColor.setHex(evening ? 0xd2b098 : 0xdbc5ab);
-      fill.intensity=evening ? 1.47 : 1.60;
+      sun.color.setHex(light.sun);
+      sun.intensity=light.power;
+      fill.color.setHex(light.sky);
+      fill.groundColor.setHex(light.ground);
+      fill.intensity=light.fill;
     }
     focus.copy(center);
     let radius;

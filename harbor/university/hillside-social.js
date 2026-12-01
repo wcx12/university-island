@@ -17,6 +17,12 @@ const family=[
   {x:715,y:316,w:2.66,a:Math.PI,seats:2},
   {x:736,y:329,w:2.53,a:-Math.PI/2,seats:2},
 ];
+// The middle cushion is clear of throw pillows. The visitor faces the
+// low table and glazing, with a walking aisle in front of the sofa.
+export const livingSofa={
+  center:[px(salon[0].x),pz(salon[0].y)], seatOffset:[0,-.08],
+  approachOffset:[0,-1.03], yaw:Math.PI/2, height:.548,
+};
 const greenChairs=[[361,381,.30],[382,381,-.20],[417,289,2.8],[709,357,.63]];
 const hearth={x:px(457),z:pz(336),w:.57,d:4.92};
 const dining={x:px(494),z:pz(335),w:1.30,d:4.44};
@@ -237,6 +243,18 @@ function livingRoom(k,root,f) {
     k.cylinder(table,0,.04,0,s*.55,s*.69,.08,espresso);
     k.cylinder(table,0,.29,0,.024,.036,.50,bronze);
     k.cylinder(table,0,.552,0,s,s,.035,champagne);
+    // A matched pair of walnut speakers occupies two existing brass tables.
+    if(y!==370) {
+      const speaker=group(table,0,0,x===347?-.35:Math.PI-.35);
+      k.soft(speaker,0,.713,0,.174,.284,.145,.009,'#644937');
+      k.box(speaker,0,.712,.075,.151,.252,.008,'#232629');
+      for(const [cy,r] of [[.682,.048],[.78,.017]]) {
+        const bezel=k.cylinder(speaker,0,cy,.081,r,r,.009,bronze,22);
+        bezel.rotation.x=Math.PI/2;
+        const cone=k.cylinder(speaker,0,cy,.086,r*.83,r*.83,.011,'#303234',22);
+        cone.rotation.x=Math.PI/2;
+      }
+    }
   }
   polygonPendant(k,root,px(375),2.98,pz(313),2.35,1.63,.22);
   polygonPendant(k,root,px(402),3.13,pz(332),2.92,1.84,-.27);
@@ -441,6 +459,7 @@ export function createHillsideSocial(){
   controls.pendants.visible=true;
   root.userData.hillsideLightingRoot=true;
   root.userData.setSocialState=(key,on)=>{if(Object.hasOwn(controls,key)) controls[key].visible=Boolean(on);};
+  root.userData.isSocialLightOn=key=>Boolean(controls[key]?.visible);
   k.release(root);
   return root;
 }

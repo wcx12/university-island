@@ -46,6 +46,7 @@ const waterFunctions = /* glsl */`
   uniform vec4 shelfTransform;
   uniform vec3 deepWater, middleWater, sunlitSand, whitewater;
   uniform float clockTime;
+  uniform float blueHour;
 
   float hash21(vec2 cell) {
     vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1137,.0973));
@@ -105,17 +106,18 @@ const waterFunctions = /* glsl */`
 export function createCoastalWater(scene,landContours) {
   const shelf=makeShelf(landContours);
   const clock={value:0};
+  const blueHour={value:0};
   const material=new THREE.MeshBasicMaterial({toneMapped:false});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock,
+      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock, blueHour,
       deepWater:{value:new THREE.Color('#529d9d')}, middleWater:{value:new THREE.Color('#83c4b5')},
       sunlitSand:{value:new THREE.Color('#a8cbb2')}, whitewater:{value:new THREE.Color('#e2e9d1')},
     });
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 seaXZ;')
       .replace('#include <project_vertex>','#include <project_vertex>\nseaXZ=(modelMatrix*vec4(transformed,1.)).xz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+waterFunctions)
-      .replace('#include <color_fragment>','diffuseColor.rgb=seaColour(seaXZ);');
+      .replace('#include <color_fragment>','diffuseColor.rgb=seaColour(seaXZ)*mix(vec3(1.),vec3(.19,.26,.46),blueHour);');
   };
   const sea=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),material);
   sea.name='Coastal water and tidal shelf';
@@ -124,5 +126,8 @@ export function createCoastalWater(scene,landContours) {
   sea.renderOrder=1;
   scene.add(sea);
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  return elapsed=>{if (!reduced?.matches) clock.value=elapsed;};
+  return elapsed=>{
+    if (!reduced?.matches) clock.value=elapsed;
+    blueHour.value=scene.userData.hillsideBlueHour?1:0;
+  };
 }

@@ -103,6 +103,43 @@ test('a solid chair admits the seated pose and has a walkable exit when the appr
   assert.equal(traveler.root.position.z,15);
 });
 
+test('a sunbed supports a reclining body and keeps its low pool view through head turns',t=>{
+  const bed={x:12,z:15,halfX:.75,halfZ:1.19};
+  const traveler=makeTraveler(t,()=>.18,[bed]);
+  const yaw=Math.PI/2, height=.442, cushion=.18+height;
+  assert.equal(traveler.reclineAt(12,14.98,yaw,height,{support:bed}),false);
+  traveler.setMode('walk');
+  traveler.reset(13.15,15,.22);
+  assert.equal(traveler.reclineAt(12,14.98,yaw,height),false);
+  assert.ok(traveler.reclineAt(12,14.98,yaw,height,{support:bed,exit:{x:13.1,z:15}}));
+  traveler.stop();
+  traveler.update(1/60,{turningHead:true});
+  assert.ok(traveler.isReclining && traveler.isSeated);
+  const body=traveler.root.getObjectByName('Campus traveller / walk');
+  const pack=body.getObjectByName('Roll-top canvas and leather harness');
+  assert.equal(pack.visible,false);
+  const eyes=traveler.getEyePosition(new Vector3());
+  assert.ok(eyes.z>15.65 && eyes.z<16);
+  assert.ok(eyes.y>cushion+.43 && eyes.y<cushion+.62);
+  for(const shoe of body.getObjectsByProperty('name','海岛步行鞋')) {
+    const ankle=shoe.getWorldPosition(new Vector3()), knee=shoe.parent.getWorldPosition(new Vector3());
+    assert.ok(ankle.z<14.25 && ankle.z>13.95);
+    assert.ok(knee.y>ankle.y+.22);
+    assert.ok(Math.abs(lowestVertex(shoe)-cushion)<.025);
+  }
+  const cam=createFirstPersonCamera(traveler);
+  const shot=cam.update(traveler,1.6,1/60,false,{yaw:0,pitch:0});
+  const direction=shot.getWorldDirection(new Vector3());
+  assert.ok(shot.position.distanceTo(eyes)<1e-7);
+  assert.ok(direction.y>.04 && direction.y<.12 && direction.z<-.98);
+  traveler.update(1/60,{forward:true,firstPersonHeading:0});
+  assert.equal(traveler.isReclining,false);
+  assert.equal(traveler.isSeated,false);
+  assert.ok(pack.visible);
+  assert.ok(traveler.root.position.x>13.14 && traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z));
+  assert.ok(traveler.getEyePosition(new Vector3()).y>eyes.y+.80);
+});
+
 test('a lift keeps the eyes, walking feet and seats on the selected storey until exit or reset',t=>{
   const wall={x:12,z:11,halfX:.5,halfZ:.3,enabled:false};
   const traveler=makeTraveler(t,()=>.37,[wall]);

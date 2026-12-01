@@ -128,13 +128,14 @@ function homeKey(t) {
 function houseTour(t) {
   const brochure='https://www.massbeverly.com/static/pdf/Hillside.pdf#page=';
   const views=[
-    ['terrace',t('Pool terrace','泳池露台'),t('The two wings, timber-lined overhangs and curving pool edge.','两翼之间的庭院、木饰面挑檐和沿露台弯转的泳池。'),48],
+    ['terrace',t('Pool terrace','泳池露台'),t('At blue hour the living room lights up beyond the pool and the teak daybeds.','蓝调时刻，从泳池和柚木日床望向亮灯的客厅。'),48],
     ['living',t('Formal living room','会客厅'),t('Brass pendants hang above the sofas, with the linear fireplace behind them.','折线铜灯下的沙发围坐区，背后是沿木格栅展开的壁炉。'),30],
     ['dining',t('Dining room','长桌餐厅'),t('Fourteen chairs surround a single veined stone table beside the pool terrace.','十四把餐椅沿一张带连续石纹的长桌排开，落地窗外就是泳池。'),24],
     ['suite',t('Owner’s suite','主卧层'),t('The furnished upper floor, with the owner’s sleeping and sitting areas.','上层主卧及其独立起居空间。'),40],
     ['cinema',t('Screening room','私人影院'),t('The lower-level screening room with tiered seating.','影音层的私人放映室与分排座席。'),56],
+    ['arrival',t('Arrival court','归家门廊'),t('The sheltered arrival court connects the island road to the courtyard entrance.','车道穿过落客雨棚，门内的石地通往树庭。')],
   ];
-  const stations=['hillside-sundeck','hillside-living','hillside-dining','hillside-primary-suite','hillside-cinema'];
+  const stations=['hillside-sundeck','hillside-living','hillside-dining','hillside-primary-suite','hillside-cinema','hillside-arrival'];
   const gallery=element('section','uni-home-gallery');
   gallery.setAttribute('aria-label',t('Hillside house tour','Hillside 住宅实景'));
   const figure=element('figure','');
@@ -144,21 +145,31 @@ function houseTour(t) {
   const description=element('span','');
   const enter=element('a','uni-archive-link',t('Stand here in first person','第一人称到这里'));
   enter.hidden=Boolean(document.querySelector('.stage.static-mode'));
+  const seat=element('a','uni-archive-link');
   const compare=element('a','uni-archive-link',t('Compare the designer’s book ↗','对照室内团队原画册 ↗'));
   compare.target='_blank'; compare.rel='noopener noreferrer';
-  caption.append(description,enter,compare); figure.append(photo,caption);
+  caption.append(description,enter,seat,compare); figure.append(photo,caption);
   function select(i) {
     const [id,,text,page]=views[i];
     photo.src=document.body.dataset.base+'assets/harbor/hillside-'+id+'.webp'+(document.body.dataset.assetRevision || '');
-    photo.alt=text; description.textContent=text; enter.href='#'+stations[i]; compare.href=brochure+page;
+    photo.alt=text; description.textContent=text; enter.href='#'+stations[i];
+    compare.hidden=!page;
+    if(page) compare.href=brochure+page;
+    seat.hidden=enter.hidden || (id!=='terrace' && id!=='living');
+    if(!seat.hidden) {
+      const pool=id==='terrace';
+      seat.textContent=pool?t('Walk to the daybed','到池边日床'):t('Walk to the sofa','到沙发旁');
+      seat.href=pool?'#hillside-daybed':'#hillside-sofa';
+    }
   }
-  const selected=Math.max(0,stations.indexOf(location.hash.slice(1)));
+  const arrival=location.hash.slice(1);
+  const selected=Math.max(0,stations.indexOf(({ 'hillside-daybed':'hillside-sundeck','hillside-sofa':'hillside-living' })[arrival]??arrival));
   const galleryButtons=options(views.map(v=>v[1]),select,selected);
   select(selected);
   const references=element('details','uni-key uni-home-sources');
   references.append(element('summary','',t('Drawings and scale','原作图纸与复刻尺度')));
-  references.append(element('p','',t('SAOTA completed Hillside in Los Angeles in 2019. The island model uses the metric scale on its floor plans. The approach connects to the island road. Concealed finishes and bespoke furniture dimensions are interpreted from photographs.',
-    '原作是 SAOTA 于 2019 年在洛杉矶建成的 Hillside。岛上按平面图的米制标尺定位主要房间和家具，入口接大学岛的街道。图纸未标注的定制家具尺寸与材料细节依据实景照片补全。')));
+  references.append(element('p','',t('SAOTA completed Hillside in Los Angeles in 2019. The main rooms and furnishings follow the scale on its floor plans. The island has its own covered arrival court and double-height entrance. Furniture dimensions and finishes were interpreted from project photographs.',
+    '原作是 SAOTA 于 2019 年在洛杉矶建成的 Hillside。主要房间与家具按公开平面图的米制标尺定位。落客雨棚和挑空门厅为大学岛单独设计，定制家具尺寸与材料细节依据实景照片补全。')));
   for(const [label,url] of [
     [t('Architect’s project','建筑师项目页'),'https://www.saota.com/hillside/'],
     [t('Scaled main floor plan','带比例尺的主层平面图'),'https://www.archdaily.com/938650/hillside-house-saota/5eaa19afb357650484000066-hillside-house-saota-first-floor-plan'],

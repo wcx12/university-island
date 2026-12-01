@@ -63,7 +63,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     reach = null;
     speed = steering = forwardStride = sideStride = 0;
     car.stop();
-    if (seat) models.sit(seat.height,0,floorOffset);
+    if (seat) poseAtRest(0);
     else if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
   }
   function touchesParkedCar(x,z,yaw,footprint) {
@@ -85,16 +85,26 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const foot = footprints.walk;
     return !blocked(x,z,0,margin ? {offsets:foot.offsets,radius:foot.radius+margin} : foot);
   }
-  function sitAt(x,z,yaw=0,height=.48,{support,exit}={}) {
+  function poseAtRest(dt) {
+    if(seat.reclined) models.recline(seat.height,dt);
+    else models.sit(seat.height,dt,floorOffset);
+  }
+  function settleAt(x,z,yaw,height,{support,exit}={},reclined=false) {
     if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 ||
       blocked(x,z,yaw,support ? {...footprints.walk,support} : footprints.walk)) return false;
     const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
-    seat={height,approach,exit};
+    seat={height,approach,exit,reclined};
     root.position.set(x,root.position.y,z);
     root.rotation.y=yaw;
     followGround();
     stop();
     return true;
+  }
+  function sitAt(x,z,yaw=0,height=.48,options) {
+    return settleAt(x,z,yaw,height,options);
+  }
+  function reclineAt(x,z,yaw,height,options) {
+    return settleAt(x,z,yaw,height,options,true);
   }
   function standUp() {
     if (!seat) return false;
@@ -268,7 +278,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     if (seat) {
       const moving=input.travelHeading!==undefined || input.forward || input.back || input.left || input.right;
       if (!moving || !standUp()) {
-        models.sit(seat.height,dt,floorOffset);
+        poseAtRest(dt);
         return;
       }
     }
@@ -305,9 +315,10 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     });
   }
   followGround();
-  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, standUp,
+  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, reclineAt, standUp,
     get walkingStoreyHeight() { return storeyHeight; },
     get isSeated() { return seat!==null; },
+    get isReclining() { return Boolean(seat?.reclined); },
     updateDetail(camera,height) {
       if (mode==='car') car.updateDetail(camera,height);
       else models.updateDetail(mode,camera,height);

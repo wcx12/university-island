@@ -4,6 +4,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 // shares the view with the road. Players can lift or lower their gaze from here.
 const lens = {
   walk: { fov:68, pitch:-3 },
+  recline: { fov:68, pitch:4 },
   bike: { fov:92, pitch:-24 },
   car:  { fov:82, pitch:-15 },
 };
@@ -14,14 +15,15 @@ export function createFirstPersonCamera(traveler) {
   const eye = new Vector3(), target = new Vector3();
   let previousMode = null;
   function update(player, aspect, dt, reducedMotion, look) {
-    const optics = lens[player.mode];
+    const pose = player.isReclining ? 'recline' : player.mode;
+    const optics = lens[pose];
     player.getEyePosition(eye);
     // Keep the horizontal position at the eyes. Filter the vertical stride and
     // never copy the lean of the bicycle or the roll of the car to the horizon.
-    const height = previousMode === player.mode && dt > 0 && camera.position.distanceToSquared(eye)<4
+    const height = previousMode === pose && dt > 0 && camera.position.distanceToSquared(eye)<4
       ? MathUtils.damp(camera.position.y, eye.y, reducedMotion ? 2.5 : 16, dt)
       : eye.y;
-    previousMode = player.mode;
+    previousMode = pose;
     camera.position.set(eye.x, height, eye.z);
     const yaw = player.root.rotation.y + look.yaw;
     const pitch = MathUtils.clamp(look.pitch + MathUtils.degToRad(optics.pitch), -1.42, 1.42);

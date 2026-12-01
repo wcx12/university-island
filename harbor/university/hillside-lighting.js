@@ -2,6 +2,7 @@ import {
   DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType,
   LinearFilter, LinearSRGBColorSpace, RGBAFormat
 } from 'three';
+import {createHillsideGlazing} from './hillside-glazing.js';
 
 // Sample a small light probe between the timber ceiling, limestone floor and
 // two glazed elevations. The renderer prefilters this map once, so brushed
@@ -78,8 +79,10 @@ function reflectance(material) {
 
 export function createHillsideLighting() {
   let probe;
+  const glazing=createHillsideGlazing();
   const changed=new Map(), clones=new Set(), replacements=[];
   return {
+    update:glazing.update,
     apply(...roots) {
       const objects=new Set(), worlds=new Set(), finishes=new Map();
       function visit(node,level) {
@@ -89,6 +92,14 @@ export function createHillsideLighting() {
         if (node.isMesh) {
           const source=Array.isArray(node.material)?node.material:[node.material];
           source.forEach((mat,slot)=>{
+            if(mat.name==='Hillside · reflective water') {
+              glazing.registerWater(mat);
+              return;
+            }
+            if(mat.name==='Hillside · pool glazing') {
+              glazing.register(node,slot,mat,roots[0].position);
+              return;
+            }
             const intensity=reflectance(mat)*level;
             if (!intensity) return;
             if (!finishes.has(mat)) finishes.set(mat,[]);
@@ -134,6 +145,7 @@ export function createHillsideLighting() {
       }
     },
     dispose() {
+      glazing.dispose();
       for(const {node,slot,source,mat} of replacements) {
         if (Array.isArray(node.material) && node.material[slot]===mat) node.material[slot]=source;
         else if (node.material===mat) node.material=source;

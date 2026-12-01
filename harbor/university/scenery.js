@@ -313,7 +313,6 @@ export function addScenery(kit) {
       box(g,0,.026,d,width*.93,.011,.034,'#b0997c');
     }
   }
-  doorstep(residenceSite.x-2.42,residenceSite.z+2.53,2.82,2.22);
   doorstep(-38.48,-57.93,1.05,3.85);
   doorstep(-117.83,84.79,2.0,1.90);
   doorstep(5.42,81.81,2.04,1.70);

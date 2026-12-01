@@ -14,11 +14,13 @@ export function createTravelModels() {
   const walker=createHeroRig('walk'), rider=createHeroRig('bike'), cycle=createHeroBicycle();
   walk.add(walker.root); bike.add(cycle.frame); cycle.frame.add(rider.root);
   const gait=createHeroGait(), reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const daypack=walker.chest.getObjectByName('Roll-top canvas and leather harness');
   const floor=[0,0];
   let elapsed=0, crank=-.53, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1;
   function animate(mode,dt,speed,steer=0,reach=0,motion) {
     dt=clamp(dt,0,.15); elapsed+=dt;
     if (mode==='walk') {
+      daypack.visible=true;
       gait.advance(dt,(motion?.dx ?? speed*dt)/scale,(motion?.dz ?? 0)/scale,motion?.yaw ?? 0);
       for (let i=0;i<2;i++) {
         const foot=gait.feet[i];
@@ -52,12 +54,36 @@ export function createTravelModels() {
   }
   function sit(height,dt,floorOffset) {
     elapsed+=clamp(dt,0,.15);
+    daypack.visible=true;
     walker.poseSeated(height/scale,elapsed,floorOffset,scale);
+  }
+  function recline(height,dt) {
+    elapsed+=clamp(dt,0,.15);
+    const breath=reduced?.matches ? 0 : Math.sin(elapsed*1.55);
+    // Keep the rig's blinks and cloth pose. Align the back with the raised
+    // cushion, curl the neck toward the water and rest the heels on the pad.
+    walker.poseSeated(height/scale,elapsed,null,scale);
+    daypack.visible=false;
+    walker.root.position.y=height/scale+.138;
+    walker.chest.position.set(0,.002*breath,0);
+    walker.chest.rotation.set(-.012,.018,1.38+.004*breath);
+    walker.head.rotation.set(.018,-.035,-.54);
+    for(let i=0;i<2;i++) {
+      const side=i ? 1 : -1, thighPitch=i ? 2.25 : 2.12, shinPitch=i ? .90 : 1.03;
+      const {thigh,shin,shoe}=walker.legs[i];
+      thigh.rotation.set(-side*.045,0,thighPitch);
+      shin.rotation.set(0,0,shinPitch-thighPitch);
+      shoe.rotation.set(0,-side*.04,.85-shinPitch);
+      const {shoulder,forearm,hand}=walker.arms[i];
+      shoulder.rotation.set(-side*.15,side*.06,-.06);
+      forearm.rotation.set(0,-side*.15,.41);
+      hand.rotation.set(0,side*.03,-.12);
+    }
   }
   reset('walk'); reset('bike');
   const rigs = {walk:walker, bike:rider};
   const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
-  return {walk,bike,animate,reset,sit,
+  return {walk,bike,animate,reset,sit,recline,
     updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],
     getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),

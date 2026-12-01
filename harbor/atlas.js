@@ -137,9 +137,17 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
   function visitHillsideRoom(id) {
-    startAt(stops.find(stop=>stop.id==='home'));
+    const home=stops.find(stop=>stop.id==='home');
+    startAt(home);
     if (!field || !car) return;
     changeTransport('walk');
+    if(id==='hillside-arrival') {
+      const {x,z,lookX,lookZ}=home.arrival;
+      if(car.canWalkAt(x,z)) car.reset(x,z,Math.atan2(z-lookZ,lookX-x));
+      field.chooseStation('home-evening-door');
+      selectCamera('first',true);
+      return;
+    }
     if (field.visitHillsideRoom(id)) {
       field.chooseStation(id);
       selectCamera('first',true);
@@ -257,7 +265,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   });
   function readHash() {
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
-    if (campus && /^#hillside-(sundeck|living|dining|primary-suite|cinema)$/.test(location.hash)) {
+    if (campus && /^#hillside-(arrival|sundeck|daybed|living|sofa|dining|primary-suite|cinema)$/.test(location.hash)) {
       visitHillsideRoom(location.hash.slice(1));
       return;
     }
@@ -787,7 +795,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         }
       }
       center.lerp(look,blend);
-      offset.lerp(driving ? wideView : atlasAngle,blend);
+      offset.lerp(driving ? (onsiteView?.cameraOffset ?? wideView) : atlasAngle,blend);
       camera.position.copy(center).add(offset); camera.lookAt(center);
       const viewH = viewW/ratio;
       tableShiftX=THREE.MathUtils.lerp(tableShiftX,panelX/(2*w),blend);
