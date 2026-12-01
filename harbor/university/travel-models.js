@@ -3,11 +3,13 @@ import { createHeroRig } from './hero-rig.js';
 import { poseHeroHead } from './hero-head.js';
 import { createHeroBicycle } from './hero-bike.js';
 import { createHeroGait } from './hero-gait.js';
+import { createStepTerrain } from './step-terrain.js';
 import { createHeroDetail } from './hero-detail.js';
 import { createBedRest } from './bed-rest.js';
 
 const scale = 1.14;
 const damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
+const wrapYaw=value=>Math.atan2(Math.sin(value),Math.cos(value));
 
 export function createTravelModels() {
   const walk=new THREE.Group(), bike=new THREE.Group();
@@ -18,8 +20,8 @@ export function createTravelModels() {
   const gait=createHeroGait(), reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const daypack=walker.chest.getObjectByName('Roll-top canvas and leather harness');
   const bedRest=createBedRest(walker,scale);
-  const floor=[0,0];
-  let elapsed=0, crank=-.53, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1;
+  const terrain=createStepTerrain(walker.legs);
+  let elapsed=0, crank=-.53, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1, neckYaw=0;
   function animate(mode,dt,speed,steer=0,reach=0,motion) {
     dt=clamp(dt,0,.15); elapsed+=dt;
     if (mode==='walk') {
@@ -36,15 +38,23 @@ export function createTravelModels() {
         const backward=THREE.MathUtils.smoothstep(-dx/distance,.25,.85);
         footHeading=clamp(-Math.atan2(dz,Math.abs(dx))*(1-2*backward),-1.37,1.37);
       }
-      walk.rotation.y+=clamp(footHeading-previousYaw,-3.8*dt,3.8*dt);
-      const c=Math.cos(walk.rotation.y),s=Math.sin(walk.rotation.y);
-      gait.advance(dt,(c*dx-s*dz)/scale,(s*dx+c*dz)/scale,(motion?.yaw ?? 0)+walk.rotation.y-previousYaw);
-      for (let i=0;i<2;i++) {
-        const foot=gait.feet[i];
-        floor[i]=motion?.floorOffset ? motion.floorOffset((c*foot.x+s*foot.z)*scale,(-s*foot.x+c*foot.z)*scale)/scale : 0;
+      const parentTurn=motion?.yaw ?? 0;
+      if (motion?.aimYaw!==undefined) {
+        // The parent is turning the view toward the interaction. Turn the
+        // planted body from its own world bearing, which may still face sideways.
+        const previousFacing=previousYaw-parentTurn;
+        walk.rotation.y=wrapYaw(previousFacing+clamp(wrapYaw(motion.aimYaw-previousFacing),-3.8*dt,3.8*dt));
+      } else {
+        walk.rotation.y=wrapYaw(previousYaw+clamp(wrapYaw(footHeading-previousYaw),-3.8*dt,3.8*dt));
       }
-      walker.poseWalk(gait,steer,reach,elapsed,floor);
-      walker.head.rotation.y-=walk.rotation.y*.71;
+      const c=Math.cos(walk.rotation.y),s=Math.sin(walk.rotation.y);
+      const stepX=(c*dx-s*dz)/scale,stepZ=(s*dx+c*dz)/scale,turn=wrapYaw(parentTurn+walk.rotation.y-previousYaw);
+      gait.advance(dt,stepX,stepZ,turn);
+      const step=terrain.pose(gait,motion,c,s,scale,dt,(walk.parent?.position.y??0)/scale,stepX,stepZ,turn);
+      walker.poseWalk(step,steer,reach,elapsed,terrain.floor);
+      const glance=clamp(walk.rotation.y,-1.37,1.37);
+      neckYaw+=clamp(glance-neckYaw,-3.8*dt,3.8*dt);
+      walker.head.rotation.y-=neckYaw*.71;
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);
       if (Math.abs(speed)>.11) held=0;
@@ -66,7 +76,7 @@ export function createTravelModels() {
     }
   }
   function reset(mode,motion) {
-    if (mode==='walk') {walk.rotation.y=0;gait.reset();}
+    if (mode==='walk') {walk.rotation.y=neckYaw=0;gait.reset();terrain.reset();}
     if (mode==='bike') {held=1; rest=1; effort=cadence=steerAngle=0;}
     animate(mode,0,0,0,0,motion);
   }

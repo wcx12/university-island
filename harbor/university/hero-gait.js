@@ -18,16 +18,44 @@ function carry(p, c, s, dx, dz, yaw) {
   p.yaw=angle(p.yaw-yaw);
 }
 
+// Rounded heel, instep and forefoot sections approximate the outside of a
+// sneaker. Compare their lateral spans where the two shoes pass at the same
+// length along the stride. A planted footprint remains fixed through a turn.
+const soleSections=[-.065,-.015,.035,.085,.135];
+function clearShoe(foot, support, side) {
+  const dx=foot.x-support.x;
+  if (Math.abs(dx)>.60 || side*(foot.z-support.z)>.45) return;
+  const swingCos=Math.cos(foot.yaw), swingSin=Math.sin(foot.yaw);
+  const stanceCos=Math.cos(support.yaw), stanceSin=Math.sin(support.yaw);
+  const shoeWidth=.17;
+  let clearance=0;
+  for (const moving of soleSections) {
+    for (const planted of soleSections) {
+      const along=Math.abs(dx+swingCos*moving-stanceCos*planted);
+      const offset=side*(swingSin*moving-stanceSin*planted);
+      // Ease around each section before the shoes pass abreast.
+      const span=shoeWidth*(1-smoothstep(along,.024,.32))+offset*(1-smoothstep(along,shoeWidth,.32));
+      clearance=Math.max(clearance,span);
+    }
+  }
+  foot.z=side*Math.max(side*foot.z,side*support.z+clearance);
+}
+
 export function createHeroGait() {
   const feet=[restFoot(0),restFoot(1)];
   const takeoff=restFoot(0), landing=restFoot(0);
-  const gait={feet, load:0, activity:0, forward:0, lateral:0, turn:0, advance, reset};
-  let swing=-1, next=1, phase=0, duration=0, doubleSupport=0, lift=0;
+  const gait={
+    feet,takeoff,landing,armSwing:0,load:0,activity:0,forward:0,lateral:0,turn:0,advance,reset,
+    get swingFoot() {return swing;},
+    get swingPhase() {return phase;},
+    get swingTravel() {return swingTravel;},
+  };
+  let swing=-1, next=1, phase=0, swingTravel=0, duration=0, doubleSupport=0, lift=0;
   let vx=0, vz=0, turnRate=0, settled=true, roll=0;
   function reset() {
     for (let i=0;i<2;i++) Object.assign(feet[i],restFoot(i));
-    swing=-1; next=1; phase=doubleSupport=0; settled=true;
-    gait.load=gait.activity=gait.forward=gait.lateral=gait.turn=vx=vz=turnRate=0;
+    swing=-1; next=1; swingTravel=phase=doubleSupport=0; settled=true;
+    gait.armSwing=gait.load=gait.activity=gait.forward=gait.lateral=gait.turn=vx=vz=turnRate=0;
   }
   function ankleError(i) {
     const f=feet[i];
@@ -39,6 +67,7 @@ export function createHeroGait() {
     if (swing!==-1) {
       carry(takeoff,c,s,dx,dz,yaw); carry(landing,c,s,dx,dz,yaw);
     }
+    const previousSpeed=Math.hypot(vx,vz);
     vx=damp(vx,dx/dt,20,dt); vz=damp(vz,dz/dt,20,dt);
     turnRate=damp(turnRate,clamp(yaw/dt,-7,7),15,dt);
     const speed=Math.hypot(vx,vz);
@@ -64,7 +93,12 @@ export function createHeroGait() {
       // after the player has released the controls.
       if (!stopped && doubleSupport<=0 && Math.max(left,right)>(moving?.021:.045)) {
         if (settled && sideTravel>.55) swing=Number(vz>0);
-        else if (!moving) swing=Number(right>left);
+        else if (settled && Math.abs(turnRate)>.30) swing=Number(turnRate<0);
+        else if (settled && Math.abs(dx)>dt*.025 && Math.abs(feet[1].x-feet[0].x)>.09) {
+          // On restarting from a split stance, release the trailing foot.
+          // Leaving it planted for another stride forces the whole body to dip.
+          swing=Number((feet[1].x-feet[0].x)*dx<0);
+        } else if (!moving) swing=Number(right>left);
         else swing=next;
         next=1-swing; phase=0;
         duration=moving ? (settled ? Math.min(.31,period-contactTime) : period-contactTime) : .26;
@@ -72,7 +106,11 @@ export function createHeroGait() {
         Object.assign(takeoff,feet[swing]);
         lift=moving ? (.018+.062*brisk)*(1-.26*sideTravel)+.016*(1-brisk)*Math.abs(gait.turn) : .023;
       } else {
-        for (const foot of feet) foot.pitch=damp(foot.pitch,0,15,dt);
+        // The trailing foot continues to push through its toes while both
+        // shoes touch down. Flattening that heel before toe-off jerks the hip.
+        for (const [i,foot] of feet.entries()) {
+          if (stopped || i!==next) foot.pitch=damp(foot.pitch,0,15,dt);
+        }
         gait.load=damp(gait.load,0,18,dt);
         if (stopped) settled=true;
         return;
@@ -87,7 +125,7 @@ export function createHeroGait() {
     if (oldPhase<.80) {
       // Predict a foothold near mid-stance in the world. Keep a lateral margin
       // from the planted shoe instead of crossing it on a closing side step.
-      const lead=duration*(1-phase)+period*.50;
+      const lead=duration*(1-phase)+period*.47;
       const steer=clamp(turnRate*lead,-1.02,1.02);
       const cx=Math.cos(steer), sz=Math.sin(steer);
       const width=restZ[swing]+side*Math.min(.069,Math.abs(vz)*period*.15+Math.abs(turnRate)*.022);
@@ -95,8 +133,14 @@ export function createHeroGait() {
       // Account for the arc that a walker will trace as the pelvis turns.
       // Straight-line extrapolation places the following heel across the knee
       // on the inside of a turn.
-      const x=clamp((Math.cos(half)*vx+Math.sin(half)*vz)*lead,-.78,.83)+cx*restX[swing]+sz*width;
-      let z=(-Math.sin(half)*vx+Math.cos(half)*vz)*lead-sz*restX[swing]+cx*width;
+      // Place the first step for the speed the walker will have on arrival.
+      // A foothold predicted only from the current push-off speed lands behind
+      // the hips, stranding the supporting leg at full extension on step two.
+      const acceleration=(speed-previousSpeed)/dt;
+      const gain=clamp(.5*acceleration*lead*lead,-Math.min(.12,speed*lead*.4),.21);
+      const travelTime=lead+gain/Math.max(.09,speed);
+      const x=clamp((Math.cos(half)*vx+Math.sin(half)*vz)*travelTime,-.78,.83)+cx*restX[swing]+sz*width;
+      let z=(-Math.sin(half)*vx+Math.cos(half)*vz)*travelTime-sz*restX[swing]+cx*width;
       if (sideTravel>.36) z=side*Math.max(side*z,side*support.z+.163);
       const blend=oldPhase===0 ? 1 : 1-Math.exp(-24*dt);
       landing.x=lerp(landing.x,x,blend);
@@ -104,17 +148,19 @@ export function createHeroGait() {
       landing.yaw=angle(landing.yaw+blend*angle(toeOut[swing]+steer-landing.yaw));
       roll=gait.forward*gait.activity;
     }
-    const travel=smoothstep(phase,.065,.93), arch=Math.sin(Math.PI*phase);
+    const travel=smoothstep(phase,0,1), arch=Math.sin(Math.PI*phase);
+    swingTravel=travel;
     foot.x=lerp(takeoff.x,landing.x,travel);
     foot.z=lerp(takeoff.z,landing.z,travel)+side*.017*arch*arch;
     // Steer the airborne shoe around the planted one as the two pass.
     // This clearance is in the moving pelvis frame, including during pivots.
     foot.z=side*Math.max(side*foot.z,side*support.z+.137);
     foot.yaw=angle(takeoff.yaw+angle(landing.yaw-takeoff.yaw)*travel);
+    clearShoe(foot,support,side);
     const height=lift*arch*arch*(1.20-.38*phase);
     foot.y=stopped ? Math.min(foot.y,height) : height;
-    foot.pitch=lerp(takeoff.pitch,.17*roll,travel)-.22*arch*roll;
-    support.pitch=damp(support.pitch,-.30*roll*smoothstep(phase,.51,1),19,dt);
+    foot.pitch=lerp(takeoff.pitch,.22*roll,travel)-.22*arch*roll;
+    support.pitch=damp(support.pitch,-.36*roll*smoothstep(phase,.45,1),19,dt);
     gait.load=damp(gait.load,-side*arch,31,dt);
     if (phase===1) {swing=-1; doubleSupport=contactTime;}
   }
@@ -126,6 +172,10 @@ export function createHeroGait() {
     for (let i=1;i<=count;i++) {
       const remaining=yaw*(1-i/count), c=Math.cos(remaining), s=Math.sin(remaining);
       step(t,(c*dx+s*dz)/count,(-s*dx+c*dz)/count,yaw/count);
+      // The arms counter the legs as a pair. Their inertia carries them
+      // through heel strike while both shoes are on the ground.
+      const legSplit=clamp((feet[1].x-feet[0].x)/.62,-1,1);
+      gait.armSwing=damp(gait.armSwing,legSplit*gait.activity,14,t);
     }
   }
   return gait;

@@ -55,7 +55,7 @@ main:has(.stage.driving) .intro .primary { visibility: hidden }
 .map-controls #fit-world { width: auto; padding: 0 11px; gap: 5px; border-radius: 0 7px 7px 0; font: 650 12px/1 var(--sans) }.map-controls svg { width: 14px; height: 14px }
 .map-controls button:hover { background: #e3e8d7 }.map-controls button:disabled { cursor: default; opacity: .42 }.stage.driving .map-controls, .stage.static-mode .map-controls { display: none }
 .scene canvas { width: 100%; height: 100%; display: block }.pins { z-index: 1; pointer-events: none }
-.pin { display: flex; align-items: center; gap: 5px; pointer-events: auto; position: absolute; left: 0; top: 0; border: 1.25px solid #264338; padding: 3px 6px; min-width: 23px; min-height: 20px; border-radius: 5px; background: #fbf7e9; color: var(--ink); font: 650 10px var(--mono); white-space: nowrap; box-shadow: 1px 2px 0 #24483dc4; transform: translate(-50%,-100%); will-change: top,left }
+.pin { display: flex; align-items: center; gap: 5px; pointer-events: auto; position: absolute; left: 0; top: 0; border: 1.25px solid #264338; padding: 3px 6px; min-width: 23px; min-height: 20px; border-radius: 5px; background: #fbf7e9; color: var(--ink); font: 650 10px var(--mono); white-space: nowrap; box-shadow: 1px 2px 0 #24483dc4; transform: translate(-50%,-100%); will-change: translate }
 .pin .pin-text { padding-left: 5px; border-left: 1px solid #a6b3a4; font: 650 11px var(--sans); max-width: 136px; overflow: hidden; text-overflow: ellipsis }
 .pin:before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--badge,#acbb9d) }
 .pin:after { content: ""; position: absolute; top: 100%; left: 50%; width: 1.5px; height: 6px; background: var(--ink) }

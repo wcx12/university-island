@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCar } from '../car.js';
+import { createFrameClock } from '../frame-clock.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createTravelModels } from './travel-models.js';
 import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
@@ -19,13 +20,15 @@ export function createHeroView({getRenderer, onOpen}) {
   const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3(), portraitAnchor = new THREE.Vector3();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
   let renderer, owner, scene, models, car, figure, head;
-  let mode = 'walk', detail = false, yaw = .63, pitch = .10, previous = 0, fullHeight = 2.4;
+  let mode = 'walk', detail = false, yaw = .63, pitch = .10, fullHeight = 2.4;
   let pointer = null, lastX = 0, lastY = 0;
-  let playing = false, clipTime = 0;
+  let playing = false, clipTime = 0, dirty = true;
+  const clock = createFrameClock();
+  document.addEventListener('visibilitychange',clock.reset);
 
   function setPlaying(value) {
     playing=value;
-    previous=0;
+    dirty=true; clock.reset();
     playback.textContent=playing ? playback.dataset.pause : playback.dataset.play;
   }
 
@@ -50,7 +53,7 @@ export function createHeroView({getRenderer, onOpen}) {
   }
   function select(next) {
     mode=next;
-    clipTime=0;
+    clipTime=0; dirty=true;
     if (next === 'car' && !car) car=createCar(scene,[],()=>true,{parkX:0,parkZ:0},createHeroCockpit);
     models.walk.visible=next==='walk'; models.bike.visible=next==='bike';
     if (car) car.root.visible=next==='car';
@@ -92,13 +95,16 @@ export function createHeroView({getRenderer, onOpen}) {
     models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:clipTime<2.7});
   }
   function render(time) {
-    if (!renderer || (previous && time-previous<1000/31)) return;
-    const dt=previous ? Math.min(.15,(time-previous)/1000) : 0;
-    previous=time;
+    if (!renderer) return;
     const width=stage.clientWidth, height=stage.clientHeight;
     if (!width || !height) return;
     renderer.getSize(renderSize);
-    if (width!==renderSize.x || height!==renderSize.y) renderer.setSize(width,height,false);
+    const resized=width!==renderSize.x || height!==renderSize.y;
+    if (!playing && !dirty && !resized) return;
+    const dt=clock.sample(time);
+    if (dt===null) return;
+    if (resized) renderer.setSize(width,height,false);
+    dirty=false;
     if (playing && dt>0) advanceClip(dt);
     const aspect=width/height;
     const length=mode==='walk' ? .77 : mode==='bike' ? 2.69 : 3.15;
@@ -128,10 +134,10 @@ export function createHeroView({getRenderer, onOpen}) {
       owner.append(renderer.domElement);
       renderer.setSize(originalSize.x,originalSize.y,false);
     }
-    renderer=null; owner=null; pointer=null; previous=0;
+    renderer=null; owner=null; pointer=null; clock.reset();
   }
   function open(portrait=false) {
-    detail=portrait; details.setAttribute('aria-pressed',String(detail));
+    dirty=true; detail=portrait; details.setAttribute('aria-pressed',String(detail));
     if (dialog.open) {
       if (!renderer) staticView();
       return;
@@ -158,9 +164,9 @@ export function createHeroView({getRenderer, onOpen}) {
     button.onclick=()=>select(button.dataset.heroMode);
   }
   for (const button of controls.querySelectorAll('[data-hero-turn]')) {
-    button.onclick=()=>{ yaw+=Number(button.dataset.heroTurn)*Math.PI/6; };
+    button.onclick=()=>{ yaw+=Number(button.dataset.heroTurn)*Math.PI/6; dirty=true; };
   }
-  details.onclick=()=>{ detail=!detail; details.setAttribute('aria-pressed',String(detail)); };
+  details.onclick=()=>{ detail=!detail; dirty=true; details.setAttribute('aria-pressed',String(detail)); };
   playback.onclick=()=>setPlaying(!playing);
   reduced.addEventListener('change',()=>{ if (dialog.open) setPlaying(!reduced.matches); });
   stage.addEventListener('pointerdown',e=>{
@@ -172,12 +178,12 @@ export function createHeroView({getRenderer, onOpen}) {
     if (pointer!==e.pointerId) return;
     yaw-=(e.clientX-lastX)*.012;
     pitch=THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.007,-.03,.83);
-    lastX=e.clientX; lastY=e.clientY;
+    lastX=e.clientX; lastY=e.clientY; dirty=true;
   });
   stage.addEventListener('lostpointercapture',()=>{pointer=null;});
   stage.addEventListener('keydown',e=>{
     if (e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
-    e.preventDefault(); e.stopPropagation(); yaw+=(e.key==='ArrowLeft'?-1:1)*Math.PI/12;
+    e.preventDefault(); e.stopPropagation(); yaw+=(e.key==='ArrowLeft'?-1:1)*Math.PI/12; dirty=true;
   });
   dialog.querySelector('[data-hero-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{

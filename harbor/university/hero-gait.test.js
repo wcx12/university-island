@@ -123,6 +123,45 @@ test('the weight-bearing knee straightens in midstance and the swinging knee can
   assert.ok(Math.max(...swinging)>48 && Math.max(...swinging)<69);
 });
 
+test('the pelvis and head keep advancing through double support at normal walking speed',()=>{
+  const point=new Vector3();
+  for(const fps of [20,30,60,120]) {
+    const dt=1/fps, scale=1.14, rig=createHeroRig(), gait=createHeroGait();
+    let previous;
+    for(let frame=0;frame<4*fps;frame++) {
+      gait.advance(dt,walkingSpeed*dt/scale,0,0);
+      rig.poseWalk(gait,0,0,frame*dt);
+      const x=(frame+1)*walkingSpeed*dt;
+      rig.head.getWorldPosition(point);
+      const pose={hip:x+scale*rig.root.position.x, head:x+scale*point.x, height:scale*point.y};
+      if(previous && frame>fps) {
+        for(const key of ['hip','head']) {
+          const velocity=(pose[key]-previous[key])/dt;
+          assert.ok(velocity>walkingSpeed*.82 && velocity<walkingSpeed*1.18, key+' surges at '+fps+' fps');
+        }
+        assert.ok(Math.abs(pose.height-previous.height)<dt*.55, 'head drops abruptly on heel strike');
+      }
+      previous=pose;
+    }
+  }
+});
+
+test('starting again from a split stance releases the trailing foot first',()=>{
+  const dt=1/60;
+  for(const direction of [-1,1]) {
+    const gait=createHeroGait();
+    for(let i=0;i<103;i++) gait.advance(dt,walkingSpeed*dt/1.14,0,0);
+    for(let i=0;i<60;i++) gait.advance(dt,0,0,0);
+    const [left,right]=gait.feet;
+    assert.ok(Math.abs(left.x-right.x)>.10);
+    const trailing=(right.x-left.x)*direction<0 ? right : left;
+    for(let i=1;i<=25 && gait.feet.every(f=>f.y<.00012);i++) {
+      gait.advance(dt,direction*Math.min(i*walkingAcceleration*dt,walkingSpeed)*dt/1.14,0,0);
+    }
+    assert.ok(trailing.y>.00012);
+  }
+});
+
 test('looking across a side step keeps a walking stance and releasing the key leaves planted shoes at rest', () => {
   const models=createTravelModels(), shoes=[], dt=1/60;
   models.walk.traverse(node=>{if (node.name==='海岛步行鞋') shoes.push(node);});

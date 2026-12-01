@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BoxGeometry, Group, Mesh, Scene, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Matrix4, Mesh, Scene, Vector3 } from 'three';
 import { createCampusGround } from './ground.js';
 import { createCampusTraveler } from './mobility.js';
 import { createMouseDriver } from './mouse-driver.js';
@@ -44,6 +44,49 @@ function makeWalker(t) {
   traveler.reset(20,20,0);
   return traveler;
 }
+
+test('the first steps after a pause keep the pelvis moving without a crouch and rebound',t=>{
+  const traveler=makeWalker(t), hip=traveler.root.getObjectByName('Campus traveller / walk');
+  const point=new Vector3(), dt=1/60, forward={travelHeading:.3};
+  for(const stopFrame of [132,141,150,158]) {
+    traveler.reset(20,20,0);
+    for(let frame=0;frame<104;frame++) traveler.update(dt,{travelHeading:.3+Math.PI/2});
+    for(let frame=0;frame<30;frame++) traveler.update(dt);
+    for(let frame=0;frame<stopFrame;frame++) traveler.update(dt,forward);
+    for(let frame=0;frame<60;frame++) traveler.update(dt);
+    let previous=hip.getWorldPosition(point).y;
+    for(let frame=0;frame<100;frame++) {
+      traveler.update(dt,forward);
+      const y=hip.getWorldPosition(point).y;
+      assert.ok(Math.abs(y-previous)<dt*.94,'the hips rebound as the second leg catches up');
+      previous=y;
+    }
+  }
+});
+
+test('neither shoe passes through the other when pivoting or starting a side step', t => {
+  const traveler=makeWalker(t);
+  const shoes=traveler.root.getObjectByName('Student on foot').getObjectsByProperty('name','海岛步行鞋');
+  assert.equal(shoes.length,2);
+  // A solid region inside the actual sneaker between its heel and forefoot.
+  const insideShoe=new Box3(new Vector3(-.052,-.055,-.04),new Vector3(.09,-.014,.04));
+  const point=new Vector3(), relative=new Matrix4();
+  for (const input of [{screenForward:0,back:true},{firstPersonHeading:0,left:true},{firstPersonHeading:0,right:true}]) {
+    traveler.reset(20,20,0);
+    for(let i=0;i<70;i++) {
+      traveler.update(1/60,input);
+      for (const shoe of shoes) shoe.updateWorldMatrix(true,false);
+      for (const [j,shoe] of shoes.entries()) {
+        relative.copy(shoes[1-j].matrixWorld).invert().multiply(shoe.matrixWorld);
+        const vertices=shoe.geometry.attributes.position;
+        for(let k=0;k<vertices.count;k+=7) {
+          point.fromBufferAttribute(vertices,k).applyMatrix4(relative);
+          assert.ok(!insideShoe.containsPoint(point),'a vertex of one shoe entered the other');
+        }
+      }
+    }
+  }
+});
 
 test('the first-person movement controller plants its support foot through a turn', t => {
   const traveler=makeWalker(t);

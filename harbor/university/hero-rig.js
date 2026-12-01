@@ -109,12 +109,18 @@ export function createHeroRig(mode = 'walk') {
     // The shoulders counter-rotate; the planted soles remain world-aligned.
     root.rotation.set(-.040*load*motion,.070*counter*motion,-.017*forward*activity*motion,'YXZ');
     pelvisInverse.copy(root.quaternion).invert();
-    const midX=clamp((feet[0].x+feet[1].x)*.34,-.14,.14);
-    const midZ=clamp((feet[0].z+feet[1].z)*.52,-.23,.23);
-    const ground=THREE.MathUtils.lerp(floor[0],floor[1],.5+.45*load);
-    root.position.set(.006*rest+.024*reach+midX,
-      ground+heroLegReach+.093-.018*activity-.018*(1-Math.abs(load))*activity-.050*reach,
-      midZ+load*.034*motion+.010*rest+.012*lateral*activity);
+    // The traveller drives the pelvis forward. Grounded feet receive that
+    // translation in the opposite direction, so their midpoint must not drive
+    // the body a second time. Transfer only a small fore/aft weight shift.
+    const stepCenter=(feet[0].x+feet[1].x)*.5;
+    const midX=clamp(stepCenter*(rest*.58-.04),-.12,.12);
+    const midZ=clamp((feet[0].z+feet[1].z)*(.08+.40*rest),-.23,.23);
+    const ground=gait.supportFloor??THREE.MathUtils.lerp(floor[0],floor[1],.5+.45*load);
+    // The hips rise over the supporting foot and lower as the legs split.
+    const transferDepth=.036*(.75*counter*counter+.25*(1-load*load));
+    root.position.set(.006*rest+.024*reach+.018*forward*activity+midX,
+      ground+heroLegReach+.093+activity*(.003-transferDepth)-.050*reach,
+      midZ+load*.026*motion+.010*rest+.012*lateral*activity);
     for (let i=0;i<2;i++) {
       const foot=feet[i], pitch=foot.pitch;
       const c=Math.cos(pitch), s=Math.sin(pitch), pivot=pitch>0 ? -.11 : .185;
@@ -125,7 +131,9 @@ export function createHeroRig(mode = 'walk') {
       const hip=offset.copy(legs[i].thigh.position).applyQuaternion(root.quaternion);
       const dx=ankle.x-root.position.x-hip.x, dz=ankle.z-root.position.z-hip.z;
       const hipLimit=ankle.y-hip.y+Math.sqrt(Math.max(0,(heroLegReach-.002)**2-dx*dx-dz*dz));
-      root.position.y=Math.min(root.position.y,hipLimit);
+      // Blend into the leg's extension limit before it straightens fully.
+      const band=.025, blend=Math.max(0,1-Math.abs(root.position.y-hipLimit)/band);
+      root.position.y=Math.min(root.position.y,hipLimit)-.25*band*blend*blend*activity;
     }
     chest.position.set(0,.0036*breath,0);
     chest.rotation.set(.049*load*motion+.012*rest+.018*lateral,
@@ -137,7 +145,7 @@ export function createHeroRig(mode = 'walk') {
     for (let i=0;i<2;i++) {
       const side = sides[i], foot = feet[i], ankle = ankles[i];
       placeFoot(i,ankle.x,ankle.y,ankle.z,foot.pitch,foot.yaw);
-      const swing = Math.tanh((foot.x-midX)/.30)*activity;
+      const swing = side*gait.armSwing;
       const {shoulder,forearm,hand} = arms[i];
       shoulder.rotation.set(-side*(.075+.03*activity+.085*Math.abs(lateral)*activity)+.018*lateral*load,
         -side*.021+.038*lateral*activity,-.035-.40*swing);

@@ -24,6 +24,63 @@ function lowestVertex(mesh) {
   return low;
 }
 
+test('after strafing, the reaching arm and the planted body face the interaction in the world', t=>{
+  const traveler=makeTraveler(t,()=>0), dt=1/60;
+  traveler.setMode('walk');
+  const model=traveler.root.getObjectByName('Student on foot');
+  const wrist=model.getObjectByName('hero-hand-relaxed+z'), shoulder=wrist.parent.parent;
+  const shoes=model.getObjectsByProperty('name','海岛步行鞋');
+  const angle=value=>Math.atan2(Math.sin(value),Math.cos(value));
+  for(const [side,targetYaw] of [['left',0],['right',0],['left',-2.8],['right',2.8]]) {
+    traveler.reset(12,12,0);
+    for(let n=0;n<100;n++) traveler.update(dt,{firstPersonHeading:0,[side]:true});
+    for(let n=0;n<35;n++) traveler.update(dt,{firstPersonHeading:0});
+    const origin=traveler.root.position.clone();
+    const target=origin.clone().add(new Vector3(Math.cos(targetYaw),0,-Math.sin(targetYaw)).multiplyScalar(.7));
+    let previous=model.rotation.y, longest=0, pointingError=Infinity;
+    assert.ok(Math.abs(previous)>1.25);
+    traveler.reachToward(target.x,target.z);
+    for(let n=0;n<125;n++) {
+      traveler.update(dt);
+      const facing=traveler.root.rotation.y+model.rotation.y;
+      assert.ok(Math.abs(angle(facing-previous))<3.81*dt);
+      assert.ok(Math.min(...shoes.map(lowestVertex))<.003,'a shoe stays supported throughout the turn');
+      const arm=wrist.getWorldPosition(new Vector3()).sub(shoulder.getWorldPosition(new Vector3()));
+      const extended=Math.hypot(arm.x,arm.z);
+      if(extended>longest) {
+        longest=extended;
+        pointingError=Math.abs(angle(Math.atan2(-arm.z,arm.x)-targetYaw));
+      }
+      previous=facing;
+    }
+    assert.ok(longest>.40 && pointingError<.05);
+    assert.ok(Math.abs(angle(previous-targetYaw))<1e-5);
+    assert.ok(traveler.root.position.distanceTo(origin)<1e-8);
+  }
+});
+
+test('a reach can be interrupted by walking and reduced motion aligns a side stance immediately', t=>{
+  const traveler=makeTraveler(t,()=>0), dt=1/60;
+  traveler.setMode('walk');
+  traveler.reset(12,12,0);
+  const model=traveler.root.getObjectByName('Student on foot');
+  for(let n=0;n<100;n++) traveler.update(dt,{firstPersonHeading:0,right:true});
+  traveler.reachToward(10,13);
+  traveler.update(dt);
+  const x=traveler.root.position.x;
+  for(let n=0;n<12;n++) traveler.update(dt,{firstPersonHeading:0,forward:true});
+  assert.ok(traveler.root.position.x>x+.04);
+  for(let n=0;n<90;n++) traveler.update(dt,{firstPersonHeading:0,left:true});
+  assert.ok(model.rotation.y>1.25);
+  const original=globalThis.matchMedia;
+  globalThis.matchMedia=()=>({matches:true});
+  t.after(()=>{if(original) globalThis.matchMedia=original; else delete globalThis.matchMedia;});
+  const {x:cx,z:cz}=traveler.root.position;
+  traveler.reachToward(cx,cz-1);
+  assert.equal(model.rotation.y,0);
+  assert.ok(Math.abs(traveler.root.rotation.y-Math.PI/2)<1e-8);
+});
+
 test('a rotated chair supports the pelvis and both shoes, including a step under just one foot', t=>{
   // At a quarter turn the traveler's right/left map to positive/negative X.
   const floor=(x,z)=>x>12.05 && z<14.8 ? .48 : .28;

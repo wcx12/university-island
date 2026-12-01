@@ -35,7 +35,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   let footVelocityX=0, footVelocityZ=0, turnVelocity=0;
   let reach = null;
   let seat = null;
-  let groundCos = 1, groundSin = 0;
+  let groundCos = 1, groundSin = 0, groundVelocity = 0;
   // A lift can place a walker on a flat slab above or below the outdoor terrain
   // at the same X/Z. The walking body and both feet sample the same surface.
   let storeyHeight = null;
@@ -45,13 +45,23 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     if (storeyHeight!==null) return storeyHeight - y;
     return heightAt(x + groundCos*localX + groundSin*localZ, z - groundSin*localX + groundCos*localZ) - y;
   }
-  function followGround() {
+  function followGround(dt) {
     if (mode === 'car') { car.fitRoad(bodywork,heightAt); return; }
     groundCos = Math.cos(root.rotation.y);
     groundSin = Math.sin(root.rotation.y);
     const p = root.position;
     if (mode === 'walk') {
-      p.y = storeyHeight ?? heightAt(p.x,p.z);
+      const surface=storeyHeight ?? heightAt(p.x,p.z);
+      if (dt===undefined || storeyHeight!==null || seat) {
+        p.y=surface; groundVelocity=0;
+      } else {
+        // The follow target crosses a curb over a fraction of a stride. Each
+        // shoe still samples its actual surface independently via floorOffset.
+        const offset=p.y-surface, rate=13, decay=Math.exp(-rate*dt);
+        const slope=groundVelocity+rate*offset;
+        p.y=surface+(offset+slope*dt)*decay;
+        groundVelocity=(groundVelocity-rate*slope*dt)*decay;
+      }
       return;
     }
     const [rear,front] = models.bikeAxles;
@@ -143,6 +153,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const yaw = Math.hypot(dx,dz) < .01 ? root.rotation.y : Math.atan2(-dz,dx);
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
       root.rotation.y = yaw;
+      models.reset('walk',{floorOffset});
       return true;
     }
     reach = {yaw, elapsed:0};
@@ -332,12 +343,13 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
         const time = Math.min(.15,Math.max(0,dt));
         const oldYaw=root.rotation.y;
         root.rotation.y=walkingHeading(reach.yaw,time);
-        if (Math.abs(turnAngle(root.rotation.y,reach.yaw))<.08) reach.elapsed+=time;
+        const aimYaw=turnAngle(root.rotation.y,reach.yaw);
+        if (Math.abs(aimYaw)<.08 && Math.abs(turnAngle(models.walk.rotation.y,aimYaw))<.08) reach.elapsed+=time;
         const phase=reach.elapsed;
         const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
           Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
-        followGround();
-        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),floorOffset});
+        followGround(time);
+        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),aimYaw,floorOffset});
         if (phase >= .63) reach = null;
         return;
       }
@@ -351,7 +363,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     }
     const dx=root.position.x-oldX, dz=root.position.z-oldZ, yaw=root.rotation.y;
     const c=Math.cos(yaw), s=Math.sin(yaw);
-    followGround();
+    followGround(dt);
     models.animate(mode,dt,speed,steering,0,{
       dx:c*dx-s*dz, dz:s*dx+c*dz, yaw:turnAngle(oldYaw,yaw), floorOffset,
       pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),

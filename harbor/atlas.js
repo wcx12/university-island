@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
+import { createFrameClock } from './frame-clock.js';
 
 export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
@@ -14,6 +15,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   const stage = $('.stage');
   const mount = $('#scene');
   const mapDescription = mount.getAttribute('aria-label');
+  const clock = createFrameClock();
   const keys = new Set();
   const touchKeys = new Set();
   const modes = { ArrowUp:'forward', KeyW:'forward', ArrowDown:'back', KeyS:'back',
@@ -482,7 +484,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   window.addEventListener('keyup',e => keys.delete(e.code));
   window.addEventListener('blur',() => { clearInput(); activities?.stopMouse(); });
   document.addEventListener('visibilitychange',() => {
-    clearInput();
+    clock.reset(); clearInput();
     if (document.hidden) activities?.stopMouse();
     if (document.hidden && gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
   });
@@ -589,7 +591,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     const center = new THREE.Vector3(0,0,0);
     const look = new THREE.Vector3();
     const projected = new THREE.Vector3();
-    let width = 0, height = 0, viewW = 0, previous = 0;
+    let width = 0, height = 0, viewW = 0;
     let speedText = '', oldNear = null, elapsed = 0;
     const pins = stops.map(s => {
       const button = el('button','pin');
@@ -712,16 +714,16 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         span:Math.max(right-left+padding,(bottom-top+padding)*ratio)};
     }
     function frame(time) {
-      if (document.hidden) { previous = 0; return; }
-      if (heroView?.isOpen()) { heroView.render(time); previous = 0; return; }
-      if (!mapOnScreen && !driving) { previous=0; return; }
-      const interval = talking() ? 180 : driving ? 1000/61 : 1000/31;
-      if (previous && time-previous < interval) return;
-      const dt = previous ? Math.min(.08,(time-previous)/1000) : 1/60;
-      previous = time; elapsed += dt;
+      if (document.hidden) { clock.reset(); return; }
+      if (heroView?.isOpen()) { heroView.render(time); clock.reset(); return; }
+      if (!mapOnScreen && !driving) { clock.reset(); return; }
+      const paused = Boolean(panel.open || talking() || activities?.hasModal());
+      const dt = clock.sample(time,paused ? 180 : driving ? 0 : 1000/30);
+      if (dt === null) return;
+      elapsed += dt;
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;
-      updateScale?.(w,h,time,driving && !panel.open && !talking() && !activities?.hasModal());
+      updateScale?.(w,h,time,driving && !paused);
       const resized = w !== width || h !== height;
       if (resized) { width=w; height=h; renderer.setSize(w,h,false); }
       const ratio = w/h;
@@ -761,7 +763,6 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const goalW = driving ? (onsiteView ? Math.max(onsiteView.width*w/(w-panelX),onsiteView.height*w/(h-panelY)) : driveWidth) : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
-      const paused = panel.open || talking() || activities?.hasModal();
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
         if (car.mode === 'walk') controls.screenForward = cameraPreference==='second' && activeCamera===eyeView?.camera
@@ -833,7 +834,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         const x = (projected.x+1)*w/2, y = (1-projected.y)*h/2;
         const distant=currentView!=='third' && pin.position.distanceToSquared(car.root.position)>28*28;
         pin.button.hidden = distant || Math.abs(projected.z)>1 || field?.covers(pin.stop) || (!driving && district !== 'all' && district !== pin.stop.district) || x < 20 || x > w-20 || y < 24 || y > h-28;
-        pin.button.style.left = x.toFixed(1)+'px'; pin.button.style.top = y.toFixed(1)+'px';
+        if (!pin.button.hidden) pin.button.style.translate = x.toFixed(1)+'px '+y.toFixed(1)+'px';
       }
       if (driving) {
         drawPosition();
@@ -871,7 +872,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       }
     }
     mount.dataset.ready = 'true';
-    frame(0);
+    frame(performance.now());
     renderer.setAnimationLoop(frame);
   }
   try { init(); } catch (error) { console.warn('Interactive atlas could not start.',error); fallback(); }
