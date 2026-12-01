@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { createHeroRig } from './hero-rig.js';
+import { poseHeroHead } from './hero-head.js';
 import { createHeroBicycle } from './hero-bike.js';
 import { createHeroGait } from './hero-gait.js';
 import { createHeroDetail } from './hero-detail.js';
+import { createBedRest } from './bed-rest.js';
 
 const scale = 1.14;
 const damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
@@ -15,11 +17,13 @@ export function createTravelModels() {
   walk.add(walker.root); bike.add(cycle.frame); cycle.frame.add(rider.root);
   const gait=createHeroGait(), reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const daypack=walker.chest.getObjectByName('Roll-top canvas and leather harness');
+  const bedRest=createBedRest(walker,scale);
   const floor=[0,0];
   let elapsed=0, crank=-.53, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1;
   function animate(mode,dt,speed,steer=0,reach=0,motion) {
     dt=clamp(dt,0,.15); elapsed+=dt;
     if (mode==='walk') {
+      bedRest.undo();
       daypack.visible=true;
       gait.advance(dt,(motion?.dx ?? speed*dt)/scale,(motion?.dz ?? 0)/scale,motion?.yaw ?? 0);
       for (let i=0;i<2;i++) {
@@ -54,11 +58,13 @@ export function createTravelModels() {
   }
   function sit(height,dt,floorOffset) {
     elapsed+=clamp(dt,0,.15);
+    bedRest.undo();
     daypack.visible=true;
     walker.poseSeated(height/scale,elapsed,floorOffset,scale);
   }
   function recline(height,dt) {
     elapsed+=clamp(dt,0,.15);
+    bedRest.undo();
     const breath=reduced?.matches ? 0 : Math.sin(elapsed*1.55);
     // Keep the rig's blinks and cloth pose. Align the back with the raised
     // cushion, curl the neck toward the water and rest the heels on the pad.
@@ -80,10 +86,17 @@ export function createTravelModels() {
       hand.rotation.set(0,side*.03,-.12);
     }
   }
+  function lieDown(height,dt,asleep) {
+    elapsed+=clamp(dt,0,.15);
+    walker.poseSeated(height/scale,elapsed,null,scale);
+    daypack.visible=false;
+    bedRest.pose(height,reduced?.matches?0:Math.sin(elapsed*1.3));
+    if(asleep) poseHeroHead(walker.head,1);
+  }
   reset('walk'); reset('bike');
   const rigs = {walk:walker, bike:rider};
   const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
-  return {walk,bike,animate,reset,sit,recline,
+  return {walk,bike,animate,reset,sit,recline,lieDown,
     updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],
     getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),

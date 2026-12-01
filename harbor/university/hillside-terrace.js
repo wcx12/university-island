@@ -31,7 +31,7 @@ function waterMaterial(site) {
     clock:{value:0},deep:{value:new THREE.Color('#124d84')},pale:{value:new THREE.Color('#288db6')},
     sky:{value:new THREE.Color('#9bcaca')},estateOrigin:{value:new THREE.Vector2(site.x,site.z)},
     poolPanorama:{value:null},poolElevation:{value:null},panoramaReady:{value:0},elevationReady:{value:0},
-    sunset:{value:0},blueHour:{value:0},
+    sunset:{value:0},blueHour:{value:0},estateNight:{value:0},estateDawn:{value:0},
   }]);
   return new THREE.ShaderMaterial({name:'Hillside · reflective water',uniforms,fog:true,
     vertexShader:`
@@ -75,6 +75,7 @@ function waterMaterial(site) {
           *(.5+.5*a)*(1.-smoothstep(.5,1.7,length(fwidth(distorted*8.))));
         vec3 water=mix(deep,pale,ripple)+vec3(.039,.120,.125)*caustic+vec3(.10,.13,.13)*glint;
         water*=mix(vec3(1.),vec3(.09,.16,.26),blueHour)*(1.-.085*grout);
+        water*=mix(vec3(1.),vec3(.24,.29,.42),estateNight)*mix(vec3(1.),vec3(.72,.65,.67),estateDawn);
         vec3 local=vec3(worldXZ.x-estateOrigin.x,surfacePosition.y,worldXZ.y-estateOrigin.y);
         vec3 reflection=reflectedEstate(local,reflect(-viewDir,n),sky);
         gl_FragColor=vec4(mix(water,reflection,fresnel),1.);

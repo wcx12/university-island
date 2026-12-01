@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {batchStatic} from '../batch.js';
 import {createSocialFinishes} from './hillside-social-materials.js';
+import {createBedroomCurtains,curtainClearance} from './hillside-curtains.js';
 
 // Registered against SAOTA's second-floor drawing. The owner's bed, sitting
 // group, paired wardrobe islands and bathing room follow MASS Beverly, p. 71.
@@ -24,7 +25,8 @@ const partitions=[
 export {partitions as upperPartitions};
 
 // Walls and fittings use the same footprints for drawing and collision.
-const ownerBed={x:-12.25,z:-9.35}, upperGuestBeds=[
+export const ownerBed={x:-12.25,z:-9.35};
+const upperGuestBeds=[
   {x:16.75,z:-4.61},{x:14.90,z:-13.96},{x:10.02,z:-18.98},
 ];
 const cabinets=[[-4.34,-10.56],[2.40,-10.56]];
@@ -35,7 +37,10 @@ const guardRails=[
 ];
 function footprint(x,z,w,d) {return [x-w/2,x+w/2,z-d/2,z+d/2];}
 export const upperSolids=[
-  ...partitions,...guardRails,footprint(ownerBed.x,ownerBed.z,3.94,2.80),
+  ...curtainClearance,
+  ...partitions,...guardRails,footprint(ownerBed.x,ownerBed.z,2.47,2.53),
+  ...[-1,1].map(side=>footprint(ownerBed.x+side*1.57,ownerBed.z+.864,.675,.53)),
+  footprint(ownerBed.x,ownerBed.z+1.248,2.47,.25),
   ...upperGuestBeds.map(p=>footprint(p.x,p.z,2.32,2.22)),
   footprint(-5.49,-11.24,1.01,2.92),footprint(-7.07,-11.38,.88,.88),
   footprint(-8.41,-10.65,.83,.75),footprint(-8.41,-12.30,.83,.75),
@@ -335,5 +340,10 @@ export function buildHillsidePrivate(root) {
   k.box(floor,14.20,.56,-20.21,1.0,.69,1.82,k.finishes.marble,true);
   k.box(floor,14.20,.917,-20.21,.76,.025,1.54,'#b1b9b6',true);
   batchStatic(floor);k.finish();
+  const curtains=createBedroomCurtains(floor);
+  floor.userData.setBedroomCurtains=curtains.setOpen;
+  floor.userData.updateBedroomCurtains=curtains.update;
+  floor.userData.bedroomCurtainsOpen=curtains.isOpen;
+  floor.userData.bedroomCurtainAperture=curtains.aperture;
   return floor;
 }

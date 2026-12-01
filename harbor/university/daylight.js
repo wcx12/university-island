@@ -3,10 +3,22 @@ import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
 export const sunOffset=new Vector3(-108,140,78);
 export const eveningSunOffset=new Vector3(-158,66,54);
+export const nightMoonOffset=new Vector3(-128,97,-69);
+export const dawnSunOffset=new Vector3(135,40,-118);
 const blueHourOffset=new Vector3(-165,36,58);
 const daylight={direction:sunOffset,sun:0xffead1,power:2.28,sky:0xe5f1fa,ground:0xdbc5ab,fill:1.60};
 const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
 const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
+const night={direction:nightMoonOffset,sun:0xadc8ee,power:.23,sky:0x899ec3,ground:0x535b71,fill:.36};
+const dawn={direction:dawnSunOffset,sun:0xffd3a0,power:2.10,sky:0xd1dfed,ground:0xd1b9a7,fill:1.34};
+const lights={day:daylight,sunset,blue:blueHour,night,dawn};
+
+export function hillsideLightMode(scene,evening=false) {
+  const phase=scene.userData.hillsideMorningPhase;
+  if(phase==='night' || phase==='dawn') return phase;
+  if(scene.userData.hillsideBlueHour) return 'blue';
+  return evening?'sunset':'day';
+}
 
 export function createCampusDaylight(scene) {
   const fill=new HemisphereLight(0xe5f1fa,0xdbc5ab,1.60);
@@ -26,7 +38,7 @@ export function createCampusDaylight(scene) {
   let previousSpan=0, lastShadow=-Infinity, previousCamera;
 
   return function update(center,viewWidth,aspect,camera,driving,time,evening=false) {
-    const light=scene.userData.hillsideBlueHour ? blueHour : (evening ? sunset : daylight);
+    const light=lights[hillsideLightMode(scene,evening)];
     const changed=direction!==light.direction;
     if (changed) {
       direction=light.direction;

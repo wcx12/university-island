@@ -265,7 +265,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   });
   function readHash() {
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
-    if (campus && /^#hillside-(arrival|sundeck|daybed|living|sofa|dining|primary-suite|cinema)$/.test(location.hash)) {
+    if (campus && /^#hillside-(arrival|sundeck|daybed|living|sofa|dining|primary-suite|bed|cinema)$/.test(location.hash)) {
       visitHillsideRoom(location.hash.slice(1));
       return;
     }

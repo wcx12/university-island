@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {sunOffset,eveningSunOffset} from './daylight.js';
+import {sunOffset,eveningSunOffset,nightMoonOffset,dawnSunOffset,hillsideLightMode} from './daylight.js';
 
 // Each cloud is painted once onto a wraparound sky. Its lower shelf stays
 // nearly flat and the lit lobes grow taller toward the centre of the bank.
@@ -28,10 +28,80 @@ function cloudBank(ctx,x,y,width,height,seed,evening,blueHour) {
   ctx.fill();
 }
 
+function paintBedroomSky(ctx,w,h,mode) {
+  const night=mode==='night';
+  const stops=night
+    ? [[0,'#091022'],[.24,'#152339'],[.38,'#24344c'],[.50,'#34435a'],[.68,'#1c293c'],[1,'#131c2b']]
+    : [[0,'#647ea6'],[.20,'#8799bc'],[.36,'#abb4ca'],[.445,'#c8bdc4'],[.50,'#dbcec5'],[.65,'#b4b6b9'],[1,'#8c9ea7']];
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  for(const [at,color] of stops) sky.addColorStop(at,color);
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+
+  const body=night?nightMoonOffset:dawnSunOffset;
+  const u=((Math.atan2(body.z,-body.x)/(2*Math.PI))%1+1)%1;
+  const altitude=Math.atan2(body.y,Math.hypot(body.x,body.z));
+  const cx=u*w,cy=h*(.5-altitude/Math.PI);
+  if(night) {
+    // Sample in solid angle so the equirectangular poles don't crowd with stars.
+    let state=18207;
+    const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+    for(let i=0;i<650;i++) {
+      const x=random()*w,angle=Math.asin(.028+.965*random()),y=h*(.5-angle/Math.PI);
+      const radius=.28+.83*random()**3;
+      const opacity=(.31+.51*random())*Math.min(1,angle/.31);
+      ctx.fillStyle=`rgba(220,228,246,${opacity})`;
+      ctx.beginPath();ctx.ellipse(x,y,radius*w/(2*h*Math.cos(angle)),radius,0,0,Math.PI*2);ctx.fill();
+    }
+  }
+
+  // Place the daylight on its actual bearing. Seen from the other side of the
+  // bedroom, the predawn horizon keeps its cooler mauve instead of turning orange.
+  for(const shift of [-w,0,w]) {
+    if(!night) {
+      ctx.save();ctx.translate(cx+shift,.483*h);ctx.scale(w*.25,h*.135);
+      const horizon=ctx.createRadialGradient(0,0,0,0,0,1);
+      horizon.addColorStop(0,'rgba(255,190,134,.95)');horizon.addColorStop(.37,'rgba(255,193,159,.76)');
+      horizon.addColorStop(.73,'rgba(246,183,173,.35)');horizon.addColorStop(1,'rgba(241,178,178,0)');
+      ctx.fillStyle=horizon;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+    ctx.save();ctx.translate(cx+shift,cy);ctx.scale(w/(2*h*Math.cos(altitude)),1);
+    const rim=h*(night ? .089 : .156);
+    const halo=ctx.createRadialGradient(0,0,0,0,0,rim);
+    halo.addColorStop(0,night?'rgba(208,223,249,.84)':'rgba(255,238,196,.97)');
+    halo.addColorStop(.16,night?'rgba(176,202,239,.29)':'rgba(255,216,166,.64)');
+    halo.addColorStop(.51,night?'rgba(156,185,230,.09)':'rgba(255,196,153,.25)');
+    halo.addColorStop(1,night?'rgba(150,187,242,0)':'rgba(255,190,152,0)');
+    ctx.fillStyle=halo;ctx.fillRect(-rim,-rim,rim*2,rim*2);
+    const radius=h*(night ? .0051 : .0058);
+    ctx.fillStyle=night?'#dce5ee':'#fff2cf';ctx.beginPath();ctx.arc(0,0,radius,0,2*Math.PI);ctx.fill();
+    if(night) {
+      ctx.fillStyle='rgba(104,129,156,.35)';
+      for(const [x,y,r] of [[-.28,-.26,.29],[.15,.32,.23],[-.33,.34,.13]]) {
+        ctx.beginPath();ctx.arc(x*radius,y*radius,r*radius,0,2*Math.PI);ctx.fill();
+      }
+    } else {
+      // Narrow, wind-stretched cloud filaments cross the bright part of the
+      // horizon. Their tapered ends stay soft at the resolution of the sky map.
+      for(const [x,y,length,rise] of [[-.12,.02,.13,.005],[-.04,.008,.08,.003],
+        [.03,-.036,.09,.005],[.10,.054,.11,.003],[-.035,.061,.12,.004]]) {
+        const start=x*w,end=(x+length)*w,base=y*h;
+        const cirrus=ctx.createLinearGradient(start,0,end,0);
+        cirrus.addColorStop(0,'rgba(255,227,211,0)');cirrus.addColorStop(.38,'rgba(255,227,211,.33)');
+        cirrus.addColorStop(.72,'rgba(248,214,203,.21)');cirrus.addColorStop(1,'rgba(240,207,205,0)');
+        ctx.fillStyle=cirrus;ctx.beginPath();ctx.moveTo(start,base);
+        ctx.bezierCurveTo(start+.32*length*w,base-rise*h,end-.23*length*w,base-.68*rise*h,end,base-2*rise*h);
+        ctx.bezierCurveTo(end-.24*length*w,base+.22*rise*h,start+.30*length*w,base+.28*rise*h,start,base);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+}
+
 function paintSky(canvas,mode) {
   const blueHour=mode==='blue', evening=mode==='sunset';
   const w=canvas.width,h=canvas.height;
   const ctx=canvas.getContext('2d');
+  if(mode==='night'||mode==='dawn') {paintBedroomSky(ctx,w,h,mode);return;}
   const gradient=ctx.createLinearGradient(0,0,0,h);
   const skyStops=blueHour
     ? [[0,'#192744'],[.23,'#344868'],[.38,'#68738d'],[.47,'#a096a8'],[.50,'#bba3a6'],[.61,'#807f91'],[1,'#626b83']]
@@ -77,14 +147,19 @@ export function createObserverSky(scene) {
   const haze=new THREE.Fog(0xe2e7dc,51,174);
   const eveningHaze=new THREE.Fog(0xefcfb2,43,165);
   const blueHaze=new THREE.Fog(0x9992a3,43,165);
+  const nightHaze=new THREE.Fog(0x34435a,34,147),dawnHaze=new THREE.Fog(0xdbcec5,36,156);
+  // The orthographic atlas sits 235 metres above its focus. Fade the far shore
+  // gently while retaining the bedroom and nearby paths in the overview.
+  const nightAtlas=new THREE.Fog(0x34435a,255,450),dawnAtlas=new THREE.Fog(0xdbcec5,258,470);
   const atlasBackground=scene.background;
   const atlasFog=scene.fog;
   return (eye,evening=false)=>{
-    const blueHour=scene.userData.hillsideBlueHour===true;
-    scene.background=blueHour?blueHaze.color:atlasBackground;
+    const mode=hillsideLightMode(scene,evening);
+    const bedroomHaze=mode==='night'?nightHaze:mode==='dawn'?dawnHaze:null;
+    scene.background=bedroomHaze?.color ?? (mode==='blue'?blueHaze.color:atlasBackground);
     if (!eye) {
       if (dome) dome.visible=false;
-      scene.fog=atlasFog;
+      scene.fog=mode==='night'?nightAtlas:mode==='dawn'?dawnAtlas:atlasFog;
       return;
     }
     if (!dome) {
@@ -101,7 +176,6 @@ export function createObserverSky(scene) {
       dome.renderOrder=100;
       scene.add(dome);
     }
-    const mode=blueHour?'blue':evening?'sunset':'day';
     if (paintedMode!==mode) {
       const texture=dome.material.map;
       paintSky(texture.image,mode);
@@ -110,6 +184,6 @@ export function createObserverSky(scene) {
     }
     dome.position.copy(eye);
     dome.visible=true;
-    scene.fog=blueHour ? blueHaze : evening ? eveningHaze : haze;
+    scene.fog=bedroomHaze ?? (mode==='blue'?blueHaze:mode==='sunset'?eveningHaze:haze);
   };
 }

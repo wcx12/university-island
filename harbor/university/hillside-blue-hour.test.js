@@ -34,3 +34,30 @@ test('leaving the residence restores the original daylight and sky, including du
   }
   pool.dispose();
 });
+
+test('bedroom night and east-facing dawn take precedence over a poolside evening',()=>{
+  const scene=new Scene(),center=new Vector3();
+  scene.background=new Color(0x89cabc);
+  const camera=new OrthographicCamera(-20,20,14,-14,.1,600);
+  const setLight=createCampusDaylight(scene),setSky=createObserverSky(scene);
+  const sun=scene.children.find(child=>child.isDirectionalLight);
+  const pool=createPoolsideSky(scene,'en');
+  function draw() {
+    setLight(center,40,1.4,camera,true,32,true);
+    setSky(null,true);
+    return {intensity:sun.intensity,sky:scene.background.getHex(),
+      x:sun.position.x-sun.target.position.x};
+  }
+  pool.choice().act();
+  const before=draw();
+  scene.userData.hillsideMorningPhase='night';
+  const night=draw();
+  scene.userData.hillsideMorningPhase='dawn';
+  const dawn=draw();
+  assert.ok(night.intensity<dawn.intensity);
+  assert.notEqual(night.sky,dawn.sky);
+  assert.ok(before.x<0 && dawn.x>0);
+  delete scene.userData.hillsideMorningPhase;
+  assert.deepEqual(draw(),before);
+  pool.dispose();
+});

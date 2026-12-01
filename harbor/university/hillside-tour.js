@@ -6,8 +6,10 @@ import {buildHillsideEntertainment,lowerStops} from './hillside-entertainment.js
 import {terraceStops} from './hillside-terrace.js';
 import {createHillsideLighting} from './hillside-lighting.js';
 import {createHillsideEveningLight} from './hillside-evening-light.js';
+import {hillsideLightMode} from './daylight.js';
 import {createHillsideActivities} from './hillside-activities.js';
 import {createHillsideComfort} from './hillside-comfort.js';
+import {createBedroomMorning} from './hillside-bedroom-morning.js';
 import {createPoolsideSky} from './hillside-blue-hour.js';
 import {visibleHousePin} from './hillside-sightlines.js';
 import {arrivalCourt} from './hillside-arrival.js';
@@ -50,6 +52,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
   const lamplight=createHillsideEveningLight(home,main,upper,groups['ground fixed'],groups['main shell'],groups['upper slab'],groups.upper,groups.roof);
   const actions=createHillsideActivities({scene,lang});
   const comfort=createHillsideComfort({home,lang,traveler,activities,world,scene});
+  const bedroom=createBedroomMorning({scene,home,world,upper,traveler,activities,lang,getCamera});
   const poolSky=createPoolsideSky(scene,lang);
   const lift={x:home.x+hillsideHome.lift.x,z:home.z+hillsideHome.lift.z};
   let level='main',selected=null,near=false,drawFurniture=true;
@@ -95,6 +98,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
     if(!traveler.canWalkAt(x,z)) {x=lift.x;z=lift.z;}
     traveler.reset(x,z,yaw);
     traveler.setStorey(next==='main'?null:next==='upper'?hillsideHome.upperRise:0);
+    bedroom.checkLocation(next,true,x,z);
     near=true;selected=null;drawFurniture=true;
     paint(true,stage?.dataset.cameraView==='first');
     evening.set({door:true,homeFloor:next,checkpoint:[x,z,yaw]});
@@ -111,6 +115,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
     return {id:s.id,site:'home',x,z,radius:1.15,pinRange:8,pinY:1.58+rise,
       title:t(s.en,s.zh),hint:t(s.detailEn,s.detailZh),label:looking?t('Return to exploring','继续走走'):t('Take a closer look','走近看看'),
       act(){selected=looking?null:s.id;},choices:[...actions.choices(s.id),...comfort.roomChoices(s.id),
+        ...(s.id==='hillside-primary-suite'?[bedroom.roomChoice()]:[]),
         ...(s.id==='hillside-sundeck'?[poolSky.choice()]:[])],
       view:looking?{x:home.x+s.target[0],z:home.z+s.target[1],y:1.05+rise,width:9.8,height:7.4}:undefined};
   }
@@ -121,16 +126,20 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       title:t('House lift','住宅电梯'),label:t('Choose a floor','选择楼层'),hint:floorName[level],act:()=>floorName[level],
       choices:Object.keys(floorName).filter(id=>id!==level).map(id=>({id:'home-level-'+id,label:floorName[id],act:()=>moveLift(id)}))},
       ...stopsByFloor[level].map(station),
+      ...(level==='upper'?bedroom.stations():[]),
       ...(level==='main'?comfort.stations(actions.choices('hillside-living'),poolSky.choice()):[])];
   }
   paint();
   return {
     get level(){return level;},interactions:interfaces,
     homePinVisible(eye,site) {
+      if(bedroom.isResting && stage?.dataset.cameraView==='first') return false;
       return visibleHousePin(level,eye.x-home.x,eye.z-home.z,(site.pinX??site.x)-home.x,(site.pinZ??site.z)-home.z);
     },
     update(elapsed,dt,player,atDoor) {
-      lamplight.update(evening.get().active,scene.userData.hillsideBlueHour,main.userData.isSocialLightOn('pendants'),main.userData.isSocialLightOn('hearth'));
+      const lightMode=hillsideLightMode(scene,evening.get().active);
+      lamplight.update(lightMode,main.userData.isSocialLightOn('pendants'),main.userData.isSocialLightOn('hearth'),
+        upper.userData.bedroomCurtainAperture?.()??1);
       const x=player.x-home.x,z=player.z-home.z, walking=player.active && player.mode==='walk';
       if(level!=='main' && (player.mode!=='walk' || !insideHillsideLot(x,z) || traveler.walkingStoreyHeight===null)) {
         enable('main');traveler.setStorey();selected=null;
@@ -139,7 +148,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       poolSky.update(near);
       const cut=near && (level!=='main' || insideHome(x,z) || atDoor || terraceStops.some(s=>Math.hypot(x-s.x,z-s.z)<3));
       drawFurniture=furnitureInView(player);
-      lighting.update(drawFurniture,evening.get().active,scene.userData.hillsideBlueHour);
+      lighting.update(drawFurniture,lightMode);
       paint(cut,stage?.dataset.cameraView==='first',player.active?level:'main');
       if(selected) {
         const stop=stopsByFloor[level].find(s=>s.id===selected);
@@ -147,6 +156,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       }
       actions.update(elapsed,dt,level,player);
       comfort.update(level,player);
+      bedroom.update(level,player,dt);
     },
     restoreHomeCheckpoint(point,savedFloor) {
       if(point && savedFloor==='main') {
@@ -154,9 +164,11 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
         if(safe) return place('main',...safe);
       }
       if(!point || !['upper','lower'].includes(savedFloor) || !insideHillsideLot(point[0]-home.x,point[1]-home.z)) return false;
-      return place(savedFloor,...point);
+      return place(savedFloor,...(savedFloor==='upper'?bedroom.safeCheckpoint(point):point));
     },
     visitHillsideRoom(id) {
+      const bedside=bedroom.arrival(id);
+      if(bedside) return place('upper',...bedside);
       const seat=comfort.arrival(id);
       if(seat) return place('main',...seat);
       for(const [floor,stations] of Object.entries(stopsByFloor)) {
@@ -169,7 +181,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       return false;
     },
     dispose() {
-      comfort.dispose();poolSky.dispose();actions.dispose();lamplight.dispose();lighting.dispose();
+      bedroom.dispose();comfort.dispose();poolSky.dispose();actions.dispose();lamplight.dispose();lighting.dispose();
       enable('main');traveler.setStorey();paint();disposeFurnishings(root);
     },
   };

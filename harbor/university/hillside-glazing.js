@@ -1,5 +1,6 @@
 import {FrontSide, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader,
   UniformsLib, UniformsUtils, Vector2} from 'three';
+import {terraceSkyGrade} from './hillside-pool-reflection.js';
 
 // Two captures of the actual residence, made at the same point in front of the
 // salon glazing. The orthographic deck capture uses the estate's x/z in metres.
@@ -8,7 +9,7 @@ function facadeMaterial(day,dusk,deck,site) {
   const uniforms=UniformsUtils.merge([UniformsLib.fog]);
   Object.assign(uniforms,{
     day:{value:day},dusk:{value:dusk},deck:{value:deck},site:{value:new Vector2(site.x,site.z)},
-    evening:{value:0},blue:{value:0},
+    evening:{value:0},blue:{value:0},estateNight:{value:0},estateDawn:{value:0},
   });
   return new ShaderMaterial({
     name:'Hillside · reflected pool and terrace',uniforms,side:FrontSide,
@@ -31,6 +32,7 @@ function facadeMaterial(day,dusk,deck,site) {
       uniform sampler2D day,dusk,deck;
       uniform float evening,blue;
       uniform vec2 site;
+      ${terraceSkyGrade}
       void main() {
         vec3 eye=normalize(cameraPosition-facadeWorld);
         vec3 normal=normalize(facadeNormal);
@@ -58,6 +60,8 @@ function facadeMaterial(day,dusk,deck,site) {
         vec3 reflection=mix(sky,ground,nearField);
         // After sunset blue exterior reflections give way to the lit rooms.
         reflection*=mix(vec3(.95,1.,1.),vec3(.26,.38,.59),blue);
+        reflection=mix(gradeTerraceSky(reflection,direction),
+          reflection*mix(vec3(1.),vec3(.23,.27,.32),estateNight)*mix(vec3(1.),vec3(.94,.77,.67),estateDawn),nearField);
         float grazing=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
         float strength=mix(.20+.50*grazing,.135+.36*grazing,blue);
         gl_FragColor=vec4(reflection,strength);
@@ -77,7 +81,9 @@ export function createHillsideGlazing() {
     register(node,slot,source,anchor) {
       site=anchor;panes.push({node,slot,source});
     },
-    update(inView,evening,blue) {
+    update(inView,mode) {
+      const night=mode==='night',dawn=mode==='dawn',blue=mode==='blue'||night;
+      const warm=mode==='sunset';
       const assets=globalThis.document?.body?.dataset;
       if(panes.length && inView && !requested && assets?.base!==undefined) {
         requested=true;
@@ -112,14 +118,18 @@ export function createHillsideGlazing() {
         });
       }
       if(finish) {
-        finish.uniforms.evening.value=evening || blue ? 1 : 0;
+        finish.uniforms.evening.value=warm || blue ? 1 : 0;
         finish.uniforms.blue.value=blue?1:0;
+        finish.uniforms.estateNight.value=night?1:0;
+        finish.uniforms.estateDawn.value=dawn?1:0;
       }
       for(const surface of water) {
-        surface.sunset.value=evening?1:0;
+        surface.sunset.value=warm?1:0;
         surface.blueHour.value=blue?1:0;
+        surface.estateNight.value=night?1:0;
+        surface.estateDawn.value=dawn?1:0;
         if(finish) {
-          surface.poolPanorama.value=finish.uniforms[(evening || blue)?'dusk':'day'].value;
+          surface.poolPanorama.value=finish.uniforms[(warm || blue)?'dusk':'day'].value;
           surface.panoramaReady.value=1;
         }
       }

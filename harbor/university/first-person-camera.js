@@ -5,6 +5,7 @@ import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 const lens = {
   walk: { fov:68, pitch:-3 },
   recline: { fov:68, pitch:4 },
+  lying: { fov:70, pitch:10 },
   bike: { fov:92, pitch:-24 },
   car:  { fov:82, pitch:-15 },
 };
@@ -15,7 +16,7 @@ export function createFirstPersonCamera(traveler) {
   const eye = new Vector3(), target = new Vector3();
   let previousMode = null;
   function update(player, aspect, dt, reducedMotion, look) {
-    const pose = player.isReclining ? 'recline' : player.mode;
+    const pose = player.isLyingDown ? 'lying' : player.isReclining ? 'recline' : player.mode;
     const optics = lens[pose];
     player.getEyePosition(eye);
     // Keep the horizontal position at the eyes. Filter the vertical stride and

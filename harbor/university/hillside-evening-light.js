@@ -61,6 +61,7 @@ function bakeRoomLighting() {
 // filtered texture lookup and no point lights, extra geometry or shadow maps.
 export function createHillsideEveningLight(home,...roots) {
   const strength={value:0}, dining={value:1}, fire={value:0};
+  const bedsideOff={value:0}, sunThroughGlass={value:0}, curtainOpening={value:1};
   const map={value:bakeRoomLighting()};
   const origin={value:new Vector3(home.x+bounds.x,bounds.y,home.z+bounds.z)};
   const scale={value:new Vector3(1/bounds.w,1/bounds.h,1/bounds.d)};
@@ -74,20 +75,47 @@ export function createHillsideEveningLight(home,...roots) {
     mat.onBeforeCompile=(shader,renderer)=>{
       before.call(mat,shader,renderer);
       Object.assign(shader.uniforms,{houseLightField:map,houseLightOrigin:origin,houseLightScale:scale,
-        houseEveningStrength:strength,houseDiningOn:dining,houseFireOn:fire});
+        houseEveningStrength:strength,houseDiningOn:dining,houseFireOn:fire,
+        houseBedsideOff:bedsideOff,houseMorningSun:sunThroughGlass,houseCurtainOpening:curtainOpening});
       shader.vertexShader='varying vec3 houseLightPosition;\n'+shader.vertexShader.replace(
         '#include <project_vertex>',
         '#include <project_vertex>\nhouseLightPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
       shader.fragmentShader=`varying vec3 houseLightPosition;
         uniform highp sampler3D houseLightField;
         uniform vec3 houseLightOrigin,houseLightScale;
-        uniform float houseEveningStrength,houseDiningOn,houseFireOn;\n`+shader.fragmentShader.replace(
+        uniform float houseEveningStrength,houseDiningOn,houseFireOn;
+        uniform float houseBedsideOff,houseMorningSun,houseCurtainOpening;\n`+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        vec3 housePoint=houseLightPosition-houseLightOrigin+vec3(-22.,0.,-29.);
+        bool inPrimarySuite=housePoint.y>4.28 && housePoint.y<7.86
+          && housePoint.x>-15.56 && housePoint.x< -3.85 && housePoint.z>-14.02 && housePoint.z< -7.70;
+        // The two actual bedside shades and headwall cove are emissive finishes.
+        // Turn their emission off together with the irradiance when sleeping.
+        if(inPrimarySuite) totalEmissiveRadiance*=1.-houseBedsideOff;`).replace(
         '#include <lights_fragment_end>',`#include <lights_fragment_end>
         if(houseEveningStrength>0. || houseFireOn>0.) {
           vec3 lighting=texture(houseLightField,(houseLightPosition-houseLightOrigin)*houseLightScale).rgb;
           vec3 glow=(lighting.r*vec3(1.,.52,.25)+lighting.g*houseDiningOn*vec3(1.,.65,.36))*houseEveningStrength;
           glow+=lighting.b*houseFireOn*vec3(.53,.16,.034);
+          if(inPrimarySuite) glow*=1.-houseBedsideOff;
           reflectedLight.indirectDiffuse+=glow*material.diffuseColor;
+        }
+        if(inPrimarySuite && houseMorningSun>0.) {
+          // Trace toward the low eastern sun (135,40,-118) to the real
+          // south glass and curtain track, 4.38–7.70 m above island grade.
+          float distanceToGlass=max(.0,housePoint.z+13.87);
+          vec2 hit=housePoint.xy+distanceToGlass*vec2(135./118.,40./118.);
+          float openHalf=4.83*houseCurtainOpening;
+          float opening=1.-smoothstep(max(.0,openHalf-.16),openHalf+.13,abs(hit.x+10.50));
+          opening*=smoothstep(.005,.09,houseCurtainOpening);
+          float clearHeight=smoothstep(4.39,4.61,hit.y)*(1.-smoothstep(7.47,7.71,hit.y));
+          float panes=abs(fract((hit.x+15.33)/2.42+.5)-.5)*2.42;
+          float mullions=mix(.47,1.,smoothstep(.017,.14,panes));
+          vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+          float facing=max(0.,dot(worldNormal,normalize(vec3(135.,40.,-118.))));
+          float bounce=.092*exp(-.33*distanceToGlass)*(.18+.82*houseCurtainOpening);
+          float skylight=clearHeight*opening*mullions*(.16+1.25*facing);
+          reflectedLight.indirectDiffuse+=houseMorningSun*(bounce+skylight)*vec3(1.,.699,.42)*material.diffuseColor;
         }`);
     };
     copies.set(source,mat);return mat;
@@ -99,8 +127,11 @@ export function createHillsideEveningLight(home,...roots) {
     if(next!==old) {replaced.set(node,old);node.material=next;}
   });
   return {
-    update(evening,blueHour,pendants,hearth) {
-      strength.value=blueHour?1.14:evening?.57:0;
+    update(mode,pendants,hearth,aperture=1) {
+      strength.value=mode==='blue'?1.14:mode==='sunset'?.57:mode==='night'?.31:0;
+      bedsideOff.value=mode==='night' || mode==='dawn'?1:0;
+      sunThroughGlass.value=mode==='dawn'?1:0;
+      curtainOpening.value=aperture;
       dining.value=pendants?1:0;fire.value=hearth?1:0;
     },
     dispose() {

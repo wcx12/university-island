@@ -131,11 +131,16 @@ function houseTour(t) {
     ['terrace',t('Pool terrace','泳池露台'),t('At blue hour the living room lights up beyond the pool and the teak daybeds.','蓝调时刻，从泳池和柚木日床望向亮灯的客厅。'),48],
     ['living',t('Formal living room','会客厅'),t('Brass pendants hang above the sofas, with the linear fireplace behind them.','折线铜灯下的沙发围坐区，背后是沿木格栅展开的壁炉。'),30],
     ['dining',t('Dining room','长桌餐厅'),t('Fourteen chairs surround a single veined stone table beside the pool terrace.','十四把餐椅沿一张带连续石纹的长桌排开，落地窗外就是泳池。'),24],
-    ['suite',t('Owner’s suite','主卧层'),t('The furnished upper floor, with the owner’s sleeping and sitting areas.','上层主卧及其独立起居空间。'),40],
+    ['suite',t('Owner’s suite','主卧层'),t('Morning light reaches the bed through the sheer curtains of the upper suite.','晨光透过二楼主卧的纱帘，落在床边。'),40],
     ['cinema',t('Screening room','私人影院'),t('The lower-level screening room with tiered seating.','影音层的私人放映室与分排座席。'),56],
     ['arrival',t('Arrival court','归家门廊'),t('The sheltered arrival court connects the island road to the courtyard entrance.','车道穿过落客雨棚，门内的石地通往树庭。')],
   ];
   const stations=['hillside-sundeck','hillside-living','hillside-dining','hillside-primary-suite','hillside-cinema','hillside-arrival'];
+  const furniture={
+    terrace:{station:'hillside-daybed',label:t('Walk to the daybed','到池边日床')},
+    living:{station:'hillside-sofa',label:t('Walk to the sofa','到沙发旁')},
+    suite:{station:'hillside-bed',label:t('Walk to the bedside','到主卧床边')},
+  };
   const gallery=element('section','uni-home-gallery');
   gallery.setAttribute('aria-label',t('Hillside house tour','Hillside 住宅实景'));
   const figure=element('figure','');
@@ -146,24 +151,41 @@ function houseTour(t) {
   const enter=element('a','uni-archive-link',t('Stand here in first person','第一人称到这里'));
   enter.hidden=Boolean(document.querySelector('.stage.static-mode'));
   const seat=element('a','uni-archive-link');
+  const curtains=element('button','uni-archive-link');
+  curtains.type='button';
   const compare=element('a','uni-archive-link',t('Compare the designer’s book ↗','对照室内团队原画册 ↗'));
   compare.target='_blank'; compare.rel='noopener noreferrer';
-  caption.append(description,enter,seat,compare); figure.append(photo,caption);
+  caption.append(description,curtains,enter,seat,compare); figure.append(photo,caption);
+  function showPhoto(id,text) {
+    photo.src=document.body.dataset.base+'assets/harbor/hillside-'+id+'.webp'+(document.body.dataset.assetRevision || '');
+    photo.alt=text;description.textContent=text;
+  }
   function select(i) {
     const [id,,text,page]=views[i];
-    photo.src=document.body.dataset.base+'assets/harbor/hillside-'+id+'.webp'+(document.body.dataset.assetRevision || '');
-    photo.alt=text; description.textContent=text; enter.href='#'+stations[i];
+    showPhoto(id,text);
+    enter.href='#'+stations[i];
+    curtains.hidden=id!=='suite';
+    if(id==='suite') {
+      let open=false;
+      const toggleText=()=>open?t('See the curtains drawn','看合帘时的晨光'):t('See the curtains open','看拉开后的窗景');
+      curtains.textContent=toggleText();
+      curtains.onclick=()=>{
+        open=!open;
+        showPhoto(open?'suite-open':id,open?t('The same bedroom with the sheers drawn aside.','同一个机位，纱帘向两侧收起，窗外天光露出来。'):text);
+        curtains.textContent=toggleText();
+      };
+    }
     compare.hidden=!page;
     if(page) compare.href=brochure+page;
-    seat.hidden=enter.hidden || (id!=='terrace' && id!=='living');
-    if(!seat.hidden) {
-      const pool=id==='terrace';
-      seat.textContent=pool?t('Walk to the daybed','到池边日床'):t('Walk to the sofa','到沙发旁');
-      seat.href=pool?'#hillside-daybed':'#hillside-sofa';
+    const spot=furniture[id];
+    seat.hidden=enter.hidden || !spot;
+    if(spot) {
+      seat.textContent=spot.label;
+      seat.href='#'+spot.station;
     }
   }
   const arrival=location.hash.slice(1);
-  const selected=Math.max(0,stations.indexOf(({ 'hillside-daybed':'hillside-sundeck','hillside-sofa':'hillside-living' })[arrival]??arrival));
+  const selected=Math.max(0,views.findIndex(([id],i)=>stations[i]===arrival || furniture[id]?.station===arrival));
   const galleryButtons=options(views.map(v=>v[1]),select,selected);
   select(selected);
   const references=element('details','uni-key uni-home-sources');

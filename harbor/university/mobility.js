@@ -86,14 +86,15 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     return !blocked(x,z,0,margin ? {offsets:foot.offsets,radius:foot.radius+margin} : foot);
   }
   function poseAtRest(dt) {
-    if(seat.reclined) models.recline(seat.height,dt);
+    if(seat.pose==='lying') models.lieDown(seat.height,dt,seat.asleep);
+    else if(seat.pose==='reclining') models.recline(seat.height,dt);
     else models.sit(seat.height,dt,floorOffset);
   }
-  function settleAt(x,z,yaw,height,{support,exit}={},reclined=false) {
+  function settleAt(x,z,yaw,height,{support,exit}={},pose='sitting') {
     if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 ||
       blocked(x,z,yaw,support ? {...footprints.walk,support} : footprints.walk)) return false;
     const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
-    seat={height,approach,exit,reclined};
+    seat={height,approach,exit,pose,asleep:pose==='lying'};
     root.position.set(x,root.position.y,z);
     root.rotation.y=yaw;
     followGround();
@@ -104,7 +105,16 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     return settleAt(x,z,yaw,height,options);
   }
   function reclineAt(x,z,yaw,height,options) {
-    return settleAt(x,z,yaw,height,options,true);
+    return settleAt(x,z,yaw,height,options,'reclining');
+  }
+  function lieDownAt(x,z,yaw,height,options) {
+    return settleAt(x,z,yaw,height,options,'lying');
+  }
+  function wakeInBed() {
+    if(seat?.pose!=='lying') return false;
+    seat.asleep=false;
+    poseAtRest(0);
+    return true;
   }
   function standUp() {
     if (!seat) return false;
@@ -315,10 +325,11 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     });
   }
   followGround();
-  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, reclineAt, standUp,
+  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, reclineAt, lieDownAt, wakeInBed, standUp,
     get walkingStoreyHeight() { return storeyHeight; },
     get isSeated() { return seat!==null; },
-    get isReclining() { return Boolean(seat?.reclined); },
+    get isReclining() { return seat?.pose==='reclining'; },
+    get isLyingDown() { return seat?.pose==='lying'; },
     updateDetail(camera,height) {
       if (mode==='car') car.updateDetail(camera,height);
       else models.updateDetail(mode,camera,height);

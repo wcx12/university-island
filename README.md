@@ -6,7 +6,7 @@
 
 [下课以后](https://wcx12.github.io/university-island/zh/#after-class)从教学楼的草稿桌开始。可以带着纸到学创中心主持讨论，去图书馆试一轮论文推荐，或在校门口改道去吃饭、见朋友、到北湖坐一会儿。回到小窝，用钥匙开门、打开台灯、坐到桌前，挑一样随身物件留到下次。毕业行李箱里也能装进自己留下的纪念物。
 
-校外住所采用洛杉矶 Hillside 私宅的设计。从[落客门廊](https://wcx12.github.io/university-island/zh/#hillside-arrival)开门，沿地面铜线走进树庭。可以在[客厅沙发](https://wcx12.github.io/university-island/zh/#hillside-sofa)坐下放音乐，到[池边日床](https://wcx12.github.io/university-island/zh/#hillside-daybed)躺到蓝调时刻，或到[私人影院](https://wcx12.github.io/university-island/zh/#hillside-cinema)放映晨旭的谱聚类课程动画。[住宅图集](https://wcx12.github.io/university-island/zh/#visit-home)可与[室内团队的实景画册](https://www.massbeverly.com/static/pdf/Hillside.pdf)对照。
+校外住所采用洛杉矶 Hillside 私宅的设计。从[落客门廊](https://wcx12.github.io/university-island/zh/#hillside-arrival)开门，沿地面铜线走进树庭。可以在[客厅沙发](https://wcx12.github.io/university-island/zh/#hillside-sofa)坐下放音乐，到[池边日床](https://wcx12.github.io/university-island/zh/#hillside-daybed)躺到蓝调时刻，或到[私人影院](https://wcx12.github.io/university-island/zh/#hillside-cinema)放映晨旭的谱聚类课程动画。在[主卧床边](https://wcx12.github.io/university-island/zh/#hillside-bed)可以躺下休息，清晨醒来后自己拉开纱帘。[住宅图集](https://wcx12.github.io/university-island/zh/#visit-home)可与[室内团队的实景画册](https://www.massbeverly.com/static/pdf/Hillside.pdf)对照。
 
 [放学手记](https://wcx12.github.io/university-island/zh/#evening-journal)能为选中的地点指路。物件、草稿上的实际路线和自己写下的回忆保存在当前浏览器。无法显示 3D 时，可以从同一入口用文字走完这个傍晚，沿用同一份存档。
 

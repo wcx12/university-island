@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Vector3 } from 'three';
+import { Box3, Scene, Vector3 } from 'three';
 import { createCampusTraveler } from './mobility.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
 
@@ -138,6 +138,53 @@ test('a sunbed supports a reclining body and keeps its low pool view through hea
   assert.ok(pack.visible);
   assert.ok(traveler.root.position.x>13.14 && traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z));
   assert.ok(traveler.getEyePosition(new Vector3()).y>eyes.y+.80);
+});
+
+test('the upstairs bed keeps the head on its pillow and socked heels on the duvet until the player rises',t=>{
+  const floor=4.38,bed={x:-12.25,z:-9.35,halfX:1.97,halfZ:1.40};
+  const x=-11.724,z=-9.43,yaw=Math.PI/2;
+  const traveler=makeTraveler(t,()=>.18,[bed]);
+  traveler.setMode('walk');
+  traveler.reset(-9.85,z);
+  traveler.setStorey(4.20);
+  const rig=traveler.root.getObjectByName('Campus traveller / walk');
+  const shoes=rig.getObjectsByProperty('name','海岛步行鞋'), footwear=shoes.map(s=>s.geometry);
+  const head=rig.getObjectByName('Hero head');
+  const eyes=head.getObjectByName('hero-eyes');
+  assert.equal(traveler.wakeInBed(),false);
+  assert.equal(traveler.lieDownAt(x,z,yaw,.61),false,'the bed stays solid to standing visitors');
+  assert.ok(traveler.lieDownAt(x,z,yaw,.61,{support:bed,exit:{x:-9.85,z}}));
+  traveler.stop();
+  for(let i=0;i<20;i++) traveler.update(.1,{turningHead:true});
+  assert.ok(traveler.isLyingDown && traveler.isSeated && !traveler.isReclining);
+  assert.equal(eyes.morphTargetInfluences[0],1);
+  assert.equal(traveler.walkingStoreyHeight,floor);
+  rig.updateWorldMatrix(true,true);
+  const bounds=new Box3().setFromObject(head,true);
+  assert.ok(bounds.min.y>floor+.74 && bounds.min.y<floor+.84);
+  assert.ok(bounds.max.z<bed.z+1.20 && bounds.getCenter(new Vector3()).z>bed.z+.65);
+  shoes.forEach((shoe,i)=>{
+    assert.notEqual(shoe.geometry,footwear[i]);
+    assert.ok(Math.abs(lowestVertex(shoe)-(floor+.63))<.026);
+    const sole=new Box3().setFromObject(shoe,true);
+    assert.ok(sole.min.z>bed.z-1.22);
+  });
+  const eye=traveler.getEyePosition(new Vector3());
+  assert.ok(traveler.wakeInBed() && eyes.visible && traveler.isLyingDown);
+  assert.equal(eyes.morphTargetInfluences[0],0);
+  assert.ok(traveler.getEyePosition(new Vector3()).distanceTo(eye)<1e-7);
+  const camera=createFirstPersonCamera(traveler).update(traveler,1.6,.016,false,{yaw:0,pitch:0});
+  assert.ok(camera.position.distanceTo(eye)<1e-7 && eye.y>floor+1 && eye.y<floor+1.15);
+  assert.ok(camera.getWorldDirection(new Vector3()).z<-.97,'eyes face the glazing at the foot of the bed');
+  traveler.update(1/60,{travelHeading:0,travelSpeed:1});
+  assert.ok(!traveler.isLyingDown && !traveler.isSeated);
+  assert.ok(traveler.root.position.x>-9.85 && traveler.root.position.y===floor);
+  shoes.forEach((shoe,i)=>assert.equal(shoe.geometry,footwear[i]));
+  assert.ok(traveler.lieDownAt(x,z,yaw,.61,{support:bed}));
+  assert.equal(eyes.visible,false);
+  assert.ok(traveler.standUp());
+  assert.ok(eyes.visible && traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z));
+  shoes.forEach((shoe,i)=>assert.equal(shoe.geometry,footwear[i]));
 });
 
 test('a lift keeps the eyes, walking feet and seats on the selected storey until exit or reset',t=>{

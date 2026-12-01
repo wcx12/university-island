@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {dawnSunOffset,hillsideLightMode} from './daylight.js';
 
 const shelfWidth = 18;
 
@@ -46,7 +47,9 @@ const waterFunctions = /* glsl */`
   uniform vec4 shelfTransform;
   uniform vec3 deepWater, middleWater, sunlitSand, whitewater;
   uniform float clockTime;
-  uniform float blueHour;
+  uniform vec3 waterLight;
+  uniform float sunrise;
+  uniform vec2 dawnBearing;
 
   float hash21(vec2 cell) {
     vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1137,.0973));
@@ -99,25 +102,35 @@ const waterFunctions = /* glsl */`
     float shine=glint(wind/waveCell,fwidth(wind)/waveCell);
     float fine=glint((wind+vec2(.25*p.y,-.15*p.x)+vec2(8.3,-4.2))/vec2(4.2,1.8),fwidth(wind)/vec2(4.2,1.8));
     float closeDetail=1.-smoothstep(.07,.48,max(footprint.x,footprint.y));
-    return mix(water,whitewater,clamp(foam+(shine*.22+fine*.10)*closeDetail,0.,.72));
+    vec3 colour=mix(water,whitewater,clamp(foam+(shine*.22+fine*.10)*closeDetail,0.,.72))*waterLight;
+    if(sunrise>.5) {
+      vec2 delta=p-cameraPosition.xz;
+      float bearing=dot(delta/max(.1,length(delta)),dawnBearing);
+      float path=smoothstep(.83,.997,bearing);
+      colour+=vec3(.14,.059,.019)*path*(.13+.50*shine+.28*fine);
+    }
+    return colour;
   }
 `;
 
 export function createCoastalWater(scene,landContours) {
   const shelf=makeShelf(landContours);
   const clock={value:0};
-  const blueHour={value:0};
+  const waterLight={value:new THREE.Vector3(1,1,1)},sunrise={value:0};
+  const dawnBearing={value:new THREE.Vector2(dawnSunOffset.x,dawnSunOffset.z).normalize()};
+  const tints={day:[1,1,1],sunset:[1,1,1],blue:[.19,.26,.46],night:[.057,.078,.14],dawn:[.84,.72,.73]};
+  let lastMode;
   const material=new THREE.MeshBasicMaterial({toneMapped:false});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock, blueHour,
+      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock, waterLight, sunrise, dawnBearing,
       deepWater:{value:new THREE.Color('#529d9d')}, middleWater:{value:new THREE.Color('#83c4b5')},
       sunlitSand:{value:new THREE.Color('#a8cbb2')}, whitewater:{value:new THREE.Color('#e2e9d1')},
     });
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 seaXZ;')
       .replace('#include <project_vertex>','#include <project_vertex>\nseaXZ=(modelMatrix*vec4(transformed,1.)).xz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+waterFunctions)
-      .replace('#include <color_fragment>','diffuseColor.rgb=seaColour(seaXZ)*mix(vec3(1.),vec3(.19,.26,.46),blueHour);');
+      .replace('#include <color_fragment>','diffuseColor.rgb=seaColour(seaXZ);');
   };
   const sea=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),material);
   sea.name='Coastal water and tidal shelf';
@@ -128,6 +141,9 @@ export function createCoastalWater(scene,landContours) {
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   return elapsed=>{
     if (!reduced?.matches) clock.value=elapsed;
-    blueHour.value=scene.userData.hillsideBlueHour?1:0;
+    const mode=hillsideLightMode(scene);
+    if(mode!==lastMode) {
+      waterLight.value.fromArray(tints[mode]);sunrise.value=mode==='dawn'?1:0;lastMode=mode;
+    }
   };
 }

@@ -1,7 +1,24 @@
+// Both the pool and glazing use the same directional grade on their outdoor
+// panorama. The warm dawn horizon faces east, opposite the captured sunset.
+export const terraceSkyGrade=`
+  uniform float estateNight,estateDawn;
+  vec3 gradeTerraceSky(vec3 color,vec3 direction) {
+    color*=mix(vec3(1.),vec3(.18,.24,.36),estateNight);
+    if(estateDawn>0.) {
+      float east=smoothstep(-.42,.95,dot(direction,normalize(vec3(135.,7.,-118.))));
+      float horizon=exp(-5.*abs(direction.y-.06));
+      float luminance=dot(color,vec3(.2126,.7152,.0722));
+      color=mix(color,luminance*vec3(.76,.80,.95),.63)*.81;
+      color+=horizon*east*vec3(.245,.094,.034);
+    }
+    return color;
+  }`;
+
 // Ray intersections use the stepped glazed faces and overhangs of the two
 // wings. Their elevations are the estate's own orthographic photographs, so
 // the columns, indoor lighting and headboard stay aligned as the visitor moves.
 export const poolReflectionShader=`
+  ${terraceSkyGrade}
   uniform sampler2D poolPanorama, poolElevation;
   uniform float panoramaReady, elevationReady, sunset, blueHour;
   uniform vec2 estateOrigin;
@@ -29,6 +46,7 @@ export const poolReflectionShader=`
     vec3 outdoor=skyTint;
     if(panoramaReady>.5) outdoor=texture2D(poolPanorama,uv).rgb;
     outdoor*=mix(vec3(1.),vec3(.31,.42,.66),blueHour);
+    outdoor=gradeTerraceSky(outdoor,dir);
     if(elevationReady<.5) return outdoor;
     vec3 invRay=1./(sign(ray)*max(abs(ray),vec3(.00001))+vec3(.0000001));
     float nearest=1000.;
@@ -49,7 +67,7 @@ export const poolReflectionShader=`
       float width=fwidth(hit.x)*20.;
       float board=cos(hit.x*20.)*(1.-smoothstep(.35,2.8,width));
       vec3 cedar=mix(vec3(.21,.151,.112),vec3(.085,.057,.044),blueHour);
-      return cedar*(1.+.042*board);
+      return cedar*(1.+.042*board)*mix(1.,.32,estateNight);
     }
     if(normal.x>0. || normal.z>0. || normal.y>0.) return outdoor;
     float side=normal.x<-.5?1.:0.;
@@ -59,5 +77,7 @@ export const poolReflectionShader=`
     vec4 day=texture2D(poolElevation,coord+vec2(0.,.5),.9);
     vec4 night=texture2D(poolElevation,coord,.9);
     vec4 facade=mix(day,night,clamp(blueHour+.28*sunset,0.,1.));
+    facade.rgb*=mix(vec3(1.),vec3(.32,.40,.55),estateNight);
+    facade.rgb*=mix(vec3(1.),vec3(.92,.76,.67),estateDawn);
     return mix(outdoor,facade.rgb,facade.a);
   }`;
