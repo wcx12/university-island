@@ -9,7 +9,7 @@ import { createPocketTicket } from './grill-ticket.js';
 export function createDriveActivities({
   stage, mount, lang, stops, geography, car, world, scene, camera, renderer,
   getCamera=()=>camera, renderScene=()=>renderer.render(scene,getCamera()),
-  radar, miniPoint, startDriving, clearInput,
+  radar, miniPoint, startDriving, clearInput, guideToFieldStation,
 }) {
   const roads = createRoadNavigator(geography, world.obstacles);
   const footpaths = createFootNavigator(roads,car.canWalkAt);
@@ -49,9 +49,11 @@ export function createDriveActivities({
   const picker = stage.querySelector('#island-destination');
   picker.hidden = false;
   picker.onchange = () => {
-    const stop = stops.find(s => s.id === picker.value);
+    const id = picker.value;
+    const stop = stops.find(s => s.id === id);
     picker.value = '';
     if (stop) select(stop);
+    else if (id) guideToFieldStation(id);
   };
 
   function clearDestination() {
@@ -110,6 +112,12 @@ export function createDriveActivities({
     const here = position(), goal = goalFor(destination);
     const reach = destination.field && car.mode==='walk' ? destination.radius : 4.4;
     if (gap(here,goal) < reach) {
+      if (destination.field && car.mode!=='walk') {
+        route=null;
+        arrow.hide();
+        guide.update({turn:'dismount'});
+        return;
+      }
       arrive();
       return;
     }

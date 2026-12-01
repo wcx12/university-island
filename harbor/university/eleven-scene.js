@@ -4,6 +4,7 @@ import {createElevenModel} from './eleven-model.js';
 import {createElevenPlaces, elevenPlots} from './eleven-places.js';
 import {createElevenPickup} from './eleven-pickup.js';
 import {createElevenPendulum} from './eleven-world-pendulum.js';
+import {elevenMeetingPlaces} from './content.js';
 
 const center = {
   stand:{x:-43.4,z:1.72}, host:{x:-45.40,z:1.12,y:-.013,yaw:1.23},
@@ -45,10 +46,7 @@ function createProps(hand) {
 
 export function createElevenScene({scene,lang,traveler,world,activities,openEleven,evening}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
-  const titles={
-    canteen:t('Campus canteen','学校食堂'), center:t('The pendulum board','学创中心 · 单摆实验板'),
-    court:t('Half-court basketball','校园半场'), gym:t('Gym entrance','健身房门口'),
-  };
+  const titles=Object.fromEntries(elevenMeetingPlaces.map(place=>[place.id,place[lang]]));
   const art=createElevenPlaces(scene,lang);
   const board=createElevenPendulum({lang});
   board.root.position.set(center.pin.x,world.heightAt?.(center.pin.x,center.pin.z)??-.013,center.pin.z);

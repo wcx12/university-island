@@ -2,7 +2,7 @@ import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
 import { elevenDirectoryCard, elevenDialog } from './eleven-markup.mjs';
 import { eveningDialog, eveningPocketButton, eveningStart } from './evening-markup.mjs';
-import { profileEditions, stops, worksById } from './content.js';
+import { elevenMeetingPlaces, profileEditions, stops, worksById } from './content.js';
 
 export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   const zh = lang === 'zh';
@@ -78,7 +78,11 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <div class="scene" id="scene" role="region" tabindex="0" style="background-image:url('${base}assets/harbor/university-view.webp${revision}')" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to travel there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面前往，加减键缩放，Home 键查看全岛。')}"></div>
       <div id="pins" class="pins"></div>
       <div class="map-tag"><span class="crosshair" aria-hidden="true"></span> ${t('Drag to explore','拖动地图探索')}<span class="context-hint">${t(' · Right-click to travel',' · 右键点路面前往')}</span></div>
-      <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}"><option value="">${t('Choose a destination','选目的地')}</option>${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</select>
+      <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}">
+        <option value="">${t('Choose a destination','选目的地')}</option>
+        <optgroup label="${t('Island stops','岛上地点')}">${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</optgroup>
+        <optgroup label="${t('Meet Eleven','和十一号见面')}">${elevenMeetingPlaces.map(place => `<option value="eleven-${place.id}">${place[lang]}</option>`).join('')}</optgroup>
+      </select>
       <div class="map-controls" role="group" aria-label="${t('Map view','地图视角')}">
         <button type="button" id="zoom-out" aria-label="${t('Zoom out','缩小地图')}" title="${t('Zoom out','缩小')}">−</button><button type="button" id="zoom-in" aria-label="${t('Zoom in','放大地图')}" title="${t('Zoom in','放大')}">+</button>
         <button type="button" id="fit-world" aria-label="${t('Show the whole island','查看全岛')}">${icon('expand')}${t('Fit island','全图')}</button>

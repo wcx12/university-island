@@ -15,6 +15,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     right: ['↱', t('Right at the junction', '岔路口右转')],
     straight: ['↑', t('Straight through', '岔路口直行')],
     back: ['↶', t('Turn around when clear', '安全时掉头')],
+    dismount: ['', t('At the roadside. Get off and continue on foot.', '已到路边，下车后沿指引步行。')],
   };
   const mouseMessages = {
     driving: t('Heading to the selected spot', '正在前往选定位置'),

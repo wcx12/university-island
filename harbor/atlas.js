@@ -174,11 +174,16 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       home:'home-evening-door',graduation:'home-evening-case',sun:'center-nine-gates',eleven:'eleven-court',
       fish:'fish-order',grill:'grill-host',
     };
-    const site=field.station(ids[id]) || (id==='graduation' && field.station(ids.home));
-    if (!site) return;
-    activities.reset(); field.chooseStation(site.id);
-    activities.guideToStation(site);
+    const target=id==='graduation' && !field.station(ids.graduation) ? ids.home : ids[id];
+    guideToFieldStation(target);
     stage.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  function guideToFieldStation(id) {
+    const site=field?.station(id);
+    if (!site) return;
+    activities.reset();
+    field.chooseStation(site.id);
+    activities.guideToStation(site);
   }
   function startAtSunTable(mode='play') {
     if (panel.open) panel.close();
@@ -630,7 +635,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     activities = createDriveActivities?.({ stage, mount, panel, lang, stops, geography,
       car, world, scene, camera, getCamera, renderScene, renderer, radar, miniPoint,
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
-      clearInput,
+      clearInput, guideToFieldStation,
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});

@@ -1,11 +1,5 @@
 import {icon} from '../home.mjs';
-
-const places = [
-  ['canteen','学校食堂','Canteen'],
-  ['court','篮球场','Basketball court'],
-  ['gym','健身房','Gym'],
-  ['center','学创中心','Innovation Center'],
-];
+import {elevenMeetingPlaces} from './content.js';
 
 export function elevenDirectoryCard({lang,base,revision}) {
   const zh=lang==='zh';
@@ -36,7 +30,7 @@ export function elevenDialog({lang,base,revision}) {
     <section id="eleven-pendulum-panel" class="eleven-panel" role="tabpanel" aria-labelledby="eleven-pendulum-tab" data-eleven-pendulum hidden></section>
     <nav class="eleven-travel" aria-label="${t('在地图上找十一号','Meet Eleven on the map')}" hidden>
       <span>${icon('map')}${t('去找他','Meet him')}</span>
-      ${places.map(([id,cn,en])=>`<a data-eleven-travel="${id}" href="#meet-eleven-${id}">${t(cn,en)}</a>`).join('')}
+      ${elevenMeetingPlaces.map(place=>`<a data-eleven-travel="${place.id}" href="#meet-eleven-${place.id}">${place[lang]}</a>`).join('')}
     </nav>
   </dialog>`;
 }

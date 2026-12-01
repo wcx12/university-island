@@ -6,6 +6,13 @@ const fusion = github + 'wcx12/FusionTrack';
 const source = (title, href, description) => ({ title, href, description });
 const publication = (title, href) => ({ title, href });
 
+export const elevenMeetingPlaces = [
+  {id:'canteen', zh:'学校食堂', en:'Campus canteen'},
+  {id:'court', zh:'篮球半场', en:'Basketball half court'},
+  {id:'gym', zh:'健身房门口', en:'Gym entrance'},
+  {id:'center', zh:'学创中心 · 单摆实验板', en:'Innovation Center · Pendulum board'},
+];
+
 export const profileEditions = [
   {
     date: '2024-10-05',
