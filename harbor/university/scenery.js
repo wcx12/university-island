@@ -3,14 +3,14 @@ import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, routes } from './geography.js';
 import { addNorthLake } from './lake.js';
 import { elevenPlacesReserve } from './eleven-places.js';
+import { createCampusTrees } from './campus-trees.js';
+import { streetFinishes } from './street-art.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
 // around the lecture rooms are silver-green, and pines shelter the headlands.
 const colors = {
   ink: '#294d50', chalk: '#f3ddb1', pale: '#e4ceb1', brick: '#ac614e',
   copper: '#bd7957', roof: '#54726d', timber: '#815e49', light: '#f3c675',
-  pine: ['#365f55', '#53826a'], poplar: ['#749361', '#a8b675'],
-  sycamore: ['#a29458', '#d1ad65'], willow: ['#689478', '#a4b879'],
 };
 
 function pitchedRoof() {
@@ -56,10 +56,12 @@ export function addScenery(kit) {
     random, isClear, isLand, roadDistance, hills, landContours, obstacles } = kit;
   // The common coastal renderer makes the actual ridge surfaces and places
   // their timberline at the surface height. The surrounding landscape is ours.
-  const animateHills = addCoastalTerrain({ ...kit, landContours: [] });
+  const trees=createCampusTrees(root.parent);
+  const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add });
   const occupied = [];
   const roofGeometry = pitchedRoof();
   const roofMaterials = new Map();
+  const finishes=streetFinishes();
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
@@ -83,15 +85,23 @@ export function addScenery(kit) {
   for (const side of [-1, 1]) {
     const sx=side*6;
     box(entry,sx,.20,0,2.38,.40,2.66,colors.pale);
-    box(entry,sx,2.73,0,1.47,4.67,1.63,colors.brick);
-    for(const y of [.69,2.9,4.5]) box(entry,sx,y,0,1.56,.15,1.77,colors.copper);
+    finishes.bricks(entry,sx,2.73,0,1.47,4.67,1.63);
+    box(entry,sx,.48,0,1.88,.22,2.1,'#c3ac89');
+    for(const y of [.69,2.9,4.5]) box(entry,sx,y,0,1.56,.13,1.77,colors.copper);
     box(entry,sx,5.12,0,1.96,.37,2.12,colors.chalk);
     box(entry,sx,5.48,0,2.37,.34,2.49,colors.roof);
-    box(entry,side*7.67,.89,0,2.1,1.51,1.07,colors.brick);
+    finishes.bricks(entry,side*7.67,.89,0,2.1,1.51,1.07);
     box(entry,side*7.67,1.69,0,2.3,.19,1.27,colors.pale);
     for(const d of [-1,1]) {
-      box(entry,sx,3.57,d*.88,.42,.91,.14,colors.ink);
-      box(entry,sx,3.6,d*.973,.27,.61,.08,colors.light);
+      // The lantern stands off the pier, with a metal hood and two amber panes.
+      box(entry,sx,3.57,d*.88,.32,.69,.20,colors.ink);
+      box(entry,sx,3.56,d*1.02,.34,.56,.18,colors.light);
+      box(entry,sx,3.86,d*1.00,.54,.13,.35,colors.roof);
+      box(entry,sx,3.24,d*1.01,.40,.085,.26,colors.ink);
+      box(entry,sx,3.58,d*1.119,.028,.54,.025,colors.ink);
+      // Cornice brackets and their stone bearing blocks carry the lintel.
+      box(entry,sx-side*.69,4.48,d*.46,.77,.22,.24,'#d6b895');
+      beam(entry,[sx-side*.59,3.97,d*.46],[sx-side*1.14,4.61,d*.46],.095,'#7c6a51');
     }
     for (const [offset,size] of [[6,1.96],[7.85,1.60]]) {
       const cx=-73+.76*side*offset, cz=40+.65*side*offset;
@@ -102,22 +112,25 @@ export function addScenery(kit) {
   box(entry,0,4.80,0,12,.52,1.16,colors.chalk);
   box(entry,0,5.29,0,11.85,.70,1.06,colors.roof);
   box(entry,0,5.81,0,12.75,.22,1.38,colors.ink);
-  box(entry,0,5.09,.66,5.45,1.38,.30,colors.chalk);
-  inscription(entry,'北京理工大学','BEIJING INSTITUTE OF TECHNOLOGY',5.20,1.15,0,5.09,.82,colors.ink,'#ffe1ac');
+  const gateRoof=group(entry);
+  gateRoof.rotation.y=Math.PI/2;
+  pitch(gateRoof,0,5.89,0,1.06,.38,13.42,'#45615c');
+  finishes.roof(gateRoof,5.905,2.12,13.42,.38,'#476660');
+  box(entry,0,6.31,0,13.54,.14,.19,'#375852');
+  for(const side of [-1,1]) {
+    const facade=group(entry); facade.rotation.y=side===1?0:Math.PI;
+    box(facade,0,5.095,.66,5.57,1.36,.26,'#a38556');
+    inscription(facade,'北京理工大学','BEIJING INSTITUTE OF TECHNOLOGY',5.36,1.19,0,5.095,.802,colors.ink,'#ffe1ac');
+    for(const x of [-4.84,-4.22,-3.60,3.60,4.22,4.84]) {
+      box(facade,x,5.31,.554,.38,.26,.12,'#809483');
+      box(facade,x,5.31,.625,.22,.12,.029,'#496960');
+    }
+  }
 
   function tree(x,z,h,type) {
-    const leaves=colors[type];
     shadow(root,x+.23,z+.12,h*.25,h*.17);
-    cylinder(root,x,.27*h,z,.045*h,.065*h,.54*h,colors.timber,6);
-    if(type==='pine') {
-      cylinder(root,x,.64*h,z,0,.29*h,.84*h,leaves[0],7);
-      cylinder(root,x,.87*h,z,0,.205*h,.61*h,leaves[1],7);
-    } else {
-      const slender=type==='poplar';
-      const w=(slender?.22:.35)*h;
-      stone(x-.09*h,.65*h,z,w,slender?.48*h:.33*h,w*.84,leaves[0]);
-      stone(x+.13*h,.81*h,z-.07*h,w*.77,slender?.37*h:.29*h,w*.77,leaves[1]);
-    }
+    const angle=type==='pine' ? 0 : (random()+random())*Math.PI;
+    trees.add(x,0,z,h,type,angle);
     block(x,z,h*.095,h*.095);
   }
 
@@ -133,24 +146,43 @@ export function addScenery(kit) {
     const r=Math.hypot(width*.5,depth*.5)+.65;
     if(!vacant(x,z,r)) return false;
     const v=group(); v.position.set(x,0,z); v.rotation.y=angle;
-    const h=levels*1.18, edge=depth*.5;
+    const floors=1.90, h=levels*floors, edge=depth*.5;
     box(v,0,.12,0,width+.34,.24,depth+.32,'#c5b498');
     box(v,0,h*.5+.24,0,width,h,depth,facade);
-    pitch(v,0,h+.23,0,width*.55,.63,depth+.48,roof);
-    box(v,width*.30,h+.70,-depth*.23,.34,.94,.41,colors.brick);
+    const eaves=h+.24, roofWidth=width+.44, roofDepth=depth+.48;
+    pitch(v,0,eaves,0,roofWidth*.5,.72,roofDepth,'#b5a082');
+    finishes.roof(v,eaves+.025,roofWidth,roofDepth,.72,roof);
+    finishes.vent(v,eaves+.24,roofDepth*.5+.005);
+    box(v,0,eaves+.77,0,.12,.10,roofDepth+.02,roof);
+    for(const s of [-1,1]) box(v,s*roofWidth*.50,eaves,0,.12,.12,roofDepth,roof);
+    finishes.bricks(v,width*.30,h+.96,-depth*.23,.32,.89,.41);
+    box(v,width*.30,h+1.43,-depth*.23,.41,.11,.49,roof);
+    const pebble='#d2b591';
+    box(v,0,.48,edge+.018,width,.33,.045,pebble);
+    for (let k=1;k<levels;k++) box(v,0,k*floors+.20,0,width+.05,.095,depth+.075,'#ccaf91');
     for (let k=0;k<levels;k++) {
-      const y=1.03+k*1.18;
+      const y=1.31+k*floors;
       for(const a of [-.32,0,.32]) {
         if(k===0 && a===0) {
-          box(v,0,.93,edge+.025,.63,1.34,.06,colors.roof);
+          box(v,0,1.17,edge+.027,.85,1.87,.07,'#89775d');
+          box(v,0,1.16,edge+.078,.70,1.75,.07,colors.roof);
+          finishes.window(v,0,1.52,edge+.12,.47,.67);
+          box(v,.24,1.00,edge+.142,.055,.17,.055,'#dfc28c');
           box(v,0,.22,edge+.17,.98,.16,.42,'#e3c9a5');
+          box(v,0,2.16,edge+.21,1.20,.12,.55,roof);
         } else {
-          box(v,a*width,y,edge+.035,.62,.61,.065,colors.chalk);
-          box(v,a*width,y,edge+.080,.48,.46,.04,colors.ink);
+          box(v,a*width,y,edge+.03,.78,.88,.10,colors.chalk);
+          finishes.window(v,a*width,y,edge+.086,.63,.73);
+          box(v,a*width,y-.46,edge+.11,.86,.085,.21,'#ba9b7b');
         }
       }
-      box(v,width*.5+.021,y,-depth*.16,.056,.57,.69,colors.roof);
+      for(const side of [-1,1]) {
+        box(v,side*(width*.5+.021),y,-depth*.16,.065,.79,.64,pebble);
+        finishes.window(v,side*(width*.5+.060),y,-depth*.16,.50,.65,side*Math.PI/2);
+      }
     }
+    box(v,-width*.46,h*.5+.23,edge+.08,.065,h,.07,'#807f6e');
+    box(v,-width*.46,.31,edge+.13,.095,.13,.18,'#687268');
     block(x,z,Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth,
       Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*depth);
     occupy(x,z,r);
@@ -263,8 +295,10 @@ export function addScenery(kit) {
     cylinder(root,x,1.54,z,.080,.108,2.72,colors.ink,8);
     const tx=x-p.nx*.57,tz=z-p.nz*.57;
     beam(root,[x,2.64,z],[tx,2.96,tz],.067,colors.ink);
-    cylinder(root,tx,2.91,tz,.17,.22,.17,colors.roof,7);
-    cylinder(root,tx,2.78,tz,.17,.12,.19,'#f7d992',7);
+    beam(root,[x,2.39,z],[tx+p.nx*.12,2.86,tz+p.nz*.12],.032,'#61776c');
+    cylinder(root,tx,2.92,tz,.08,.26,.13,colors.roof,8);
+    cylinder(root,tx,2.73,tz,.218,.136,.28,'#edcc92',8);
+    box(root,tx,2.566,tz,.20,.07,.20,colors.ink);
     block(x,z,.25,.25);occupy(x,z,.44);
   }
   for(const p of [[0,[-115,49],1],[0,[-105,49],-1],[0,[-94,49],1],
@@ -272,11 +306,21 @@ export function addScenery(kit) {
     [2,[-48,-55],-1],[2,[-30,-55],1],[13,[-128,88],-1],
     [13,[-111,88],1],[14,[-7,85],1],[14,[12,85],-1]]) lamp(...p);
 
+  const shrubGeometry=new THREE.IcosahedronGeometry(1,0);
+  const shrubColors=['#6a8057','#819059','#84965c'].map(color=>
+    new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
   function hedge(x,z,width,angle) {
     const v=group();v.position.set(x,0,z);v.rotation.y=angle;
     box(v,0,.22,0,width,.42,.52,'#b5836e');
     box(v,0,.45,0,width+.12,.12,.62,'#e5cead');
-    box(v,0,.67,0,width-.13,.38,.54,'#73885e');
+    box(v,0,.516,0,width-.11,.045,.46,'#796751');
+    const count=Math.ceil(width/.57);
+    for(let i=0;i<count;i++) {
+      const shrub=new THREE.Mesh(shrubGeometry,shrubColors[i%3]);
+      shrub.position.set(width*((i+.5)/count-.5),.67,(i%2-.5)*.08);
+      shrub.scale.set(width/count*.64,.23+(i%3)*.029,.30);
+      shrub.rotation.y=i*1.71; shrub.castShadow=shrub.receiveShadow=true; v.add(shrub);
+    }
     block(x,z,width*Math.abs(Math.cos(angle))+.56*Math.abs(Math.sin(angle)),
       width*Math.abs(Math.sin(angle))+.56*Math.abs(Math.cos(angle)));
   }
@@ -284,32 +328,15 @@ export function addScenery(kit) {
     [-106.25,44.79,2.30,0],[-32.30,-58.17,3.35,.04],[-125.35,80.15,2.65,Math.PI/2],
     [.72,81.5,2.37,0]]) hedge(...h);
 
-  const wheelGeometry=new THREE.TorusGeometry(.31,.049,5,14);
-  const tyre=new THREE.MeshStandardMaterial({color:colors.ink,roughness:1});
-  function bicycle(x,z,angle,frameColor) {
-    const g=group();g.position.set(x,.14,z);g.rotation.y=angle;
-    for(const px of [-.48,.48]) {
-      const wheel=new THREE.Mesh(wheelGeometry,tyre);wheel.castShadow=true;
-      wheel.position.set(px,.33,0);g.add(wheel);
-      beam(g,[px-.29,.33,0],[px+.29,.33,0],.016,'#b0a995');
-      beam(g,[px,.04,0],[px,.62,0],.016,'#b0a995');
-    }
-    const rear=[-.48,.33,0], crank=[-.04,.32,0], seat=[-.21,.74,0], front=[.27,.66,0];
-    for (const [a,b] of [[rear,crank],[crank,seat],[seat,rear],[seat,front],[crank,front],[front,[.48,.33,0]]]) beam(g,a,b,.043,frameColor);
-    beam(g,front,[.22,.86,0],.031,colors.ink);
-    beam(g,[.22,.86,-.12],[.22,.86,.12],.034,colors.ink);
-    box(g,-.23,.81,0,.28,.074,.13,colors.timber);
-    block(x,z,1.16,.39);
-  }
-  bicycle(-96.27,45.03,-.11,'#b36148');
-  bicycle(-95.32,45.38,-.31,'#619584');
-  bicycle(-42.1,-58.63,.17,'#cc914c');
-
   function bench(x,z,angle) {
     const b=group(); b.position.set(x,0,z); b.rotation.y=angle;
-    box(b,0,.53,0,1.75,.17,.56,colors.timber);
-    box(b,0,.91,-.23,1.75,.43,.11,colors.copper);
-    for(const u of [-.63,.63]) box(b,u,.28,0,.15,.5,.42,colors.ink);
+    for(const z of [-.19,0,.19]) box(b,0,.53,z,1.75,.098,.154,colors.timber);
+    for(const y of [.81,1.03]) box(b,0,y,-.25-(y-.81)*.18,1.75,.164,.09,'#a37554');
+    for(const u of [-.63,.63]) {
+      box(b,u,.27,0,.108,.49,.38,colors.ink);
+      const back=box(b,u,.79,-.31,.08,.70,.082,colors.ink); back.rotation.x=-.18;
+      box(b,u,.466,0,.11,.072,.56,'#5a7064');
+    }
     block(x,z,1.70,1.21);
   }
   function garden(x,z,scale=1) {
@@ -451,6 +478,7 @@ export function addScenery(kit) {
       }
     }
   }
+  trees.finish();
   const animateLake = addNorthLake(kit, inscription);
   return elapsed => {
     animateHills(elapsed);

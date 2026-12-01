@@ -87,7 +87,9 @@ html[lang="en"] .university .intro h1 em { font-style: normal; letter-spacing: 0
 .university .s-studio { --badge: var(--research) }
 .map-edition { margin-left: auto; padding-inline: 7px; color: var(--quiet); font: 11px var(--sans) }
 .university .stage { height: clamp(390px, 65svh, 880px); background: #83c8bc }
-.university .scene { background: #83c8bc url(university-view.webp) center center/cover no-repeat }
+.university .scene { background: #83c8bc center center/cover no-repeat }
+.university .stage.static-mode { height:auto; aspect-ratio:1800/805 }
+.university .stage.static-mode .scene { background-size:contain }
 .university .pin {
   border-color: #284339; border-radius: 3px; padding: 3px 6px;
   box-shadow: 0 2px 0 #274438b3; background: #faf6e8;

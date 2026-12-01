@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
+import {sculptSunHead} from './sun-head.js';
 
 // The body faces local +Z; the origin is on the ground beneath the stool.
 export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
@@ -9,12 +10,12 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   const soft=new THREE.IcosahedronGeometry(1,1);
   const rod=new THREE.CylinderGeometry(1,1,1,9);
   const geometries=new Set([cube,soft,rod]), materials=new Map();
-  const green='#244d42', midGreen='#3e6757', seam='#78917a', shirt='#f1e6c8';
-  const ink='#252f31', trouser='#41494a', hair='#292b2b', streak='#413f38';
-  const skin='#e5b590', blush='#c88c6c', rust='#ad5639', brass='#bd7847';
+  const green='#465535', midGreen='#5c6b46', seam='#929475', shirt='#f0e4cc';
+  const ink='#333d40', trouser='#454c4c';
+  const skin='#e5b590', blush='#c88c6c', rust='#ad5639';
   const up=new THREE.Vector3(0,1,0);
   function add(parent,geometry,color,px,py,pz) {
-    if (!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.84,flatShading:true}));
+    if (!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.83}));
     const mesh=new THREE.Mesh(geometry,materials.get(color));
     mesh.position.set(px,py,pz);
     mesh.castShadow=mesh.receiveShadow=true;
@@ -34,12 +35,13 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     mesh.scale.set(r,direction.length(),r); return mesh;
   }
   // Elliptical cut sections make the cheek, jacket and shirt taper independently.
-  function shell(parent,c,rings,segments=12) {
+  function shell(parent,c,rings,segments=12,power=1) {
     const positions=[], indices=[];
     for (const [cy,w,d,cz=0,cx=0] of rings) {
       for (let i=0;i<segments;i++) {
         const theta=2*Math.PI*i/segments;
-        positions.push(cx+Math.sin(theta)*w,cy,cz+Math.cos(theta)*d);
+        const sx=Math.sin(theta), sz=Math.cos(theta);
+        positions.push(cx+Math.sign(sx)*Math.abs(sx)**power*w,cy,cz+Math.sign(sz)*Math.abs(sz)**power*d);
       }
     }
     for(let j=1;j<rings.length;j++) for(let i=0;i<segments;i++) {
@@ -54,6 +56,13 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geo.setIndex(indices); geo.computeVertexNormals(); geometries.add(geo);
     return add(parent,geo,c,0,0,0);
+  }
+  function cloth(parent,color,a,b,profile) {
+    const axis=new THREE.Vector3().fromArray(b).sub(new THREE.Vector3().fromArray(a));
+    const length=axis.length();
+    const piece=shell(parent,color,profile.map(([t,w,d])=>[length*t,w,d]),12);
+    piece.position.fromArray(a);
+    piece.quaternion.setFromUnitVectors(up,axis.normalize());
   }
   function relief(parent,c,outline,depth) {
     const shape=new THREE.Shape(outline.map(([u,v])=>new THREE.Vector2(u,v)));
@@ -75,15 +84,22 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     const hip=new THREE.Group(), knee=new THREE.Group();
     hip.position.set(side*.17,.79,-.04);
     knee.position.set(kx,.67,kz);
-    stroke(thigh,trouser,hip.position.toArray(),knee.position.toArray(),.148);
-    oval(thigh,trouser,kx,.665,kz,.154,.151,.141);
-    stroke(shin,ink,[kx,.67,kz],[kx+side*.02,.18,footZ],.117);
-    const cuff=block(shin,'#535950',kx+side*.02,.222,footZ,.224,.074,.19);
-    cuff.rotation.x=-.05;
-    const shoe=block(shin,'#d9cfb8',kx+side*.02,.103,footZ+.066,.241,.132,.326);
-    shoe.rotation.y=side*.09;
-    block(shin,'#f5edd6',shoe.position.x,.049,shoe.position.z+.013,.247,.058,.34).rotation.y=side*.09;
-    for(const dz of [.028,.061]) block(shin,'#f8edcf',shoe.position.x,.173,shoe.position.z+dz,.114,.012,.018);
+    cloth(thigh,trouser,hip.position.toArray(),knee.position.toArray(),
+      [[0,.142,.116],[.17,.153,.135],[.64,.139,.119],[.89,.145,.120],[1,.130,.126]]);
+    oval(thigh,trouser,kx,.672,kz,.142,.123,.132);
+    const ankleX=kx+side*.026;
+    cloth(shin,trouser,[kx,.636,kz-.014],[ankleX,.166,footZ],
+      [[0,.117,.111],[.19,.123,.112],[.50,.115,.106],[.83,.109,.091],[.91,.116,.10],[1,.108,.093]]);
+    cloth(shin,'#62665e',[ankleX,.222,footZ],[ankleX,.175,footZ+.003],
+      [[0,.115,.103],[.2,.118,.106],[1,.111,.102]]);
+    const foot=new THREE.Group(), sole='#d7cebd', upper='#eae2d1';
+    shell(foot,sole,[[.020,.117,.170,.060],[.030,.125,.178,.063],[.059,.123,.175,.063]],16,.70);
+    shell(foot,upper,[[.057,.121,.171,.064],[.090,.122,.170,.065],[.127,.115,.144,.052],
+      [.156,.107,.116,.033],[.169,.097,.098,.021]],16,.73);
+    for(const dz of [.029,.063,.093]) {
+      stroke(foot,'#fff1d7',[-.062,.169-dz*.17,dz+.030],[.062,.171-dz*.17,dz+.019],.006);
+    }
+    foot.position.set(ankleX,0,footZ);foot.rotation.y=side*.13;shin.add(foot);
     batchStatic(thigh); batchStatic(shin);
     thigh.position.copy(hip.position).multiplyScalar(-1);
     shin.position.copy(knee.position).multiplyScalar(-1);
@@ -92,46 +108,79 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     legs.push({hip,knee,side});
   }
 
-  shell(still,green,[[.735,.333,.198],[.819,.35,.215],[1.075,.298,.195],[1.32,.36,.209],[1.426,.315,.169],[1.47,.16,.101]]);
-  shell(still,blush,[[1.398,.096,.088,.026],[1.585,.11,.1,.025]],10);
-  const tee=relief(still,shirt,[[-.135,.755],[.14,.755],[.137,1.33],[.095,1.429],[0,1.408],[-.106,1.429],[-.155,1.307]],.018);
-  tee.position.z=.201;
-  for(const side of [-1,1]) {
-    const panel=relief(still,green,[[side*.303,.753],[side*.113,.748],[side*.082,1.24],[side*.145,1.432],[side*.32,1.364]],.037);
-    panel.position.z=.202;
-    const collar=relief(still,midGreen,[[side*.095,1.455],[side*.22,1.417],[side*.196,1.288],[side*.07,1.373]],.021);
-    collar.position.z=.243;
+  // The overshirt wraps around the shoulders and stops at the open plackets.
+  // The ivory shirt is independently shaped and visible inside that opening.
+  shell(still,shirt,[[.739,.279,.174,.024],[.885,.292,.199,.020],[1.123,.282,.181,.014],
+    [1.324,.309,.184,.012],[1.430,.199,.118,.018]],20);
+  shell(still,blush,[[1.389,.097,.088,.026],[1.578,.109,.098,.025]],16);
+  const jacket=[
+    [.750,.333,.213,.025,.38],[.785,.347,.224,.020,.37],[.850,.341,.224,.019,.36],
+    [1.015,.304,.209,.013,.34],[1.188,.313,.212,.005,.31],[1.333,.360,.218,0,.34],
+    [1.410,.327,.190,0,.46],[1.458,.218,.136,.002,.64],[1.475,.146,.108,.002,.86]
+  ];
+  const pos=[],ix=[];
+  function front(row,side) {
+    const [y,w,d,z,a]=row;
+    return [side*w*Math.sin(a),y,z+d*Math.cos(a)];
   }
-  block(still,midGreen,.237,1.153,.238,.156,.16,.024);
-  block(still,seam,.237,1.229,.252,.151,.013,.01);
-  stroke(still,brass,[.264,1.216,.252],[.257,1.283,.248],.009);
-  for (const py of [.889,1.039,1.193]) oval(still,'#afaa84',-.127,py,.244,.016,.014,.009);
+  for (const [y,w,d,z,opening] of jacket) {
+    for (let i=0;i<=24;i++) {
+      const a=opening+i*(Math.PI*2-2*opening)/24;
+      pos.push(w*Math.sin(a),y,z+d*Math.cos(a));
+    }
+  }
+  for(let j=0;j<jacket.length-1;j++)for(let i=0;i<24;i++){
+    const a=j*25+i;ix.push(a,a+1,a+25,a+1,a+26,a+25);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(ix);geo.computeVertexNormals();
+  geometries.add(geo);add(still,geo,green,0,0,0);
+  for(const side of [-1,1]) {
+    for(let j=0;j<jacket.length-1;j++) stroke(still,midGreen,front(jacket[j],side),front(jacket[j+1],side),.006);
+    // Slightly raised fold at the throat; the two points angle towards the chest.
+    const collar=relief(still,midGreen,[[side*.111,1.466],[side*.229,1.432],[side*.226,1.368],
+      [side*.176,1.294],[side*.083,1.376]],.016);
+    collar.position.set(0,0,.217);collar.rotation.y=side*.28;
+  }
+  const pocket=relief(still,'#52623e',[[.144,1.236],[.282,1.222],[.274,1.088],[.213,1.068],[.150,1.097]],.012);
+  pocket.rotation.y=.61;pocket.position.set(.016,0,.281);
+  stroke(still,'#7b8154',[.135,1.222,.206],[.247,1.210,.139],.006);
+  stroke(still,'#c77c48',[.221,1.228,.152],[.231,1.300,.147],.009);
+  stroke(still,'#cfb389',[.229,1.278,.148],[.231,1.296,.146],.011);
+  for (const [py,px,pz] of [[.806,-.150,.216],[.934,-.134,.209],[1.076,-.126,.202],[1.216,-.127,.198]]) {
+    oval(still,'#c2b28b',px,py,pz,.009,.013,.005);
+  }
 
   // A cloth-bound research notebook rests on his left palm; pencil and bookmarks
   // are modelled above the paper, so they read from the island's elevated camera.
-  stroke(still,green,[.303,1.345,.005],[.435,.992,.128],.139);
-  oval(still,green,.428,1.012,.131,.129,.113,.136);
-  stroke(still,midGreen,[.432,1.004,.141],[.324,1.058,.33],.105);
-  stroke(still,blush,[.326,1.057,.309],[.274,1.086,.411],.064);
-  oval(still,skin,.256,1.09,.409,.093,.062,.086);
+  cloth(still,green,[.291,1.359,-.005],[.429,1.017,.134],
+    [[0,.116,.126],[.24,.146,.136],[.68,.137,.123],[.88,.144,.130],[1,.124,.115]]);
+  oval(still,green,.428,1.015,.136,.128,.108,.119);
+  cloth(still,'#869071',[.433,1.011,.139],[.408,1.023,.211],
+    [[0,.121,.117],[.27,.133,.125],[.70,.132,.12],[1,.116,.110]]);
+  cloth(still,skin,[.409,1.021,.185],[.272,1.079,.397],
+    [[0,.090,.084],[.3,.091,.077],[.85,.063,.055],[1,.060,.048]]);
+  oval(still,skin,.258,1.095,.409,.087,.060,.082);
   const note=new THREE.Group();
-  block(note,rust,0,0,0,.35,.055,.285);
+  block(note,'#344839',0,0,0,.35,.046,.285);
   block(note,'#e9d8ae',0,.035,0,.329,.028,.265);
-  block(note,'#b65d3e',-.003,.056,-.006,.351,.018,.283);
-  block(note,'#773f31',-.152,.069,-.006,.022,.01,.278);
-  block(note,'#ead9aa',.034,.068,-.017,.13,.010,.092);
-  for(const dz of [-.039,-.014,.013]) block(note,'#a88966',.035,.074,dz,.078,.006,.007);
+  block(note,'#3e5141',-.003,.056,-.006,.351,.018,.283);
+  block(note,'#52634c',-.153,.068,-.006,.012,.006,.278);
+  block(note,'#bd7145',.107,.068,-.006,.026,.008,.285);
+  block(note,'#b6b391',-.054,.068,.063,.088,.006,.018);
   block(note,'#597e74',.078,.04,.154,.035,.01,.07);
   note.position.set(.18,1.146,.41); note.rotation.set(-.12,-.19,.01); still.add(note);
 
   // The right upper arm stays planted. Its forearm pivots at the elbow to
   // lift a single marked tile towards the glasses without sliding either foot.
-  stroke(still,green,[-.295,1.34,.008],[-.448,1.035,.146],.133);
-  oval(still,midGreen,-.448,1.034,.149,.131,.123,.116);
-  stroke(tileHand,midGreen,[0,0,0],[.077,.095,.179],.104);
-  stroke(tileHand,seam,[.065,.078,.147],[.081,.097,.175],.098);
-  stroke(tileHand,skin,[.072,.087,.163],[.124,.146,.259],.061);
-  oval(tileHand,skin,.144,.156,.272,.091,.074,.073);
+  cloth(still,green,[-.295,1.345,.008],[-.448,1.035,.146],
+    [[0,.113,.125],[.26,.146,.137],[.73,.131,.120],[.86,.137,.124],[1,.118,.112]]);
+  oval(still,green,-.446,1.045,.144,.122,.107,.116);
+  cloth(tileHand,'#879073',[0,0,0],[.029,.038,.073],
+    [[0,.114,.111],[.3,.127,.117],[.7,.121,.115],[1,.106,.104]]);
+  cloth(tileHand,skin,[.027,.029,.061],[.119,.143,.254],
+    [[0,.088,.084],[.28,.087,.077],[.81,.061,.056],[1,.055,.053]]);
+  oval(tileHand,skin,.140,.153,.27,.078,.064,.069);
   const face=block(tileHand,'#ede0b8',.174,.214,.30,.129,.169,.08);
   block(tileHand,'#3e725b',.174,.214,.254,.128,.167,.024);
   // Three of characters, from the same suit that is laid out on the table.
@@ -145,44 +194,7 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   stroke(tileHand,rust,[.193,.193,tileFront],[.186,.166,tileFront],.0038);
   oval(tileHand,skin,.124,.168,.335,.028,.044,.025);
 
-  // Slightly swept temples, visible pupils through the open round frames, and
-  // a curved forelock give this resident a distinct face at map scale.
-  shell(head,skin,[[.013,.121,.134,.085],[.062,.20,.18,.073],[.181,.272,.226,.049],
-    [.327,.294,.231,.026],[.515,.303,.228],[.62,.254,.179]],14);
-  for (const side of [-1,1]) {
-    oval(head,blush,side*.288,.253,.002,.062,.096,.061);
-    oval(head,skin,side*.30,.266,.019,.056,.087,.057);
-  }
-  oval(head,'#cd926e',.003,.202,.268,.039,.05,.04);
-  stroke(head,'#925e4d',[-.056,.12,.239],[.01,.117,.253],.009);
-  stroke(head,'#925e4d',[.01,.117,.253],[.058,.127,.241],.008);
-  const hoop=new THREE.TorusGeometry(.112,.0125,7,28); geometries.add(hoop);
-  for (const side of [-1,1]) {
-    const rim=add(head,hoop,'#9c5835',side*.126,.313,.273);
-    rim.scale.y=.91; rim.rotation.y=side*.11;
-    oval(head,'#f4dfc3',side*.126,.307,.237,.059,.031,.014);
-    oval(head,'#382f29',side*.12,.302,.249,.022,.028,.014);
-    oval(head,'#f9e7c3',side*.12-.006,.312,.263,.006,.007,.003);
-    stroke(head,hair,[side*.072,.375,.244],[side*.172,.382,.211],.014);
-    stroke(head,brass,[side*.23,.328,.256],[side*.301,.326,.02],.010);
-  }
-  stroke(head,brass,[-.022,.333,.28],[.022,.333,.28],.012);
-  oval(head,hair,.005,.561,-.036,.332,.218,.268);
-  oval(head,hair,.008,.42,-.114,.305,.222,.169);
-  for(const side of [-1,1]) {
-    const temple=oval(head,hair,side*.284,.392,-.018,.052,.13,.133);
-    temple.rotation.z=side*.16;
-  }
-  const fringe=relief(head,hair,[[-.306,.467],[-.288,.589],[-.203,.682],[-.078,.699],[.08,.668],[.21,.58],
-    [.277,.461],[.19,.486],[.097,.532],[.013,.524],[-.096,.474],[-.201,.436],[-.158,.49],[-.241,.472],[-.296,.424]],.069);
-  fringe.position.z=.152;
-  const curl=relief(head,streak,[[-.218,.614],[-.135,.701],[-.035,.725],[.075,.704],[.157,.647],
-    [.092,.668],[.006,.677],[-.093,.661],[-.168,.62],[-.223,.579]],.039);
-  curl.position.z=.166;
-  for(const [cx,cy,cz,rx,ry,rz,tilt] of [[-.19,.637,-.016,.165,.081,.17,.55],
-    [.083,.659,-.092,.177,.092,.154,-.3],[.209,.587,-.01,.117,.115,.164,.31]]) {
-    const wave=oval(head,streak,cx,cy,cz,rx,ry,rz); wave.rotation.z=tilt;
-  }
+  sculptSunHead(head,{add,shell,oval,stroke,geometries});
 
   // Batch in local coordinates before attaching the animated joints.
   for(const group of [still,head,tileHand,stool]) batchStatic(group);

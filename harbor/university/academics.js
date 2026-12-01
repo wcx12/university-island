@@ -1,20 +1,39 @@
 import * as THREE from 'three';
+import {brickBox, masonry} from './academic-masonry.js';
+import {addStudio} from './academic-workshop.js';
+import {parkBicycle} from './parked-bicycle.js';
 
 // The cupola, classroom and exhibition workshop form an illustrated
 // campus, with each exhibit drawn from its corresponding university story.
 function hipRoof(kit, group, x, y, z, width, depth, rise, color) {
   const w = width / 2, d = depth / 2, ridge = Math.max(0.05, w - d * .68);
-  const vertices = [-w,0,-d, w,0,-d, w,0,d, -w,0,d, -ridge,rise,0, ridge,rise,0];
+  const vertices = [[-w,0,-d],[w,0,-d],[w,0,d],[-w,0,d],[-ridge,rise,0],[ridge,rise,0]];
+  const positions=[], colors=[], indices=[];
+  const patina=new THREE.Color(color);
+  // Lay broad sheets between hip seams. A small value shift makes their
+  // alignment visible at walking distance without drawing subpixel roof tiles.
+  for (const [a,b,c,e] of [[3,2,5,4],[1,0,4,5],[0,3,4,4],[2,1,5,5]]) {
+    const lanes=Math.max(2,Math.round((c===e?depth:width)/.73));
+    for(let lane=0;lane<lanes;lane++) {
+      const start=lane/lanes, end=(lane+1)/lanes, index=positions.length/3;
+      const shade=.92+.026*((lane*7+a)%6);
+      for(const [lo,hi,t] of [[a,b,start],[a,b,end],[e,c,end],[e,c,start]]) {
+        for(let axis=0;axis<3;axis++) positions.push(THREE.MathUtils.lerp(vertices[lo][axis],vertices[hi][axis],t));
+        colors.push(patina.r*shade,patina.g*shade,patina.b*shade);
+      }
+      indices.push(index,index+1,index+2);
+      if(c!==e) indices.push(index,index+2,index+3);
+    }
+  }
   const shell = new THREE.BufferGeometry();
-  shell.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  shell.setIndex([3,2,5, 3,5,4, 1,0,4, 1,4,5, 0,3,4, 2,1,5]);
-  const faces = shell.toNonIndexed();
-  faces.computeVertexNormals();
-  kit.solid(group, faces, color, x, y, z);
+  shell.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  shell.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  shell.setIndex(indices); shell.computeVertexNormals();
+  kit.solid(group,shell,'#ffffff',x,y,z);
   kit.box(group, x, y - .06, z, width, .14, depth, '#31574e');
   kit.beam(group, [x-ridge,y+rise,z], [x+ridge,y+rise,z], .07, '#92a48a');
-  for (let ridgeX = -ridge; ridgeX <= ridge + .01; ridgeX += .86) {
-    kit.beam(group, [x+ridgeX,y+.025,z+d], [x+ridgeX,y+rise+.025,z], .026, '#739386');
+  for(const side of [-1,1]) {
+    for(const end of [-1,1]) kit.beam(group,[x+side*w,y+.02,z+end*d],[x+side*ridge,y+rise+.025,z],.040,'#7c9483');
   }
 }
 
@@ -31,27 +50,89 @@ function archedFace(kit, group, x, y, z, width, spring, depth, color) {
   }), color, x, y, z);
 }
 
+function facade(left,bottom,right,top) {
+  const shape=new THREE.Shape();
+  shape.moveTo(left,bottom); shape.lineTo(right,bottom);
+  shape.lineTo(right,top); shape.lineTo(left,top); shape.closePath();
+  return shape;
+}
+
+function archTrim(kit,g,x,spring,radius,z) {
+  const colors=['#dbba8f','#ead0a2','#e0c092'];
+  for(let i=0;i<7;i++) {
+    const a=Math.PI*i/7+.012, b=Math.PI*(i+1)/7-.012;
+    const outer=radius+(i===3?.205:.145);
+    const wedge=new THREE.Shape();
+    const mid=(a+b)/2;
+    wedge.moveTo(outer*Math.cos(a),outer*Math.sin(a));
+    for(const [r,angle] of [[outer,mid],[outer,b],[radius,b],[radius,mid],[radius,a]]) {
+      wedge.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+    }
+    wedge.closePath();
+    kit.solid(g,new THREE.ExtrudeGeometry(wedge,{depth:i===3?.13:.09,bevelEnabled:false}),
+      colors[(i+1)%3],x,spring,z);
+  }
+}
+
+function readingWindows(kit,g,arches) {
+  const {box,cyl,beam}=kit, wall=facade(-7.10,.36,5.50,4.26);
+  const low=1.16, spring=2.75, radius=.50;
+  const bindings=['#8f604b','#78918b','#ad8b5e','#8a5443','#c5ad82','#556b68'];
+  for (const [i,x] of arches.entries()) {
+    const hole=new THREE.Path();
+    hole.moveTo(x-radius,low); hole.lineTo(x+radius,low);
+    hole.lineTo(x+radius,spring); hole.absarc(x,spring,radius,0,Math.PI,false);
+    hole.closePath(); wall.holes.push(hole);
+    // Beyond the sash, alternating bays look into timber stacks and lamp-lit desks.
+    box(g,x,2.19,-.67,1.06,2.18,.07,i%2?'#59685b':'#52655f');
+    if(i%2===0) {
+      for(let row=0;row<2;row++) {
+        const shelf=1.48+row*.65;
+        box(g,x,shelf,-.44,.98,.075,.24,'#a58359');
+        for(let j=0;j<4;j++) {
+          const h=.25+((row+j+i)%3)*.073;
+          box(g,x-.34+j*.195,shelf+.045+h/2,-.47,.13,h,.15,bindings[(j+i+row)%6]);
+        }
+      }
+    } else {
+      box(g,x,1.59,-.39,.97,.09,.43,'#a58359');
+      box(g,x-.06,1.671,-.31,.35,.052,.18,'#ebd9ac');
+      cyl(g,x+.23,1.81,-.44,.023,.029,.36,'#615847',8);
+      cyl(g,x+.23,2.015,-.44,.11,.185,.135,'#ecce81',12);
+    }
+    // The stone surround stands proud of the wall. Recessing the mullions
+    // leaves the reveals visible when the visitor walks past the reading room.
+    for(const side of [-1,1]) {
+      box(g,x+side*(radius+.067),(low+spring)/2,.072,.126,spring-low,.15,'#e6c699');
+      box(g,x+side*(radius+.066),spring,.096,.21,.10,.20,'#f0d6a6');
+    }
+    archTrim(kit,g,x,spring,radius,.036);
+    box(g,x,low-.073,.018,1.30,.14,.42,'#be9974');
+    box(g,x,(low+spring)/2,-.12,.052,spring-low,.065,'#6f7970');
+    box(g,x,spring,-.12,1.05,.063,.065,'#677a72');
+    for (const a of [Math.PI/4,Math.PI/2,Math.PI*.75]) {
+      beam(g,[x,spring,-.12],[x+Math.cos(a)*radius,spring+Math.sin(a)*radius,-.12],.021,'#a7aa92');
+    }
+  }
+  masonry(g,new THREE.ExtrudeGeometry(wall,{depth:.37,bevelEnabled:false,curveSegments:8}),0,0,-.338,true);
+}
+
 function addLibrary(kit) {
   const {plot, box, cyl, beam, sign, block} = kit;
   const g = plot('library');
   const brick = '#b35f43', red = '#984e39', cream = '#f5ddb0', sand = '#c9a57d';
   const roof = '#457968', brass = '#e6ad55', ink = '#284c50', glass = '#478084';
-  kit.groundBox(g,-.4,.13,-.88,14.4,.26,7.15,'#bd9c78');
+  const lowerTerrace=kit.groundBox(g,-.4,.13,-.88,14.4,.26,7.15,'#bd9c78');
   kit.groundBox(g,-.4,.29,-1.13,14.1,.16,6.57,'#e8cea4');
-  box(g,-.8,2.32,-2.20,12.60,3.92,4.46,brick);
+  parkBicycle(kit,lowerTerrace,-5.50,2.42,.07,'#cc914c');
+  brickBox(g,-.8,2.32,-2.57,12.60,3.92,3.72,true);
+  for(const x of [-7.00,5.40]) brickBox(g,x,2.32,-.40,.20,3.92,.84,true);
   box(g,-.8,.69,-2.20,12.78,.68,4.55,sand);
   box(g,-.8,4.2,-2.18,12.94,.20,4.63,cream);
   box(g,-.8,4.04,-2.20,12.76,.09,4.51,sand);
   hipRoof(kit,g,-.87,4.40,-2.15,13.37,5.09,1.62,roof);
   const arches = [-5.92,-4.50,-3.08, .18,1.61,3.04];
-  for (const x of arches) {
-    archedFace(kit,g,x,1.03,.035,1.18,1.72,.12,cream);
-    archedFace(kit,g,x,1.18,.161,.89,1.55,.07,glass);
-    box(g,x,2.11,.25,.078,1.91,.035,cream);
-    box(g,x,2.73,.25,.91,.09,.035,cream);
-    box(g,x,1.89,.25,.91,.07,.035,'#bad1b4');
-    box(g,x,1.05,.16,1.29,.15,.34,sand);
-  }
+  readingWindows(kit,g,arches);
   // Deep-set right-end stacks behind a row of spines under the portico.
   const spineColors = [roof,red,'#daa554','#759b98','#5f6569',brick];
   box(g,5.34,1.74,-1.02,1.55,2.57,1.95,red);
@@ -76,21 +157,37 @@ function addLibrary(kit) {
 
   // The entry is a taller bay, with an octagonal lantern visible above the trees.
   const entry=-1.48;
-  box(g,entry,2.88,-.65,3.04,5.07,2.19,red);
+  brickBox(g,entry,2.88,-.65,3.04,5.07,2.19,true);
   box(g,entry,5.37,-.64,3.30,.27,2.33,cream);
-  const drum=cyl(g,entry,6.02,-.69,1.14,1.14,1.10,cream,8);
+  cyl(g,entry,5.57,-.69,1.26,1.38,.22,'#899684',8).rotation.y=Math.PI/8;
+  const drum=cyl(g,entry,6.15,-.69,1.14,1.14,1.15,cream,8);
   drum.rotation.y=Math.PI/8;
   for(let i=0;i<8;i++) {
     const angle=i*Math.PI/4, x=entry+Math.sin(angle)*1.06, z=-.69+Math.cos(angle)*1.06;
-    const pane=box(g,x,6.02,z,.34,.68,.065,glass);
+    const pane=box(g,x,6.15,z,.48,.78,.065,ink);
     pane.rotation.y=angle;
+    const lintel=box(g,x,6.58,z,.60,.08,.12,sand);
+    lintel.rotation.y=angle;
   }
-  cyl(g,entry,6.62,-.69,1.35,1.43,.21,'#325e54',8).rotation.y=Math.PI/8;
-  cyl(g,entry,7.05,-.69,.30,1.37,.74,roof,8).rotation.y=Math.PI/8;
-  cyl(g,entry,7.49,-.69,.12,.25,.19,brass,8);
-  cyl(g,entry,7.74,-.69,.035,.06,.40,brass,8);
+  cyl(g,entry,6.78,-.69,1.36,1.44,.22,'#335f57',8).rotation.y=Math.PI/8;
+  const cap=[[6.87,1.35],[7.06,1.26],[7.35,1.02],[7.60,.63],[7.76,.25]];
+  for(let i=1;i<cap.length;i++) {
+    const [y,r]=cap[i], [prevY,prevR]=cap[i-1];
+    cyl(g,entry,(y+prevY)/2,-.69,r,prevR,y-prevY,roof,16);
+    for(let side=0;side<8;side++) {
+      const a=side*Math.PI/4;
+      beam(g,[entry+Math.sin(a)*prevR,prevY,-.69+Math.cos(a)*prevR],
+        [entry+Math.sin(a)*r,y,-.69+Math.cos(a)*r],.028,'#90a48d');
+    }
+  }
+  cyl(g,entry,7.81,-.69,.13,.24,.13,brass,12);
+  cyl(g,entry,8.06,-.69,.024,.055,.40,brass,8);
   archedFace(kit,g,entry,.40,.47,1.80,2.24,.17,cream);
   archedFace(kit,g,entry,.44,.656,1.42,2.07,.065,ink);
+  for(const side of [-1,1]) {
+    box(g,entry+side*.35,1.81,.736,.46,1.12,.035,'#486c67');
+    box(g,entry+side*.35,.89,.736,.46,.40,.035,'#3f625a');
+  }
   box(g,entry,.98,.74,.045,1.13,.035,'#e4cda5');
   for(const x of [entry-.22,entry+.22]) box(g,x,1.27,.76,.05,.29,.07,brass);
   for(const x of [entry-1.07,entry+1.07]) {
@@ -119,29 +216,83 @@ function addLibrary(kit) {
   block(g,4.32,1.68,1.82,.49);
 }
 
+function classrooms(kit,hall) {
+  const {box}=kit, wall=facade(-6.53,.35,6.53,5.25);
+  wall.holes.push(facade(-1.57,.56,1.57,4.96));
+  for(const [i,x] of [-5.38,-3.52,3.52,5.38].entries()) {
+    for(const [floor,y] of [1.82,4.04].entries()) {
+      const w=1.39,h=1.45,low=y-h/2;
+      wall.holes.push(facade(x-w/2,low,x+w/2,y+h/2));
+      // A deep walnut sill and recessed transom cut a visible shadow into
+      // each bay. The desks and board sit behind the sash at actual depth.
+      box(hall,x,y,-1.19,w+.12,h+.12,.055,'#78877b');
+      box(hall,x+.08,y+.04,-1.145,.91,.50,.045,i%2?'#59736a':'#516e66');
+      box(hall,x,low+.27,-.85,1.25,.075,.41,'#bb986d');
+      for(const side of [-1,1]) {
+        box(hall,x+side*.36,low+.41,-.96,.35,.17,.07,'#916f53');
+        box(hall,x+side*.36,low+.328,-.93,.29,.05,.17,'#ad8d64');
+        box(hall,x+side*.72,y,-.28,.085,h+.12,.28,'#d7bc94');
+      }
+      box(hall,x,y-.76,-.19,1.60,.10,.44,'#d9c099');
+      box(hall,x,y+.51,-.44,1.36,.39,.044,i%2?'#8ea9a2':'#839e9a');
+      box(hall,x,y+.29,-.41,1.38,.055,.07,'#726f5e');
+      box(hall,x,y,-.41,.051,h,.07,'#6c6e60');
+      if((i+floor)%3===1) box(hall,x,y+.36,-.56,1.35,.56,.045,'#dcbf8b');
+      const shade=box(hall,x,y+.83,-.10,1.62,.11,.67,'#d9c5a5');
+      shade.rotation.x=.09;
+    }
+  }
+  masonry(hall,new THREE.ExtrudeGeometry(wall,{depth:.26,bevelEnabled:false}),0,0,-.50);
+}
+
+function stairTower(kit,hall) {
+  const {box,beam,sign}=kit;
+  const steel='#4f716b', rail='#a59373', tread='#cda77c';
+  brickBox(hall,0,3.06,-1.13,3.55,5.44,.22);
+  for(const side of [-1,1]) brickBox(hall,side*1.70,3.06,-.21,.24,5.44,1.67);
+  // The flights fold back on themselves. Separate treads leave a sightline
+  // through the open stairwell and read as a zigzag from across the plaza.
+  for(const [floor,z] of [-.71,.07].entries()) {
+    const side=floor? -1:1, start=-side*1.28, y0=.75+floor*1.79;
+    for(let i=0;i<9;i++) {
+      const x=start+side*i*.30, y=y0+i*.204;
+      box(hall,x,y,z,.33,.084,.64,tread);
+      if (i%2===0) box(hall,x,y+.24,z+.25,.030,.48,.04,steel);
+    }
+    beam(hall,[start,y0+.49,z+.25],[start+side*2.40,y0+2.12,z+.25],.035,rail);
+    beam(hall,[start,y0-.11,z+.24],[start+side*2.40,y0+1.52,z+.24],.08,steel);
+    beam(hall,[start,y0-.11,z-.24],[start+side*2.40,y0+1.52,z-.24],.065,steel);
+  }
+  box(hall,1.29,2.49,-.31,.53,.14,1.36,tread);
+  // The crowning clerestory window leaves the upper stair visible below it.
+  for(const x of [-1.50,-.75,0,.75,1.50]) box(hall,x,4.00,.62,.063,3.00,.09,steel);
+  for(let i=0;i<4;i++) box(hall,-1.125+i*.75,5.24,.55,.68,.40,.07,i%2?'#87a79f':'#729791');
+  box(hall,0,5.00,.62,3.12,.069,.09,steel);
+  box(hall,0,5.68,-.22,3.94,.37,2.19,'#e4cfaa');
+  box(hall,0,5.92,-.27,4.13,.15,2.42,'#3f655e');
+  sign(hall,'教 学 楼',0,3.36,1.90,2.86,.44,'#fae5bb','#375a55');
+  box(hall,0,3.36,1.80,3.08,.50,.16,steel);
+}
+
 function addTeaching(kit) {
-  const { plot, box, cyl, beam, solid, sign, block } = kit;
+  const { plot, box, beam, solid, block } = kit;
   const hall = plot('teaching');
-  const brick = '#b86952', cream = '#f3dbab', ink = '#294f50';
+  const cream = '#f3dbab', ink = '#294f50';
   const frame = '#ccab7e', slate = '#477266', glass = '#638f90';
   const peach = '#ef9864', mint = '#8bcabc';
   // A single classroom block. The projecting stairwell contains the front
   // door, with one piece of coursework displayed on either side of the steps.
   kit.groundBox(hall,0,.12,-.69,14.45,.24,7.02,'#c3aa87');
   kit.groundBox(hall,0,.29,-.74,14.06,.12,6.75,'#e5d0a7');
-  box(hall,0,2.80,-2.34,13.06,4.9,4.20,brick);
+  brickBox(hall,0,2.80,-2.86,13.06,4.9,3.16);
+  for(const x of [-6.43,6.43]) brickBox(hall,x,2.80,-.76,.20,4.9,1.03);
   box(hall,0,.57,-2.34,13.23,.44,4.27,frame);
-  for (const y of [3.03,5.12]) box(hall,0,y,-2.34,13.32,.16,4.42,cream);
-  hipRoof(kit,hall,0,5.35,-2.34,13.85,4.81,1.12,slate);
-  for (const x of [-5.40,-3.58,3.58,5.40]) {
-    for (const y of [1.82,4.04]) {
-      box(hall,x,y,-.21,1.40,1.54,.10,cream);
-      box(hall,x,y,-.13,1.19,1.32,.08,glass);
-      box(hall,x,y,-.067,.08,1.32,.07,frame);
-      box(hall,x,y+.17,-.063,1.19,.10,.07,cream);
-      box(hall,x,y-.75,-.1,1.54,.11,.34,frame);
-    }
+  for (const y of [3.03,5.12]) {
+    box(hall,0,y,-2.98,13.32,.16,3.14,cream);
+    for(const x of [-4.10,4.10]) box(hall,x,y,-.80,5.12,.16,1.34,cream);
   }
+  hipRoof(kit,hall,0,5.35,-2.34,13.85,4.81,1.12,slate);
+  classrooms(kit,hall);
   for (const z of [-3.57,-1.56]) {
     for (const y of [1.82,4.04]) {
       box(hall,6.56,y,z,.09,1.52,1.38,cream);
@@ -149,15 +300,16 @@ function addTeaching(kit) {
       box(hall,6.67,y+.15,z,.05,.10,1.13,frame);
     }
   }
-  box(hall,0,2.99,-.10,3.66,5.26,1.76,brick);
-  hipRoof(kit,hall,0,5.71,-.10,4.02,2.16,.75,slate);
-  box(hall,0,1.70,.81,1.96,2.70,.11,cream);
-  box(hall,0,1.70,.89,1.63,2.45,.08,ink);
-  for (const x of [-.42,.42]) box(hall,x,2.01,.947,.65,1.29,.07,glass);
-  box(hall,0,1.61,.95,.069,2.20,.065,frame);
+  stairTower(kit,hall);
+  for(const x of [-.86,.86]) box(hall,x,1.64,.82,.12,2.48,.16,cream);
+  for(const x of [-.43,.43]) {
+    box(hall,x,.74,.84,.78,.73,.09,ink);
+    box(hall,x+.22,1.39,.90,.043,.33,.09,frame);
+  }
+  box(hall,0,1.61,.83,.065,2.42,.10,frame);
+  box(hall,0,2.83,.83,1.85,.11,.16,cream);
   for (const x of [-1.42,1.42]) box(hall,x,1.78,1.46,.20,2.77,.21,cream);
   box(hall,0,3.21,1.08,3.44,.19,1.57,slate);
-  sign(hall,'教 学 楼',0,4.70,.80,2.83,.72,cream,ink);
   for (const [y,z,w] of [[.42,1.56,2.87],[.29,1.95,3.13],[.18,2.32,3.37]]) {
     kit.groundBox(hall,0,y,z,w,.16,.55,frame);
   }
@@ -184,90 +336,6 @@ function addTeaching(kit) {
   block(hall,0,.72,1.86,.89);
   block(hall,-4.58,1.24,1.32,.77);
   block(hall,4.52,1.06,1.48,.20);
-}
-
-function addStudio(kit) {
-  const { plot, box, beam, solid, sign, block } = kit;
-  const shop = plot('studio');
-  const teal = '#426c69', dark = '#294c52', copper = '#b86948', cream = '#f4dfb0';
-  const glaze = '#8cbbb4', floor = '#cfab83', mint = '#70d1bf', amber = '#f6a363';
-  // An open-front workshop with a continuous sawtooth roof. Its rear canopy
-  // leaves the workbench and the two paper displays visible from above.
-  kit.groundBox(shop,0,.12,-1.0,14.92,.24,7.06,'#b99f80');
-  kit.groundBox(shop,0,.31,-1.03,14.51,.15,6.73,cream);
-  kit.groundBox(shop,0,.48,-1.24,14.01,.22,5.93,floor);
-  box(shop,0,2.65,-3.98,14.01,4.26,.40,copper);
-  for (const x of [-6.76,6.76]) {
-    box(shop,x,2.65,-2.82,.43,4.26,2.53,copper);
-    box(shop,x,2.74,-.10,.25,4.37,.26,dark);
-    box(shop,x,.69,-.10,.51,.31,.50,teal);
-  }
-  box(shop,0,4.90,-.12,14.28,.31,.39,teal);
-  box(shop,0,4.84,-4.01,14.28,.32,.47,teal);
-  for (const x of [-4.72,0,4.72]) {
-    const span = 4.64, rise = 1.58;
-    const paneX = x + span/2;
-    box(shop,paneX,5.67,-2.13,.16,rise,4.10,glaze);
-    for (const z of [-3.98,-2.14,-.23]) box(shop,paneX,5.66,z,.20,rise+.10,.12,teal);
-    const roof = box(shop,x,5.68,-2.15,Math.hypot(span,rise),.22,4.35,teal);
-    roof.rotation.z = Math.atan2(rise,span);
-    for (const z of [-3.53,-2.62,-1.71,-.80]) {
-      beam(shop,[x-span/2,4.98,z],[paneX,6.57,z],.036,'#8fa499');
-    }
-    beam(shop,[x-span/2,4.93,-.03],[paneX,6.52,-.03],.085,cream);
-    beam(shop,[paneX,4.94,-.03],[paneX,6.52,-.03],.072,cream);
-  }
-  box(shop,0,1.32,-.21,6.00,.25,2.09,teal);
-  box(shop,0,1.50,-.21,6.11,.15,2.18,cream);
-  for (const x of [-2.52,2.52]) box(shop,x,.87,-.20,.52,.66,1.60,teal);
-  // The largest display belongs to the graduation project. Two observations
-  // bracket the fused trajectory; their missing segments remain visible.
-  box(shop,0,2.66,-.99,5.34,2.54,.22,dark);
-  const bead = new THREE.IcosahedronGeometry(1,0);
-  const line = [[-2.29,2.18],[-1.85,2.33],[-1.37,2.66],[-.93,2.92],[-.46,2.78],[0,2.43],
-    [.47,2.45],[.95,2.88],[1.41,3.12],[1.87,2.96],[2.31,3.18]];
-  for (const [lane,color] of [[-1,amber],[0,cream],[1,mint]]) {
-    const trace = line.map(([x,y],i) => [x,y+lane*(.19+.052*Math.sin(i)),-.84]);
-    for (let i=1;i<trace.length;i++) {
-      if ((lane===1 && i===4) || (lane===-1 && i===8)) continue;
-      beam(shop,trace[i-1],trace[i],lane===0?.029:.042,color);
-    }
-    if (lane!==0) trace.forEach((p,i) => {
-      if (i%2===0) solid(shop,bead,color,...p).scale.setScalar(.07);
-    });
-  }
-  // Photo proof sheet and a pair of rotated tissue images flank the workbench.
-  for (const x of [-4.80,4.80]) {
-    box(shop,x,.90,-.28,2.91,.66,1.63,copper);
-    box(shop,x,1.30,-.28,3.03,.14,1.78,cream);
-    box(shop,x,2.25,-.70,2.79,1.84,.22,teal);
-  }
-  for (const [x,sky] of [[-5.40,'#90bec0'],[-4.18,'#f1b776']]) {
-    box(shop,x,2.33,-.55,1.09,1.38,.053,cream);
-    box(shop,x,2.38,-.51,.89,1.10,.05,sky);
-    box(shop,x,2.20,-.469,.61,.38,.045,copper);
-    const awning=box(shop,x,2.43,-.458,.76,.15,.06,teal);
-    awning.rotation.z=.09;
-    box(shop,x-.10,2.16,-.432,.12,.27,.035,dark);
-  }
-  const disk = new THREE.CircleGeometry(1,12);
-  for (const [x,angle] of [[4.21,0],[5.39,.44]]) {
-    box(shop,x,2.33,-.55,1.05,1.36,.055,cream);
-    box(shop,x,2.33,-.50,.86,1.16,.05,'#edcad1');
-    const slide = new THREE.Group(); slide.position.set(x,2.33,-.455);
-    slide.rotation.z=angle; shop.add(slide);
-    for (const [dx,dy,r] of [[-.14,.28,.13],[.15,.14,.14],[-.17,-.05,.17],[.13,-.25,.16]]) {
-      solid(slide,disk,'#bf879e',dx,dy,.003).scale.set(r*1.19,r,1);
-      solid(slide,disk,'#855a7c',dx-.018,dy+.023,.011).scale.setScalar(r*.41);
-    }
-  }
-  box(shop,0,4.92,.12,4.80,.89,.21,dark);
-  sign(shop,'研 究 工 作 室',0,4.93,.238,4.54,.72,cream,dark);
-  for (const x of [-5.91,5.91]) {
-    beam(shop,[x,4.79,-.03],[x+Math.sign(x)*.80,3.95,-.03],.082,teal);
-  }
-  block(shop,0,-1.83,7.02,2.42);
-  block(shop,0,.63,3.05,.27);
 }
 
 export function addAcademics(kit) {

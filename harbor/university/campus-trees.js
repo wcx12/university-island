@@ -1,0 +1,231 @@
+// Four opaque tree crowns share a small painted atlas and one material. Group
+// the indexed geometry by map cell so the street camera can cull distant groves.
+import * as THREE from 'three';
+
+const TAU=2*Math.PI;
+const styles={
+  pine:     {low:0x24574b, mid:0x487b5c, tip:0x9bad74},
+  willow:   {low:0x446c5b, mid:0x80a16c, tip:0xb9c680},
+  poplar:   {low:0x45694a, mid:0x82a25e, tip:0xc3ca7c},
+  sycamore: {low:0x84683b, mid:0xc79a4f, tip:0xe4c17a},
+};
+
+function grain(seed) {
+  return () => ((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+}
+
+function treeAtlas() {
+  const tile=128, size=256;
+  // A small, unlit greyscale pattern modulates the vertex-painted canopy.
+  // Wrap marks around each tile and leave a gutter for mip filtering.
+  const ctx=document.createElement('canvas');
+  ctx.width=ctx.height=size;
+  const g=ctx.getContext('2d'), rnd=grain(7021);
+  g.fillStyle='#eeeeee'; g.fillRect(0,0,size,size);
+  for (let tileNo=0;tileNo<4;tileNo++) {
+    const ox=(tileNo%2)*tile, oy=(tileNo>>1)*tile;
+    g.save();g.beginPath();g.rect(ox,oy,tile,tile);g.clip();
+    for(let j=0;j<340;j++) {
+      const x=rnd()*tile, y=rnd()*tile, dark=rnd()<.39;
+      const width=tileNo===3?1+rnd()*2:2+rnd()*4.5;
+      const length=tileNo===3?7+rnd()*22:tileNo===2?5+rnd()*9:3+rnd()*5;
+      const dx=tileNo===0?width*.75:tileNo===1?-width*.5:width*.36;
+      g.fillStyle=dark?'rgba(112,112,112,.18)':'rgba(255,255,255,.58)';
+      const across=x+width*2>tile?[x,x-tile]:[x];
+      const down=y+length>tile?[y,y-tile]:[y];
+      for (const u of across) for(const v of down) {
+        g.beginPath();g.moveTo(ox+u,oy+v);
+        g.quadraticCurveTo(ox+u+width+dx,oy+v+length*.28,ox+u+dx,oy+v+length);
+        g.quadraticCurveTo(ox+u-width*.35+dx,oy+v+length*.5,ox+u,oy+v);g.fill();
+      }
+    }
+    g.restore();
+  }
+  const map=new THREE.CanvasTexture(ctx);
+  map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=2;
+  return map;
+}
+
+function makeTree(kind,seed,distant) {
+  const rnd=grain(seed), pos=[], uv=[], cols=[], idx=[], seams=[];
+  const style=styles[kind], low=new THREE.Color(style.low), mid=new THREE.Color(style.mid), tip=new THREE.Color(style.tip);
+  const bark=new THREE.Color(kind==='sycamore'?0x937b64:0x765e4c), woodLight=new THREE.Color(0xc3af86);
+  const color=new THREE.Color();
+  function vertex(x,y,z,c,u,v,tile) {
+    pos.push(x,y,z); cols.push(c.r,c.g,c.b);
+    uv.push(((tile%2)+.012+.976*u)*.5,1-((tile>>1)+.012+.976*v)*.5);
+  }
+  function connect(start,sides,levels) {
+    for(let i=0;i<levels;i++) {
+      const first=start+i*(sides+1);
+      seams.push([first,first+sides]);
+    }
+    for(let l=1;l<levels;l++) for(let j=0;j<sides;j++) {
+      const k=start+(l-1)*(sides+1)+j, n=k+sides+1;
+      idx.push(k,n,k+1,k+1,n,n+1);
+    }
+  }
+  function branch(points) {
+    const n=distant?3:5,start=pos.length/3, yaw=rnd()*TAU;
+    if(distant && points[0][1]>.38) return;
+    for(const [k,[x,y,z,r]] of points.entries()) for(let j=0;j<=n;j++) {
+      const a=yaw+j/n*TAU;
+      color.copy(bark).lerp(woodLight,.17+.12*Math.sin(a)+.13*k/(points.length-1));
+      vertex(x+Math.cos(a)*r,y,z+Math.sin(a)*r,color,j/n,1-k/(points.length-1),3);
+    }
+    connect(start,n,points.length);
+  }
+  // Ring radius and height define the outer volume. A common lobe profile
+  // around the skirt gives hanging willows, needle fans and broad leaves
+  // different outlines even at the scale of the full island.
+  function crown(x,y,z,rx,h,rz,shape,levels,sides=7) {
+    const start=pos.length/3, phase=rnd()*TAU;
+    const radii=Array.from({length:sides},()=>.88+.23*rnd());
+    const lobes=Array.from({length:sides},()=>rnd());
+    const shade=.91+.13*rnd(), tile=shape==='willow'?2:shape==='needles'?1:0;
+    const variationCount=sides;
+    if(distant) {
+      if(rx<.09) return;
+      sides=5;
+      levels=[levels[0],levels[shape==='needles'?1:2],levels.at(-1)];
+    }
+    for(let k=0;k<levels.length;k++) for(let j=0;j<=sides;j++) {
+      const i=Math.floor((j%sides)*variationCount/sides), [r,t]=levels[k], a=phase+TAU*(j%sides)/sides+.09*k;
+      const fringe=shape==='needles'&&k===1 ? -.21*(i%2) : shape==='willow'&&k<=1 ? -.22*lobes[i] : 0;
+      const f=t+fringe+(k&&k<levels.length-1 ? (lobes[i]-.5)*.095 : 0);
+      const radius=r*radii[i];
+      const light=Math.min(1,Math.max(0,t*.95+.16*(lobes[i]-.3)));
+      color.copy(low).lerp(mid,Math.min(1,.07+light*1.7)).lerp(tip,Math.max(0,(light-.5)*1.13));
+      color.multiplyScalar(shade);
+      vertex(x+Math.cos(a)*rx*radius,y+h*f,z+Math.sin(a)*rz*radius,color,j/sides,1-t,tile);
+    }
+    connect(start,sides,levels.length);
+  }
+  const lean=(rnd()-.5)*.075, drift=(rnd()-.5)*.06;
+  branch([[0,0,0,.058],[lean*.3,.16,0,.036],[lean,.44,drift,.030],[lean*1.4,.75,drift*.8,.009]]);
+  const lobed=[[.03,0],[.85,.17],[1,.52],[.62,.84],[.035,1]];
+  const tapered=[[.04,0],[.82,.24],[1,.56],[.52,.84],[.025,1]];
+  const hanging=[[.035,0],[.63,.22],[1,.64],[.73,.88],[.035,1]];
+  const needles=[[.04,.17],[1,.19],[.66,.45],[.035,1]];
+  const yaw=rnd()*TAU;
+  if(kind==='pine') {
+    // The whorls extend in different directions. Dark gaps expose the leader.
+    for(let j=0;j<5;j++) {
+      const a=yaw+j*2.4, y=.36+j*.086, reach=.20-j*.018;
+      const dx=Math.cos(a)*reach, dz=Math.sin(a)*reach;
+      branch([[lean*.8,y,drift*.8,.019],[dx*.65,y+.034,dz*.65,.012],[dx,y+.088,dz,.006]]);
+      const w=.19-j*.011;
+      crown(dx,y+.034,dz,w*1.22,.208-j*.014,w,'needles',needles,9);
+    }
+    crown(lean*1.3,.67,drift,.175,.37,.155,'needles',needles,9);
+  } else if(kind==='poplar') {
+    for(let j=0;j<3;j++) {
+      const a=yaw+j*2.3, dx=.108*Math.cos(a), dz=.108*Math.sin(a), y=.33+j*.095;
+      branch([[lean*.7,y-.11,drift*.55,.018],[dx,y+.09,dz,.009]]);
+      crown(dx,y,dz,.124,.46,.111,'broad',tapered);
+    }
+    crown(lean*1.4,.55,drift,.145,.51,.13,'broad',tapered);
+  } else {
+    const willow=kind==='willow', count=4;
+    for(let j=0;j<count;j++) {
+      const a=yaw+j*TAU/count+.45*(rnd()-.5), reach=.15+.06*rnd();
+      const dx=Math.cos(a)*reach, dz=Math.sin(a)*reach, top=.62+.13*rnd();
+      branch([[lean*.7,.26,drift*.6,.023],[dx*.64,.44,dz*.68,.016],[dx,top,dz,.009]]);
+      const width=willow?.173:.212;
+      crown(dx,willow?.37+.06*rnd():top-.16,dz,width,willow?.48: .40,width*(.82+.21*rnd()),
+        willow?'willow':'broad',willow?hanging:lobed);
+      if(willow) {
+        // Willow curtains overhang the branching crown in uneven strands.
+        crown(dx*1.53,.285+.093*rnd(),dz*1.53,.077,.40,.073,'willow',hanging,5);
+        for(const side of [-1,1]) {
+          const ex=dx*1.63-side*dz*.28, ez=dz*1.63+side*dx*.28;
+          crown(ex,.245+.12*rnd(),ez,.034,.28,.028,'willow',hanging,4);
+        }
+      } else if(j%2===0) {
+        crown(dx*1.56,top-.18,dz*1.56,.132,.22,.12,'broad',lobed,5);
+      }
+    }
+    crown(lean*1.4,.62,drift,willow?.232:.224,.39,.213,'broad',lobed);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setIndex(idx);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  // UV seams duplicate the first vertex of each ring. Weld their normals,
+  // retaining separate UVs for a clean silhouette under grazing light.
+  const ns=geo.attributes.normal, n=new THREE.Vector3();
+  for(const [first,last] of seams) {
+    n.set(ns.getX(first)+ns.getX(last),ns.getY(first)+ns.getY(last),ns.getZ(first)+ns.getZ(last)).normalize();
+    ns.setXYZ(first,n.x,n.y,n.z); ns.setXYZ(last,n.x,n.y,n.z);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  return geo;
+}
+
+export function createCampusTrees(scene) {
+  const material=new THREE.MeshStandardMaterial({map:treeAtlas(),vertexColors:true,roughness:.95});
+  const samples=new Map(), cells=new Map();
+  function add(x,y,z,h,kind,angle=0) {
+    const species=kind==='maple'?'sycamore':kind;
+    const noise=Math.abs(Math.sin(x*7.23+z*.51)*971.814)%1;
+    const variant=Math.floor(noise*3), key=species+variant;
+    if(!samples.has(key)) samples.set(key,[false,true].map(distant=>makeTree(species,2197+variant*713,distant)));
+    const geometry=samples.get(key), id=Math.floor(x/52)+','+Math.floor(z/52);
+    if(!cells.has(id)) cells.set(id,[]);
+    cells.get(id).push({geometry,x,y,z,h,angle:angle+noise*TAU,tint:.93+.09*noise});
+  }
+  function geometryFor(trees,level) {
+    const total=trees.reduce((n,t)=>n+t.geometry[level].attributes.position.count,0);
+    const count=trees.reduce((n,t)=>n+t.geometry[level].index.count,0);
+    const positions=new Float32Array(total*3), normals=new Int8Array(total*3);
+    const colors=new Uint8Array(total*3), uv=new Uint16Array(total*2);
+    const indices=total>65535?new Uint32Array(count):new Uint16Array(count);
+    let base=0, offset=0;
+    for(const {geometry:levels,x,y,z,h,angle,tint} of trees) {
+      const g=levels[level];
+      const c=Math.cos(angle),s=Math.sin(angle),attrs=g.attributes;
+      const p=attrs.position.array,n=attrs.normal.array,col=attrs.color.array,texture=attrs.uv.array;
+      for(let i=0;i<p.length;i+=3) {
+        const k=base*3+i;
+        positions[k]=x+h*(p[i]*c+p[i+2]*s);positions[k+1]=y+h*p[i+1];positions[k+2]=z+h*(p[i+2]*c-p[i]*s);
+        normals[k]=Math.round(127*(n[i]*c+n[i+2]*s)); normals[k+1]=Math.round(127*n[i+1]); normals[k+2]=Math.round(127*(n[i+2]*c-n[i]*s));
+        for(let m=0;m<3;m++) colors[k+m]=Math.min(255,Math.round(255*col[i+m]*tint));
+      }
+      for(let i=0;i<texture.length;i++) uv[base*2+i]=Math.round(65535*texture[i]);
+      for(const i of g.index.array) indices[offset++]=base+i;
+      base+=attrs.position.count;
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setIndex(new THREE.BufferAttribute(indices,1));
+    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
+    geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2,true));
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+  function finish() {
+    for(const trees of cells.values()) {
+      const close=geometryFor(trees,0), far=geometryFor(trees,1);
+      const mesh=new THREE.Mesh(far,material);
+      mesh.name='Campus trees'; mesh.castShadow=mesh.receiveShadow=true;
+      const grove=new THREE.LOD();
+      grove.name='Campus grove';
+      // Orthographic exploration zooms by changing the frustum, independently
+      // of the camera's altitude. In the resident's eyes, use distance instead.
+      const bounds=close.boundingSphere;
+      grove.update=camera=>{
+        const reach=mesh.geometry===close?72:64;
+        const near=camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom<reach :
+          Math.hypot(camera.matrixWorld.elements[12]-bounds.center.x,camera.matrixWorld.elements[13]-bounds.center.y,
+            camera.matrixWorld.elements[14]-bounds.center.z)-bounds.radius<reach;
+        mesh.geometry=near?close:far;
+      };
+      grove.add(mesh);scene.add(grove);
+    }
+    for(const levels of samples.values()) for(const g of levels) g.dispose();
+    samples.clear(); cells.clear();
+  }
+  return {add,finish};
+}

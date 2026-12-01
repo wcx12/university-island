@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { batchStatic } from './batch.js';
+import { axleOffset, rallyCoachwork, rallyWheel } from './rally-coachwork.js';
 
 const WHEEL_RADIUS = 0.29;
+const HALF_TRACK = 0.525;
 
 function decalTexture(draw, width, height = width) {
   const canvas = document.createElement('canvas');
@@ -12,8 +15,7 @@ function decalTexture(draw, width, height = width) {
   return texture;
 }
 
-// Each horizontal ring has its own length and track width, so the hood, hatch
-// and wheel arches have the slightly bevelled panels of a die-cast car.
+// The closed-roof variant used by the coastal map has a tapered glasshouse.
 function shell(rings, closeTop = true) {
   const vertices = rings.flatMap(([rear, front, halfWidth, y]) => [
     rear, y, -halfWidth, rear, y, halfWidth,
@@ -42,18 +44,20 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
   const root = new THREE.Group();
   root.name = 'Drivable rally car';
   scene.add(root);
-  const chassis = new THREE.Group();
-  root.add(chassis);
+  const body = new THREE.Group(), chassis = new THREE.Group();
+  root.add(body);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const wheelGeometry = new THREE.CylinderGeometry(1, 1, 1, 14);
-  const paint = color => new THREE.MeshStandardMaterial({color, roughness: 0.76, flatShading: true});
-  const coral = paint(0xf05025);
-  const cream = paint(0xffebc4);
-  const rubber = paint(0x243334);
-  const silver = paint(0xaab4a9);
-  const dark = paint(0x293f42);
-  const redLamp = paint(0xa63325);
-  const amber = paint(0xf4a643);
+  const paint = (color,roughness,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const coral = paint(0xf05025,.36,.17);
+  const cream = paint(0xffebc4,.36,.17);
+  const rubber = paint(0x252b2d,.93);
+  const silver = paint(0xc2c7c2,.31,.38);
+  const dark = paint(0x263338,.93);
+  const redLamp = paint(0xc63e33,.34);
+  redLamp.emissive.setHex(0xff3824);
+  redLamp.emissiveIntensity=.10;
+  const amber = paint(0xfcaa43,.34);
   const headlight = new THREE.MeshStandardMaterial({color: 0xffe6a1, emissive: 0xffd777, emissiveIntensity: 0.28});
 
   function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -83,14 +87,10 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), line.normalize());
   }
 
-  mesh(chassis, shell([
-    [-1.04, 1.10, 0.50, 0.24],
-    [-1.15, 1.17, 0.57, 0.33],
-    [-1.16, 1.16, 0.58, 0.54],
-    [-1.10, 1.08, 0.52, 0.64],
-  ], !createCockpit), coral).castShadow = true;
-  block(chassis, rubber, 0, 0.265, 0, 1.91, 0.10, 1.01);
-  const cockpit = createCockpit?.(chassis);
+  const finishes={coral,cream,rubber,silver,dark};
+  rallyCoachwork(chassis,finishes,block,disk,!createCockpit);
+  block(chassis,rubber,0,.265,0,1.91,.10,.77);
+  const cockpit = createCockpit?.(body);
   if (!cockpit) {
     const glass = new THREE.MeshStandardMaterial({color: 0x55858b, metalness: 0.15, roughness: 0.32, flatShading: true});
     mesh(chassis, shell([
@@ -116,6 +116,7 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     ctx.fillText('12', w * 0.49, h * 0.54);
   }, 160, 100);
   const numberMaterial = new THREE.MeshBasicMaterial({map: numberTexture, transparent: true, depthWrite: false});
+  const stopLamps=new THREE.Group();
   for (const side of [-1, 1]) {
     if (!cockpit) {
       pillar(0.45, 0.64, side * 0.53, 0.115, 1.0, side * 0.428);
@@ -123,42 +124,51 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
       pillar(-0.30, 0.64, side * 0.53, -0.30, 1.0, side * 0.428);
       block(chassis, coral, -0.28, 1.073, side * 0.13, 0.68, 0.01, 0.118);
     }
-    block(chassis, dark, -0.03, 0.594, side * 0.545, 0.13, 0.028, 0.028);
+    block(chassis, dark, -0.21, 0.593, side * 0.568, 0.13, 0.028, 0.028);
+    block(chassis, silver, -0.21, 0.597, side * 0.584, 0.089, 0.011, 0.012);
     block(chassis, rubber, 0.28, 0.707, side * 0.57, 0.065, 0.034, 0.16);
     block(chassis, coral, 0.28, 0.722, side * 0.649, 0.13, 0.075, 0.075);
     block(chassis, cream, 0.77, 0.645, side * 0.128, 0.625, 0.012, 0.132);
-    const number = mesh(chassis, new THREE.PlaneGeometry(0.43, 0.245), numberMaterial, -0.04, 0.452, side * 0.582);
+    const number = mesh(chassis, new THREE.PlaneGeometry(0.40, 0.217), numberMaterial, -0.016, 0.444, side * 0.582);
     if (side < 0) number.rotation.y = Math.PI;
   }
   block(chassis, rubber, 1.157, 0.422, 0, 0.048, 0.171, 1.003);
-  block(chassis, silver, 1.186, 0.305, 0, 0.096, 0.075, 1.125);
-  block(chassis, silver, -1.174, 0.32, 0, 0.092, 0.075, 1.095);
   for (const side of [-1, 1]) {
     disk(chassis, silver, 1.182, 0.462, side * 0.393, 0.106, 0.039, 'x');
     disk(chassis, headlight, 1.206, 0.463, side * 0.393, 0.077, 0.024, 'x');
     disk(chassis, dark, 1.183, 0.485, side * 0.143, 0.103, 0.069, 'x');
     disk(chassis, headlight, 1.227, 0.487, side * 0.143, 0.081, 0.016, 'x');
-    block(chassis, redLamp, -1.165, 0.473, side * 0.41, 0.036, 0.085, 0.205);
+    block(stopLamps, redLamp, -1.167, 0.473, side * 0.396, 0.037, 0.085, 0.172);
     block(chassis, amber, -1.167, 0.473, side * 0.49, 0.043, 0.085, 0.054);
   }
-  block(chassis, cream, -1.17, 0.453, 0, 0.030, 0.09, 0.23);
+  block(chassis,dark,-1.156,.447,0,.031,.117,.305);
+  block(chassis,cream,-1.175,.447,0,.013,.087,.264);
+  for(const z of [-.114,.114]) block(chassis,silver,-1.184,.447,z,.005,.012,.012);
+  const plateInk=decalTexture((ctx,w,h)=>{
+    ctx.fillStyle='#2b4140'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 58px Arial, sans-serif'; ctx.fillText('12',w/2,h/2);
+  },100,64);
+  const plate=mesh(chassis,new THREE.PlaneGeometry(.096,.067),
+    new THREE.MeshBasicMaterial({map:plateInk,transparent:true,depthWrite:false}),-1.184,.447,0);
+  plate.rotation.y=-Math.PI/2;
 
+  batchStatic(chassis);
+  batchStatic(stopLamps);
+  const stopGlass=stopLamps.children[0].material;
+  body.add(chassis,stopLamps);
   const wheels = [];
-  for (const x of [-0.74, 0.74]) {
+  const wheelTemplate=rallyWheel(finishes,disk);
+  for (const x of [-axleOffset, axleOffset]) {
     for (const side of [-1, 1]) {
       const steer = new THREE.Group();
-      steer.position.set(x, WHEEL_RADIUS, side * 0.525);
+      steer.name = 'Rally wheel carrier';
+      steer.position.set(x, WHEEL_RADIUS, side * HALF_TRACK);
       root.add(steer);
       const roll = new THREE.Group();
       steer.add(roll);
-      disk(roll, rubber, 0, 0, 0, WHEEL_RADIUS, 0.245, 'z').castShadow = true;
-      disk(roll, silver, 0, 0, side * 0.130, 0.19, 0.027, 'z');
-      disk(roll, cream, 0, 0, side * 0.150, 0.145, 0.020, 'z');
-      for (let spoke = 0; spoke < 3; spoke += 1) {
-        const angle = spoke * Math.PI * 2 / 3;
-        disk(roll, dark, Math.cos(angle) * 0.088, Math.sin(angle) * 0.088,
-          side * 0.163, 0.027, 0.008, 'z');
-      }
+      const rim=wheelTemplate.clone();
+      rim.scale.z=side;
+      roll.add(rim);
       wheels.push({steer, roll, front: x > 0});
     }
   }
@@ -219,7 +229,8 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     heading = yaw;
     root.position.set(x, 0.13, z);
     root.rotation.y = yaw;
-    chassis.rotation.set(0, 0, 0);
+    body.rotation.set(0, 0, 0);
+    stopGlass.emissiveIntensity=.10;
     cockpit?.pose(0);
     for (const wheel of wheels) {
       wheel.roll.rotation.z = 0;
@@ -261,7 +272,8 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
       remaining -= interval;
     }
     root.rotation.y = heading;
-    chassis.rotation.set(tilt, 0, pitch);
+    body.rotation.set(tilt, 0, pitch);
+    stopGlass.emissiveIntensity=controls.brake || (controls.back && speed>.15) ? 1.2 : .10;
     cockpit?.pose(steering, dt, speed);
     for (const wheel of wheels) {
       wheel.roll.rotation.z = wheelAngle;
@@ -270,9 +282,35 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
   }
   function stop() {
     speed = steering = 0;
+    stopGlass.emissiveIntensity=.10;
     cockpit?.pose(0);
   }
-  return {root, update, reset, stop, blocked, setOccupied: cockpit?.setOccupied,
+  const roadNormal=new THREE.Vector3(), up=new THREE.Vector3(0,1,0), heights=new Float64Array(4);
+  let lastX=NaN, lastZ=NaN, lastHeading=NaN;
+  function fitRoad(assembly,heightAt) {
+    const {x,z}=root.position, yaw=root.rotation.y;
+    if (x===lastX && z===lastZ && yaw===lastHeading) return;
+    lastX=x; lastZ=z; lastHeading=yaw;
+    const c=Math.cos(yaw), s=Math.sin(yaw);
+    let height=0;
+    for (let i=0;i<wheels.length;i++) {
+      const p=wheels[i].steer.position;
+      heights[i]=heightAt(x+c*p.x+s*p.z,z-s*p.x+c*p.z);
+      height+=heights[i]/4;
+    }
+    // Pitch and roll about the mean of the four contact patches. A single
+    // tire on a paving lip takes up the remaining height in its suspension.
+    const grade=THREE.MathUtils.clamp((heights[2]+heights[3]-heights[0]-heights[1])/(4*axleOffset),-.32,.32);
+    const camber=THREE.MathUtils.clamp((heights[1]+heights[3]-heights[0]-heights[2])/(4*HALF_TRACK),-.28,.28);
+    assembly.quaternion.setFromUnitVectors(up,roadNormal.set(-grade,1,-camber).normalize());
+    assembly.position.y=height-root.position.y;
+    for (let i=0;i<wheels.length;i++) {
+      const p=wheels[i].steer.position;
+      const travel=heights[i]-(height+grade*p.x+camber*p.z);
+      p.y=WHEEL_RADIUS+THREE.MathUtils.clamp(travel,-.082,.082);
+    }
+  }
+  return {root, update, reset, stop, blocked, fitRoad, setOccupied: cockpit?.setOccupied, updateDetail: cockpit?.updateDetail,
     firstPersonHead:cockpit?.firstPersonHead, getEyePosition:cockpit?.getEyePosition,
     get speed() { return speed; }};
 }

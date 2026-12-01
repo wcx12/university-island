@@ -52,3 +52,31 @@ test('the first-person movement controller plants its support foot through a tur
   assert.equal(traveler.setMode('car'),true);
   assert.equal(traveler.root.position.y,.13);
 });
+
+test('the rally car keeps four wheels on a sloping road when driven or parked', t => {
+  const document=globalThis.document;
+  const brush={beginPath(){},ellipse(){},fill(){},fillText(){},fillRect(){},
+    createRadialGradient:()=>({addColorStop(){}})};
+  globalThis.document={createElement:()=>({getContext:()=>brush})};
+  t.after(()=>{if(document) globalThis.document=document; else delete globalThis.document;});
+  const road=(x,z)=>.11+.10*x-.06*z;
+  const scene=new Scene();
+  const traveler=createCampusTraveler(scene,[],()=>true,{parkX:0,parkZ:0},road);
+  function checkWheels() {
+    const wheels=scene.getObjectsByProperty('name','Rally wheel carrier');
+    assert.equal(wheels.length,4);
+    for(const wheel of wheels) {
+      const foot=wheel.localToWorld(new Vector3(0,-.29,0));
+      assert.ok(Math.abs(road(foot.x,foot.z)-foot.y)<.002);
+    }
+  }
+  checkWheels();
+  traveler.reset(4,3,Math.PI*.34);
+  traveler.update(.1,{forward:true});
+  checkWheels();
+  assert.equal(traveler.setMode('walk'),true);
+  traveler.update(.1,{forward:true});
+  checkWheels();
+  assert.equal(traveler.setMode('car'),true);
+  checkWheels();
+});

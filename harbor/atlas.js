@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -439,32 +439,36 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     $('#drive').textContent = t('Explore destinations ↓','浏览岛上目的地 ↓');
     $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };
     $('.map-tag').textContent = t('Illustrated map','海岛地图');
+    if (campus) {
+      mount.setAttribute('role','img');
+      mount.setAttribute('aria-label',t('University Island panorama. Explore the places in the directory below.', '大学岛全景图，地点详见下方目录。'));
+      mount.removeAttribute('tabindex');
+    }
   }
   function init() {
     renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
+    const updateScale=createCampusRenderScale?.(renderer);
+    let mapOnScreen=true;
+    if (campus && typeof IntersectionObserver!=='undefined') {
+      const visibility=new IntersectionObserver(([entry])=>{mapOnScreen=entry.isIntersecting;});
+      visibility.observe(stage);
+      renderer.domElement.addEventListener('webglcontextlost',()=>visibility.disconnect(),{once:true});
+    }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute('aria-hidden','true');
     renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
     mount.append(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color('#89cabc');
-    scene.add(new THREE.HemisphereLight(0xfff7e5,0xffcd9c,1.63));
-    const sun = new THREE.DirectionalLight(0xffeed7,2.15);
-    sun.position.set(-90,155,94); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
-    Object.assign(sun.shadow.camera,{left:-136,right:136,top:115,bottom:-115,near:1,far:390});
-    sun.shadow.normalBias = .025; sun.shadow.bias = -.00021;
-    scene.add(sun, sun.target);
-    let shadowX = Infinity, shadowZ = Infinity, shadowSpan = 0;
-    function updateCampusLight() {
-      const span = Math.min(263, Math.max(32, viewW*.78));
-      const snap = Math.max(1,span/15);
-      const x = Math.round(center.x/snap)*snap, z = Math.round(center.z/snap)*snap;
-      if (Math.abs(span-shadowSpan) < 1 && x === shadowX && z === shadowZ) return;
-      sun.position.set(x-125,235,z+115); sun.target.position.set(x,0,z);
-      Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,far:630});
-      sun.shadow.camera.updateProjectionMatrix();
-      shadowX=x; shadowZ=z; shadowSpan=span;
+    const updateCampusLight=createCampusDaylight?.(scene);
+    if (!updateCampusLight) {
+      scene.add(new THREE.HemisphereLight(0xfff7e5,0xffcd9c,1.63));
+      const sun=new THREE.DirectionalLight(0xffeed7,2.15);
+      sun.position.set(-90,155,94); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+      Object.assign(sun.shadow.camera,{left:-136,right:136,top:115,bottom:-115,near:1,far:390});
+      sun.shadow.normalBias=.025; sun.shadow.bias=-.00021;
+      scene.add(sun,sun.target);
     }
     const points = landContours.flat();
     const xsWorld = points.map(p => p[0]), zsWorld = points.map(p => p[1]);
@@ -634,12 +638,14 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     function frame(time) {
       if (document.hidden) { previous = 0; return; }
       if (heroView?.isOpen()) { heroView.render(time); previous = 0; return; }
+      if (!mapOnScreen && !driving) { previous=0; return; }
       const interval = talking() ? 180 : driving ? 1000/61 : 1000/31;
       if (previous && time-previous < interval) return;
       const dt = previous ? Math.min(.08,(time-previous)/1000) : 1/60;
       previous = time; elapsed += dt;
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;
+      updateScale?.(w,h,time,driving && !panel.open && !talking() && !activities?.hasModal());
       const resized = w !== width || h !== height;
       if (resized) { width=w; height=h; renderer.setSize(w,h,false); }
       const ratio = w/h;
@@ -742,7 +748,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if ((eyeView || firstView) && stage.dataset.cameraView!==currentView) stage.dataset.cameraView=currentView;
       field?.project(activeCamera,w,h);
       if (!reduced.matches) world.animate(elapsed,dt);
-      if (campus) updateCampusLight();
+      car.updateDetail?.(activeCamera,h);
+      updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time);
       renderScene();
       for (const pin of pins) {
         projected.copy(pin.position).project(activeCamera);

@@ -8,6 +8,10 @@ const storePrefix = 'wcx12.university.lake-photo.v1.';
 const imagePrefix = 'wcx12.university.lake-frame.v1.';
 const currentVisit = new Map();
 
+function lakePhotoURL() {
+  return document.body.dataset.base + 'assets/harbor/north-lake.webp' + (document.body.dataset.assetRevision || '');
+}
+
 export function hasLakePhoto(id) {
   if (currentVisit.has(id)) return true;
   try { return localStorage.getItem(storePrefix + id) === '1'; }
@@ -58,7 +62,7 @@ async function downloadPhotos(photo, t) {
   if (needsOriginal) {
     if (!photo) {
       photo = new Image();
-      photo.src = document.body.dataset.base + 'assets/harbor/north-lake.webp';
+      photo.src = lakePhotoURL();
     }
     await photo.decode();
   }
@@ -103,7 +107,6 @@ export function saveLakeStrip(lang) {
 
 export function lakeObservation(lang) {
   const t = (en, zh) => lang === 'zh' ? zh : en;
-  const photoURL = document.body.dataset.base + 'assets/harbor/north-lake.webp';
   const section = node('section', 'lake-observation');
   const header = node('header', 'lake-observation-head');
   const title = node('h3', '', t('North Lake field notes', '北湖观察簿'));
@@ -112,7 +115,7 @@ export function lakeObservation(lang) {
   const view = node('figure', 'lake-view');
   const frame = node('div', 'lake-viewfinder');
   const photo = node('img');
-  photo.src = photoURL;
+  photo.src = lakePhotoURL();
   photo.alt = t('View from the south bank with ducks, koi and the alpaca by its shelter.', '从南岸望去，鸭群游在桥边，水里有鱼，羊驼站在岸边的小屋旁。');
   photo.width = 1080; photo.height = 568;
   const marks = node('div', 'lake-marks');
@@ -146,7 +149,7 @@ export function lakeObservation(lang) {
         const thumb = node('div', 'lake-thumbnail');
         const img = node('img');
         const live = capturedFrame(s.id);
-        img.src = live || photoURL; img.alt = '';
+        img.src = live || lakePhotoURL(); img.alt = '';
         if (!live) focusImage(img, s);
         else { img.style.height = '100%'; img.style.objectFit = 'cover'; }
         thumb.append(img); item.append(thumb);

@@ -32,7 +32,8 @@ const campusStyles = ['coast', 'exhibits', 'university', 'university-exhibits', 
   'discussion-table', 'field-activities', 'grill-ticket', 'sun-resident', 'hero-view', 'eleven-resident', 'eleven-pendulum'];
 const styles = await Promise.all(campusStyles.map(name => readFile(path.join(assets,name+'.css'),'utf8')));
 await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
-const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'wolf-turntable.webp', 'eleven-portrait.webp'];
+const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'wolf-turntable.webp', 'eleven-portrait.webp',
+  'university-view.webp', 'north-lake.webp', 'photo-hunt/library.webp', 'photo-hunt/grill.webp', 'photo-hunt/center.webp'];
 const version = createHash('sha256');
 for (const content of await Promise.all(versionedAssets.map(name => readFile(path.join(assets, name))))) version.update(content);
 const chatVersion = version.digest('hex').slice(0, 12);

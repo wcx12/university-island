@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
+import { makeWolfHead } from './wolf-head.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const pebble = new THREE.IcosahedronGeometry(1, 1);
@@ -22,14 +23,13 @@ function box(parent, x, y, z, width, height, depth, color) {
   return piece;
 }
 
-// Cut the hair, glasses and clothing from graphic silhouettes in the front plane.
+// Small appliqués and flaps stand proud of the woven fabric.
 function relief(parent, outline, depth, color, x = 0, y = 0, z = 0) {
   const shape = new THREE.Shape(outline.map(([px, py]) => new THREE.Vector2(px, py)));
   return part(parent, new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled: false}), color, x, y, z);
 }
 
-// Join cross sections along a form. Chamfered garment sections read as fabric;
-// narrow, ridged sections swept around the crown read as individual hair locks.
+// Join successive contours of a garment or the sole of a shoe.
 function loft(parent, rings, color) {
   const count = rings[0].length;
   const vertices = rings.flat();
@@ -55,93 +55,8 @@ function tailored(parent, sections, color) {
     bevel.map(([u,v]) => new THREE.Vector3(x+width*u, y, z+depth*v))), color);
 }
 
-function lock(parent, spine, outward, color) {
-  const points = spine.map(([x,y,z]) => new THREE.Vector3(x,y,z));
-  const normal = new THREE.Vector3(...outward);
-  const sections = points.map((p,i) => {
-    const tangent = points[Math.min(i+1,points.length-1)].clone()
-      .sub(points[Math.max(0,i-1)]).normalize();
-    const side = new THREE.Vector3().crossVectors(tangent,normal).normalize();
-    const ridge = new THREE.Vector3().crossVectors(side,tangent).normalize();
-    return [[1,0],[.15,1],[-1,0],[0,-.42]].map(([u,v]) => p.clone()
-      .addScaledVector(side,u*spine[i][3]).addScaledVector(ridge,v*spine[i][4]));
-  });
-  loft(parent, sections, color);
-}
-
-const navy = '#2c2c40', hair = '#242433', hairLight = '#3b3b51';
-const skin = '#efbda4', skinShade = '#d69d8b', charcoal = '#252633';
-
-function makeHead() {
-  const head = new THREE.Group();
-  // Coordinates are relative to the neck, so inclining the head also tilts the glasses.
-  tailored(head,[[0,-.028,.057,.162,.127],[0,.062,.044,.303,.194],[0,.245,.02,.423,.245],
-    [0,.54,.014,.436,.264],[0,.72,-.015,.398,.245]],skin);
-  for (const side of [-1, 1]) {
-    part(head, pebble, skinShade, side*.423, .29, .06).scale.set(.105,.147,.106);
-    part(head, pebble, skin, side*.45, .30, .10).scale.set(.092,.119,.092);
-  }
-  box(head, -.011,.146,.254,.068,.016,.012,'#995e54').rotation.z=.06;
-  part(head,pebble,'#e1a186',0,.264,.275).scale.set(.044,.048,.042);
-  // The layered cap leaves a visible lower cheek and ears even from above.
-  part(head, pebble, hair, -.018,.63,-.005).scale.set(.526,.385,.383);
-  part(head, pebble, hair, 0,.50,-.15).scale.set(.47,.35,.27);
-  const locks = [
-    [[[-.50,.66],[-.34,.79],[-.21,.74],[-.27,.58],[-.42,.40],[-.49,.31]], hairLight,.09,.20],
-    [[[-.43,.78],[-.22,.91],[.03,.87],[-.02,.75],[-.18,.58],[-.23,.41],[-.30,.46],[-.29,.62],[-.44,.52]], hair,.12,.247],
-    [[[-.28,.83],[-.02,.94],[.14,.87],[.20,.70],[.17,.52],[.10,.57],[.05,.44],[-.055,.50],[-.01,.64],[-.17,.57]], hairLight,.11,.26],
-    [[[.01,.87],[.25,.89],[.44,.77],[.56,.56],[.40,.60],[.48,.45],[.31,.53],[.19,.58],[.07,.75]], hair,.12,.215],
-    [[[.28,.83],[.43,.78],[.54,.65],[.46,.66],[.50,.54],[.34,.62],[.22,.76]], hairLight,.07,.205],
-    [[[-.16,.92],[-.08,1.025],[.08,1.10],[.20,1.085],[.12,1.055],[.035,.986],[.03,.917]],hairLight,.11,-.065],
-  ];
-  for (const [outline, color, depth, z] of locks) relief(head, outline, depth, color, 0, 0, z);
-  // Swept three-dimensional locks part left of centre. Their raised spines
-  // catch the overhead light and continue around the temples and the nape.
-  lock(head,[[-.10,.94,-.13,.042,.032],[-.21,.985,.00,.135,.048],
-    [-.35,.885,.14,.142,.06],[-.475,.73,.207,.103,.054],[-.539,.53,.22,.014,.013]],
-    [-.42,.64,.66],'#404056');
-  lock(head,[[-.07,.953,-.16,.035,.018],[.066,.988,-.01,.126,.065],
-    [.209,.890,.15,.130,.075],[.331,.78,.235,.096,.052],[.453,.657,.273,.015,.013]],
-    [.30,.71,.65],hairLight);
-  lock(head,[[.01,.964,-.148,.025,.017],[.241,.924,-.106,.12,.054],
-    [.393,.810,.006,.14,.072],[.526,.634,.025,.105,.046],[.566,.475,-.005,.011,.011]],
-    [.85,.48,.14],'#323246');
-  lock(head,[[.07,.927,-.183,.026,.02],[.24,.884,-.235,.13,.056],
-    [.422,.742,-.17,.106,.062],[.491,.530,-.10,.061,.032],[.48,.287,-.025,.012,.012]],
-    [.91,.29,-.28],hair);
-  lock(head,[[-.10,.91,-.20,.035,.026],[-.23,.785,-.28,.14,.056],
-    [-.399,.60,-.23,.115,.067],[-.457,.354,-.14,.081,.055],[-.437,.205,-.054,.01,.01]],
-    [-.87,.13,-.45],'#303043');
-  for (const side of [-1,1]) {
-    lock(head,[[side*.04,.948,-.137,.039,.033],[side*.15,.839,-.287,.15,.055],
-      [side*.225,.677,-.337,.154,.062],[side*.294,.432,-.311,.126,.048],
-      [side*.328,.243,-.265,.084,.045],[side*.356,.151,-.214,.009,.011]],
-      [side*.39,.18,-.90],side<0?'#303044':'#353548');
-  }
-  lock(head,[[-.044,.915,-.160,.046,.020],[-.085,.784,-.313,.154,.072],
-    [-.034,.578,-.384,.159,.061],[.058,.38,-.386,.103,.054],[.075,.222,-.329,.013,.010]],
-    [0,.18,-.98],hair);
-  lock(head,[[-.043,.953,-.10,.048,.036],[-.01,1.058,-.076,.064,.043],
-    [.111,1.121,-.039,.057,.033],[.198,1.132,-.012,.032,.024],[.267,1.107,.001,.004,.005]],
-    [0,.54,.84],'#39394d');
-  const lens = [[-.164,.107],[.156,.107],[.164,.069],[.149,-.076],
-    [.110,-.121],[-.103,-.121],[-.153,-.084],[-.17,.058]];
-  for (const side of [-1,1]) {
-    const x = side*.194;
-    relief(head, lens, .048, '#151624', x, .357, .306);
-    const insert = relief(head, lens, .012, '#40485c', x, .357, .354);
-    insert.scale.set(.84,.78,1);
-    relief(head,[[-.127,.023],[-.106,.074],[-.016,.074],[-.061,.026]],.004,
-      '#808da4',x,.357,.366);
-    box(head,x-.073,.426,.370,.038,.013,.006,'#c8d7e4');
-    const temple=box(head,side*.387,.38,.147,.041,.043,.374,'#252635');
-    temple.rotation.y=-side*.27;
-    box(head,side*.355,.391,.323,.046,.023,.026,'#95929a');
-  }
-  box(head,0,.389,.34,.098,.031,.025,'#201f2b');
-  batchStatic(head);
-  return head;
-}
+const navy = '#2c2c40';
+const skin = '#efbda4', charcoal = '#252633';
 
 const thighLength = .445, shinLength = .302;
 function makeLeg(side) {
@@ -164,13 +79,30 @@ function makeLeg(side) {
   relief(pocket,[[-.109,.125],[.111,.125],[.103,.058],[.006,.040],[-.100,.056]],
     .024,'#d6d4db',0,0,.071);
   box(pocket,.048,.087,.098,.022,.019,.008,'#9391a0');
-  tailored(shoe,[[0,-.121,.061,.165,.222],[0,-.069,.061,.172,.226]],'#d2cfd4');
-  tailored(shoe,[[0,-.072,.055,.166,.223],[0,-.021,.045,.158,.218],[0,.028,-.008,.143,.151]],charcoal);
-  box(shoe,0,-.008,.194,.204,.034,.094,'#424252');
-  for (const offset of [0,.038]) {
-    const lace=box(shoe,0,.014+offset*.19,.102-offset,.112,.012,.018,'#898794');
-    lace.rotation.z=side*.065;
+  // The midsole has an upturned toe and raised heel cup. Keep the bottom
+  // at the same ankle offset used by the walk and seated contact solvers.
+  const shoeRing=(y,w,front,rear,rise)=>{
+    const ring=[];
+    for(let i=0;i<24;i++){
+      const a=i*2*Math.PI/24, x=Math.cos(a), z=Math.sin(a);
+      const toe=Math.max(z,0), end=z>=0?front:rear;
+      ring.push(new THREE.Vector3(w*Math.sign(x)*Math.abs(x)**.70*(1+.08*toe),
+        y+rise*toe**3, (z>=0?1:-1)*Math.abs(z)**.78*end+.033));
+    }
+    return ring;
+  };
+  loft(shoe,[shoeRing(-.121,.143,.241,.171,.027),shoeRing(-.110,.166,.247,.175,.029),
+    shoeRing(-.075,.170,.249,.172,.033)],'#c4c3ca');
+  loft(shoe,[shoeRing(-.079,.168,.249,.173,.031),shoeRing(-.065,.166,.250,.171,.027)],
+    '#e3dfe0');
+  loft(shoe,[shoeRing(-.063,.164,.245,.169,.026),shoeRing(-.025,.157,.226,.164,.014),
+    shoeRing(.004,.147,.175,.156,0),shoeRing(.050,.132,.068,.143,0)],charcoal);
+  for (let i=0;i<3;i++) for(const side of [-1,1]) {
+    const lace=box(shoe,side*.038,.019+i*.011,.163-i*.035,.091,.009,.014,'#797a8b');
+    lace.rotation.y=side*(.24+i*.045);
   }
+  const heel=box(shoe,0,.024,-.126,.054,.056,.009,'#626375');
+  heel.rotation.x=.12;
   for (const joint of [hip,knee,shoe]) batchStatic(joint);
   hip.position.set(side*.19,.887,side*.037);
   knee.position.y = -thighLength;
@@ -192,27 +124,50 @@ function placeFoot({hip,knee,shoe}, forward, lift, pelvisDrop) {
   shoe.rotation.x = thighAngle - bend - lift*.65;
 }
 
+// The knit falls from the shoulder and bunches at the hip. Model the folds
+// in the garment surface itself so an overhead or side camera sees the drape.
+function shirtShell(parent) {
+  const rows=[[.854,.348,.211],[.872,.373,.227],[.907,.370,.226],
+    [.963,.364,.223],[1.045,.355,.212],[1.167,.332,.2],[1.289,.337,.198],
+    [1.422,.355,.209],[1.497,.365,.190],[1.552,.345,.159],[1.605,.211,.137]];
+  const loops=rows.map(([y,w,d])=>Array.from({length:40},(_,i)=>{
+    const a=i*2*Math.PI/40, x=Math.cos(a), z=Math.sin(a);
+    const front=Math.max(0,z), hem=THREE.MathUtils.clamp((1.30-y)/.42,0,1);
+    const ripple=Math.sin(7*a+(y-.9)*6)+.5*Math.sin(11*a-(y-.9)*9);
+    const ease=n=>Math.sign(n)*Math.pow(Math.abs(n),.77);
+    return new THREE.Vector3(-.010*hem+w*ease(x)*(1+.051*hem*ripple),
+      y+hem*(.011*ripple-.012*Math.max(0,-z))+.024*Math.abs(x)*Math.max(0,(y-1.42)*5),
+      .008+ease(z)*d+.021*hem*ripple+.009*front*front);
+  }));
+  loft(parent,loops,navy);
+}
+
 function makeTorso() {
   const body = new THREE.Group();
-  tailored(body,[[-.008,.852,.001,.342,.212],[-.014,.892,.004,.375,.232],
-    [-.013,1.011,.010,.366,.219],[.002,1.225,.003,.32,.193],
-    [0,1.455,.012,.345,.206],[0,1.551,.006,.362,.171],
-    [0,1.621,-.004,.165,.126]],navy);
-  relief(body,[[-.30,.008],[-.13,.034],[.023,.018],[.155,.045],[.28,.037],[.12,.012],
-    [.022,-.002],[-.144,.012]],.005,'#373647',0,.871,.226);
-  tailored(body,[[0,1.596,.01,.105,.095],[0,1.765,.013,.103,.104]],skinShade);
-  tailored(body,[[0,1.588,.014,.173,.142],[0,1.621,.013,.171,.14],[0,1.631,.012,.130,.113]],'#373746');
+  shirtShell(body);
+  const neckSections=[[1.589,.119,.097,.003],[1.648,.113,.102,.007],
+    [1.708,.109,.098,.010],[1.755,.136,.114,.018]];
+  loft(body,neckSections.map(([y,w,d,z])=>Array.from({length:24},(_,i)=>{
+    const a=i*Math.PI/12;return new THREE.Vector3(w*Math.cos(a),y,z+d*Math.sin(a));
+  })),skin);
+  const ring=(w,d,h)=>Array.from({length:32},(_,i)=>{
+    const a=i*2*Math.PI/32, front=Math.max(0,Math.sin(a));
+    return new THREE.Vector3(w*Math.cos(a),h-.055*front**2,.004+d*Math.sin(a));
+  });
+  loft(body,[ring(.184,.156,1.622),ring(.181,.155,1.634),ring(.135,.117,1.639),
+    ring(.13,.112,1.620)],'#393949');
   const logo=relief(body,[[-.067,-.025],[-.041,-.025],[-.041,.003],[.063,.003],
-    [.063,.039],[-.042,.039],[-.042,.018],[-.067,.018]],.010,'#ffc34e',.174,1.418,.222);
-  logo.rotation.y=.035;
-  box(body,.199,1.388,.226,.033,.029,.012,'#f8b947');
+    [.063,.039],[-.042,.039],[-.042,.018],[-.067,.018]],.006,'#ffc34e',.142,1.405,.212);
+  logo.rotation.y=.16;
+  const dash=box(body,.167,1.376,.207,.029,.026,.008,'#f8b947');
+  dash.rotation.y=.16;
   return body;
 }
 
 function makeArm(side) {
   const upper = new THREE.Group(), lower = new THREE.Group();
   tailored(upper,[[side*.019,-.297,.003,.132,.149],[side*.019,-.251,.002,.143,.158],
-    [side*.007,-.042,0,.127,.148],[0,.057,0,.102,.112],[0,.083,0,.058,.08]],navy);
+    [side*.007,-.042,0,.127,.148],[-side*.016,.045,0,.119,.12],[-side*.052,.067,0,.082,.091]],navy);
   tailored(upper,[[side*.019,-.300,.003,.132,.149],[side*.019,-.271,.002,.136,.155]],'#3b3b4e');
   tailored(lower,[[0,-.296,.006,.060,.076],[0,-.155,.006,.066,.082],[0,.013,-.005,.071,.079]],skin);
   if (side===1) {
@@ -226,9 +181,18 @@ function makeArm(side) {
   } else {
     box(lower,0,-.277,.006,.146,.026,.176,'#7e9597');
   }
-  const hand=part(lower,pebble,skin,0,-.332,.013);
-  hand.scale.set(.084,.111,.094);
-  part(lower,pebble,skin,side*-.062,-.321,.062).scale.set(.041,.057,.040);
+  // Four slightly curled fingers, a thenar pad and a separate thumb meet
+  // the wrist just under the bracelet. The hand still reaches the same IK tip.
+  tailored(lower,[[0,-.367,.016,.058,.053],[0,-.344,.014,.067,.058],
+    [0,-.309,.008,.067,.060],[0,-.284,.007,.052,.050]],skin);
+  for (let i=0;i<4;i++) {
+    const z=.057-i*.026, len=[.064,.069,.063,.048][i];
+    const dx=side*(-.012+.005*i);
+    tailored(lower,[[dx,-.347-len,z+.003,.021,.011],[dx+side*.007,-.346-len*.76,z,.024,.014],
+      [dx+side*.022,-.356,z,.026,.016],[dx+side*.018,-.341,z,.022,.014]],skin);
+  }
+  const thumb=part(lower,pebble,skin,-side*.046,-.335,.061);
+  thumb.scale.set(.029,.051,.027); thumb.rotation.z=-side*.49;
   batchStatic(upper);
   batchStatic(lower);
   upper.position.set(side*.349,1.520,.010);
@@ -243,7 +207,9 @@ function makeArm(side) {
 // has a wider head than the traveller, but shares his pavement and furniture.
 const bodyScale = new THREE.Vector3(.81,1.04,.86);
 const headScale = .46;
-const soleOffset = .019 * (1-bodyScale.y);
+const soleHeight = .019;
+const soleOffset = soleHeight * (1-bodyScale.y);
+const diningBaseY = .112;
 const seatedDrop = .887 - (.615-soleOffset)/bodyScale.y;
 
 function makeHandReach(right) {
@@ -281,7 +247,7 @@ function makeDiningPose(shoulders, reachHand, head) {
   const up=new THREE.Vector3(0,1,0), mouth=new THREE.Vector3();
   // The dish stands at a fixed point on the world table, whereas the mouth
   // moves with the actor. Express each in the shoulder rig before blending.
-  const plate=new THREE.Vector3(-.134,1.122-.112-soleOffset,.710).divide(bodyScale);
+  const plate=new THREE.Vector3(-.134,1.122-diningBaseY-soleOffset,.710).divide(bodyScale);
   plate.y+=seatedDrop;
   const smooth=THREE.MathUtils.smoothstep, lerp=THREE.MathUtils.lerp;
   return (seated,time,reducedMotion) => {
@@ -303,7 +269,7 @@ function makeDiningPose(shoulders, reachHand, head) {
 export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   const wolf = new THREE.Group();
   wolf.name = 'Lang Erxia';
-  const head = makeHead(), body = makeTorso();
+  const head = makeWolfHead(), body = makeTorso();
   head.position.set(0,1.733,.013);
   head.scale.setScalar(headScale).divide(bodyScale);
   head.rotation.y=-.06;
@@ -339,7 +305,7 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
   let stride = 0, gait = 0, seated = 0;
   return {
-    root:wolf,
+    root:wolf, soleHeight,
     // The bridge between the lenses follows the head, pelvis, and whole-body
     // reaction, including when he is seated at the grill or airborne.
     getEyePosition(out) { return head.localToWorld(out.set(0,.357,.354)); },
@@ -354,7 +320,10 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       const drop = gait*(.073-.012*Math.cos(2*stride)) + (bump?.phase==='recover' ? .19*brace : 0);
       const dining=diningPose==='seated' || diningPose==='eating';
       seated=reducedMotion?Number(dining):THREE.MathUtils.damp(seated,Number(dining),10,seconds);
-      pelvis.position.set(.018*wave,-THREE.MathUtils.lerp(drop,seatedDrop,seated),0);
+      // The stool and the guest dish have fixed world heights. Bring the
+      // pelvis to the seat even when walking up from a raised patio.
+      const seatDrop = seatedDrop + (wolf.position.y-diningBaseY)/bodyScale.y;
+      pelvis.position.set(.018*wave,-THREE.MathUtils.lerp(drop,seatDrop,seated),0);
       shoulders.rotation.y=.082*wave;
       for (let i=0;i<legs.length;i++) {
         const angle = stride + i*Math.PI;

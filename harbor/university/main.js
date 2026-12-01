@@ -20,6 +20,8 @@ import { createSecondPersonCamera } from './second-person-camera.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
 import { createFirstPersonLook } from './first-person-look.js';
 import { createObserverSky } from './observer-sky.js';
+import { createCampusDaylight } from './daylight.js';
+import { createCampusRenderScale } from './render-scale.js';
 import { createWolfEncounter, locateWolf } from './wolf-encounter.js';
 import { createSunResident } from './sun-resident.js';
 import { createElevenResident } from './eleven-resident.js';
@@ -36,11 +38,11 @@ function buildWorld(scene) {
     addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles());
   const model = createWolfModel(scene, appearance);
-  companion = createWolfBehavior({model, appearance, stops, geography, obstacles:world.obstacles});
+  companion = createWolfBehavior({model, appearance, stops, geography, obstacles:world.obstacles, heightAt:ground.heightAt});
   return {...world, companion, heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
 }
 
-startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createElevenResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera,
+startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createElevenResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale,
   createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt), campus: true,
   createEncounter: options => createWolfEncounter(appearance, {...options, getBehavior:() => options.canDrive() ? companion : null}),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });

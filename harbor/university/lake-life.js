@@ -1,47 +1,69 @@
 import * as THREE from 'three';
-import { batchStatic } from '../batch.js';
+import { createDuck, createKoi, createWake } from './lake-swimmers.js';
 import { addAlpacaHome } from './lake-alpaca.js';
 
 function addDuckHouse({ group, box, beam, cylinder, polygon }) {
   const house = group();
   house.position.set(39.1, 0, -80.6);
   house.rotation.y = -.24;
-  const wood = '#a96a42', trim = '#efd7a6', roof = '#537e8c';
-  // An enclosed low shelter on a floating deck, with its own ramp into the lake.
-  box(house, 0,.25,0, 4.32,.27,2.86, '#765842');
-  for (let i=0; i<12; i++) {
-    box(house,-1.94+.35*i,.42,0, .33,.12,2.84, i%3===0?'#cf9d69':'#d8ad78');
+  const timber='#a77345', trim='#e6c58b', framing='#936b43', roof='#547c80';
+  // Twin olive floats emerge below the joists. The ramp breaks the surface on its lower end.
+  for (const x of [-1.47,1.47]) {
+    cylinder(house,x,.164,0,.151,.151,2.88,'#58675d',12).rotation.x=Math.PI/2;
+    for (const z of [-.94,.94]) cylinder(house,x,.164,z,.159,.159,.085,'#404f4b',12).rotation.x=Math.PI/2;
   }
-  box(house,0,.98,-.90, 2.65,1.12,.15,wood);
-  for (const x of [-1.25,1.25]) {
-    box(house,x,1.01,-.12, .16,1.17,1.61,wood);
+  for (const z of [-1.18,0,1.18]) box(house,0,.273,z,4.31,.16,.20,framing);
+  for (let i=0;i<12;i++) {
+    box(house,-1.94+.35*i,.379,0,.337,.132,2.84,['#cb9e6b','#d9ac76','#c39461'][i%3]);
   }
-  for (const x of [-.94,.94]) {
-    box(house,x,1.01,.66, .79,1.15,.16,'#d29a62');
-    for (const dx of [-.23,0,.23]) box(house,x+dx,1.01,.76, .04,1.11,.03,wood);
+  const siding=['#bd8653','#cea16c','#c6955e','#c38a55'];
+  box(house,0,1.00,-.91,2.69,1.16,.14,timber);
+  for (let i=0;i<5;i++) {
+    for (const side of [-1,1]) {
+      // Overlapping weatherboards cast narrow horizontal shadows along the sides.
+      const plank=box(house,side*1.29,.56+i*.225,-.115,.104,.247,1.72,siding[i%4]);
+      plank.rotation.z=-side*.09;
+      box(house,side*.975,.56+i*.225,.686,.71,.235,.115,siding[(i+2)%4]);
+    }
   }
-  box(house,0,1.49,.68, 2.67,.27,.20,'#c68b59');
-  for (const x of [-.53,.53]) box(house,x,.92,.78, .10,.89,.10,trim);
-  box(house,0,1.37,.78, 1.14,.10,.10,trim);
-  box(house,0,.53,.36, 1.17,.05,1.22,'#845d47');
-  const gable=polygon(house,[[-1.38,0],[1.38,0],[0,-.84]],0,'#d39a65');
-  gable.rotation.x=0;
-  gable.position.set(0,1.58,.67);
-  const rise=.92, run=1.58;
-  for (const side of [-1,1]) {
-    const panel=box(house,side*run/2,1.99,-.10,Math.hypot(run,rise),.15,1.98,roof);
-    panel.rotation.z=-side*Math.atan2(rise,run);
-    beam(house,[0,2.49,.93],[side*run,1.57,.93],.079,trim);
-    box(house,side*run,1.55,-.1,.10,.12,2.01,'#436673');
+  for(const x of [-1.31,1.31]) for(const z of [-.91,.70]) {
+    box(house,x,1.03,z,.105,1.20,.13,framing);
   }
-  box(house,0,2.51,-.11, .13,.11,2.02,'#72929a');
+  box(house,0,1.465,.704,2.62,.295,.153,'#c69660');
+  for(const x of [-.61,.61]) box(house,x,.925,.766,.105,.942,.086,trim);
+  box(house,0,1.403,.755,1.31,.094,.116,trim);
+  box(house,0,.467,-.063,2.51,.055,1.62,'#836345');
+
+  for(const z of [-.95,.74]) {
+    const gable=polygon(house,[[-1.38,0],[1.38,0],[0,-.83]],0,'#d6aa73');
+    gable.rotation.x=0; gable.position.set(0,1.57,z);
+    // The dark gable vent keeps the low shelter dry; it is clear of the water entry.
+    box(house,0,1.855,z+.017,.68,.315,.042,'#6d5941');
+    for(const dy of [-.095,0,.095]) box(house,0,1.855+dy,z+.048,.66,.045,.035,timber);
+  }
+  for(const side of [-1,1]) {
+    const run=1.61,rise=.905,slope=Math.atan2(rise,run), length=Math.hypot(run,rise);
+    const panel=box(house,side*.805,2.023,-.08,length,.105,2.23,roof);
+    panel.rotation.z=-side*slope;
+    for(const z of [-1.17,-.73,-.29,.15,.59,1.03]){
+      const seam=box(house,side*.823,2.079,z,length,.046,.030,'#6e9996');
+      seam.rotation.z=-side*slope;
+    }
+    for(const z of [-1.20,1.045]) beam(house,[0,2.465,z],[side*1.61,1.56,z],.063,trim);
+    box(house,side*1.61,1.56,-.078,.08,.098,2.29,'#486c70');
+  }
+  box(house,0,2.524,-.08,.155,.087,2.31,'#739a95');
   const ramp=group(house);
-  ramp.position.set(0,.34,1.93);
-  ramp.rotation.x=.19;
-  box(ramp,0,0,0, 1.10,.13,1.72,'#a97d54');
-  for (const z of [-.55,-.26,.03,.32,.61]) box(ramp,0,.072,z,1.09,.044,.055,trim);
-  for (const x of [-1.96,1.96]) {
-    for (const z of [-1.16,1.17]) cylinder(house,x,.32,z,.066,.076,.58,'#715941',8);
+  ramp.position.set(0,.309,2.10); ramp.rotation.x=.225;
+  box(ramp,0,0,0,1.06,.078,1.99,'#99744f');
+  for(let i=0;i<10;i++) {
+    const z=-.91+.20*i;
+    box(ramp,0,.047,z,1.075,.03,.189,i<7?'#be945f':'#95875f');
+    if(i%2===0) box(ramp,0,.076,z,1.076,.038,.039,'#d6b281');
+  }
+  for(const x of [-1.99,1.99]) for(const z of [-1.17,1.17]) {
+    cylinder(house,x,.382,z,.060,.072,.476,'#7c6248',9);
+    cylinder(house,x,.537,z,.074,.073,.105,'#baa07b',9);
   }
 }
 
@@ -51,80 +73,27 @@ export function addLakeLife(kit) {
   animals.name = 'North Lake animals';
   // The terrain gets merged once. Swimming birds and fish must keep their transforms.
   kit.root.parent.add(animals);
-  const rounded = new THREE.IcosahedronGeometry(1,1);
-  const facet = new THREE.IcosahedronGeometry(1,0);
-  const ripple = new THREE.MeshBasicMaterial({color:'#7eafa5'});
-  const paints = new Map();
-  function part(parent, x,y,z, sx,sy,sz, color, geometry=rounded) {
-    if (!paints.has(color)) {
-      paints.set(color,new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:true}));
-    }
-    const obj = new THREE.Mesh(geometry,paints.get(color));
-    obj.position.set(x,y,z);
-    obj.scale.set(sx,sy,sz);
-    obj.castShadow = obj.receiveShadow = true;
-    parent.add(obj);
-    return obj;
-  }
-  function duck(drake, duckling=false) {
-    const body = new THREE.Group();
-    const plumage=duckling?'#edc870':drake?'#a49886':'#e9dfc5';
-    const wings=duckling?'#ca934d':drake?'#766959':'#d6c8a8';
-    const head=drake?'#355c4f':plumage;
-    part(body,0,.31,0, .69,.33,.36,plumage);
-    part(body,-.55,.38,0, .30,.14,.25,wings,facet).rotation.z=-.30;
-    for(const side of [-1,1]) {
-      part(body,-.14,.35,side*.26, .42,.17,.11,wings).rotation.z=.08;
-      if(drake) part(body,-.35,.34,side*.33,.19,.065,.044,'#566879');
-    }
-    part(body,.34,.56,0, .25,.32,.23,drake?'#965f45':head);
-    if(drake) part(body,.365,.65,0,.218,.063,.222,'#f3e3b6');
-    part(body,.42,.82,0,.30,.28,.26,head);
-    part(body,.74,.76,0,.22,.075,.17,drake?'#dfae4e':'#d99047',facet);
-    for(const side of [-1,1]) part(body,.53,.86,side*.227,.038,.04,.029,'#403d35');
-    for(const side of [-1,1]) {
-      kit.polygon(body,[[.06,.28*side],[-.49,.41*side],[-1.18,.47*side],[-.51,.46*side]],.035,ripple);
-    }
-    batchStatic(body);
-    return body;
-  }
-
-  const tail = new THREE.BufferGeometry();
-  // A flat forked tail reads clearly through the water from the map camera.
-  tail.setAttribute('position',new THREE.Float32BufferAttribute([
-    -.44,.015,0, -.86,.035,-.27, -.72,.025,0,
-    -.44,.015,0, -.72,.025,0, -.86,.035,.27,
-  ],3));
-  tail.computeVertexNormals();
-  function koi(color, patchColor) {
-    const body=new THREE.Group();
-    part(body,0,0,0,.56,.088,.195,color);
-    part(body,.34,.01,0,.27,.075,.16,color);
-    part(body,.11,.072,0,.17,.03,.13,patchColor);
-    part(body,-.21,.063,0,.13,.026,.105,patchColor);
-    const fin = part(body,0,.022,0,1,1,1,color,tail);
-    fin.material.side=THREE.DoubleSide;
-    for (const side of [-1,1]) {
-      part(body,.065,0,side*.19,.17,.026,.14,patchColor,facet).rotation.y=side*.5;
-      part(body,.47,.051,side*.11,.033,.018,.025,'#564938');
-    }
-    batchStatic(body);
-    return body;
-  }
-
+  let wakes = 0;
+  const wake = createWake();
+  const trails = new THREE.InstancedMesh(wake.geometry,wake.material,4);
+  trails.name = 'Duck wakes';
+  trails.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  animals.add(trails);
+  const trailPose = new THREE.Object3D();
   const swimmers = [];
-  function swim(model, x,z,rx,rz,height,scale,speed,phase,bob) {
+  function swim(model, x,z,rx,rz,height,scale,speed,phase,bob,withWake=false) {
     const animal=model.clone();
     animal.scale.setScalar(scale);
     animals.add(animal);
-    swimmers.push({animal,x,z,rx,rz,height,speed,phase,bob});
+    const wakeIndex=withWake ? wakes++ : -1;
+    swimmers.push({animal,wakeIndex,x,z,rx,rz,height,speed,phase,bob});
   }
-  const cream=duck(false), mallard=duck(true), young=duck(false,true);
-  swim(cream,29.7,-79.7,3.8,2.05,.13,1.10,.135,2.45,.027);
-  swim(young,29.7,-79.7,3.70,2.05,.13,.61,.135,1.62,.021);
-  swim(young,29.7,-79.7,3.77,1.98,.13,.56,.135,.79,.018);
-  swim(mallard,44.8,-79.3,2.45,1.16,.13,1.02,-.155,1.45,.029);
-  const orange=koi('#d98246','#e6d0a2'), white=koi('#e4d1ac','#c96f43');
+  const cream=createDuck('hen'), mallard=createDuck('drake'), young=createDuck('duckling');
+  swim(cream,29.7,-79.7,3.8,2.05,.13,1.10,.135,2.45,.027,true);
+  swim(young,29.7,-79.7,3.70,2.05,.13,.61,.135,1.62,.021,true);
+  swim(young,29.7,-79.7,3.77,1.98,.13,.56,.135,.79,.018,true);
+  swim(mallard,44.8,-79.3,2.45,1.16,.13,1.02,-.155,1.45,.029,true);
+  const orange=createKoi(false), white=createKoi(true);
   swim(orange,33.15,-68.30,1.15,.37,.16,1.04,.26,1.2,.008);
   swim(white,35.30,-68.85,1.22,.42,.16,.88,.21,1.7,.009);
   swim(orange,37.40,-68.09,.72,.22,.16,.78,.30,2.9,.008);
@@ -132,12 +101,25 @@ export function addLakeLife(kit) {
   swim(orange,50.10,-77.15,1.26,.62,.16,.93,.22,.65,.008);
 
   const animateAlpaca=addAlpacaHome(kit,47.3,-64.6,animals);
+  trails.boundingSphere=new THREE.Sphere(new THREE.Vector3(37.2,.14,-79.5),14.9);
   function animate(time) {
     for(const s of swimmers) {
       const a=s.phase+time*s.speed, c=Math.cos(a), n=Math.sin(a);
       s.animal.position.set(s.x+s.rx*c,s.height+s.bob*Math.sin(time*2.2+s.phase),s.z+s.rz*n);
       s.animal.rotation.y=Math.atan2(-s.rz*c*s.speed,-s.rx*n*s.speed);
+      const pose=s.animal.children[0].morphTargetInfluences;
+      if(s.wakeIndex>=0) {
+        trailPose.position.set(s.animal.position.x,.137,s.animal.position.z);
+        trailPose.rotation.y=s.animal.rotation.y;
+        trailPose.scale.copy(s.animal.scale); trailPose.updateMatrix();
+        trails.setMatrixAt(s.wakeIndex,trailPose.matrix);
+        pose[0]=Math.max(0,Math.sin(time*.70+s.phase*2.7))**6;
+        s.animal.rotation.x=.031*Math.sin(time*2.9+s.phase);
+      } else {
+        pose[0]=Math.sin(time*3.1+s.phase*2);
+      }
     }
+    trails.instanceMatrix.needsUpdate=true;
     animateAlpaca(time);
   }
   animate(0);

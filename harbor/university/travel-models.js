@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createHeroRig } from './hero-rig.js';
 import { createHeroBicycle } from './hero-bike.js';
 import { createHeroGait } from './hero-gait.js';
+import { createHeroDetail } from './hero-detail.js';
 
 const scale = 1.14;
 const damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
@@ -51,7 +52,9 @@ export function createTravelModels() {
   }
   reset('walk'); reset('bike');
   const rigs = {walk:walker, bike:rider};
+  const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
   return {walk,bike,animate,reset,
+    updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],
     getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),
     getFirstPersonHead:mode=>rigs[mode].head};

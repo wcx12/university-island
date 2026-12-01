@@ -65,3 +65,34 @@ test('eyes follow the model into its seat and through whole-body motion', () => 
   model.root.position.add(shift);
   assert.ok(model.getEyePosition(new Vector3()).distanceTo(sitting.add(shift))<1e-8);
 });
+
+test('wolf soles follow the campus surface and the dining rig stays registered to the stool', () => {
+  const home=stops.find(s=>s.id==='home');
+  const appearance={x:home.parkX,z:home.parkZ,stopId:'home'};
+  const model=createWolfModel(new Scene(),appearance);
+  const heightAt=x=>x<appearance.x+1 ? -.013 : .28;
+  const companion=createWolfBehavior({model,appearance,stops,geography,obstacles:[],heightAt});
+  function soleY() {
+    model.root.updateMatrixWorld(true);
+    const p=new Vector3();
+    let min=Infinity;
+    model.root.traverseVisible(o=>{
+      if (!o.isMesh) return;
+      for (let i=0;i<o.geometry.attributes.position.count;i++) {
+        min=Math.min(min,o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).y);
+      }
+    });
+    return min;
+  }
+  assert.ok(Math.abs(soleY()-heightAt(appearance.x))<1e-5);
+  assert.ok(companion.armBumperGame(appearance.x+4,appearance.z));
+  assert.ok(Math.abs(soleY()-heightAt(appearance.x+4))<1e-5);
+
+  const tips=model.root.getObjectByName('Lang Erxia chopstick tips');
+  const sample=y=>{
+    model.root.position.y=y;
+    model.animate(1,.1,{diningPose:'seated',reducedMotion:true});
+    return tips.getWorldPosition(new Vector3());
+  };
+  assert.ok(sample(.201).distanceTo(sample(.112))<1e-6);
+});

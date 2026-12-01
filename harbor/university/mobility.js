@@ -38,7 +38,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     return heightAt(x + groundCos*localX + groundSin*localZ, z - groundSin*localX + groundCos*localZ) - y;
   }
   function followGround() {
-    if (mode === 'car') return;
+    if (mode === 'car') { car.fitRoad(bodywork,heightAt); return; }
     groundCos = Math.cos(root.rotation.y);
     groundSin = Math.sin(root.rotation.y);
     const p = root.position;
@@ -215,7 +215,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     }
   }
   function update(dt, input = {}) {
-    if (mode === 'car') { car.update(dt,input); return; }
+    if (mode === 'car') { car.update(dt,input); followGround(); return; }
     if (reach) {
       if (input.travelHeading !== undefined || input.forward || input.back || input.left || input.right || input.turningHead) {
         reach = null;
@@ -248,7 +248,12 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),
     });
   }
+  followGround();
   return {root, setMode, update, reset, stop, canWalkAt, reachToward,
+    updateDetail(camera,height) {
+      if (mode==='car') car.updateDetail(camera,height);
+      else models.updateDetail(mode,camera,height);
+    },
     getEyePosition(out) { return mode==='car' ? car.getEyePosition(out) : models.getEyePosition(mode,out); },
     get firstPersonHead() { return mode==='car' ? car.firstPersonHead : models.getFirstPersonHead(mode); },
     canDriveAt:(x,z,yaw) => !car.blocked(x,z,yaw), get mode() { return mode; },

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {parkBicycle} from './parked-bicycle.js';
 
 const cream = '#fff0cf', timber = '#785140', dark = '#294a48';
 const pebble = new THREE.IcosahedronGeometry(1, 0);
@@ -57,11 +58,48 @@ function lantern(kit, parent, x, y, z, color) {
   cyl(parent,x,y-.45,z,.055,.065,.19,'#fac46b',6);
 }
 
+// The two restaurants are shells. The view through the open frontage reaches
+// the counter or dining booth before the back wall, even from an oblique angle.
+function shopShell(kit,g,x,z,width,depth,height,wall,inside,base) {
+  const back=z-depth/2, front=z+depth/2, floor=.34, thickness=.22;
+  kit.box(g,x,(height+floor)/2,back,width,height-floor,thickness,inside);
+  for (const side of [-1,1]) {
+    kit.box(g,x+side*(width-thickness)/2,(height+floor)/2,z,thickness,height-floor,depth,wall);
+    kit.box(g,x+side*(width-.24)/2,1.52,front,.24,2.45,.25,wall);
+  }
+  kit.box(g,x,.33,z,width,.20,depth,base);
+  kit.box(g,x,height-.32,front,width,.70,.24,wall);
+}
+
+function lampShade(kit,g,x,z,top,drop,radius) {
+  const y=top-drop;
+  kit.cyl(g,x,top-drop/2,z,.019,.019,drop,'#443b32',7);
+  kit.cyl(g,x,y-.11,z,.065,radius,.24,'#4b554a',12);
+  kit.cyl(g,x,y-.24,z,radius*.90,radius*.93,.035,'#f4d296',12);
+}
+
+// Service elevations also face footpaths. A door, fan louvres and visible
+// pipe bends distinguish the kitchen side when approaching from the back.
+function kitchenEntrance(kit,g,x,z,metal) {
+  const rear=group(g,x,0,z,Math.PI);
+  kit.box(rear,-1.19,1.40,.035,1.26,2.20,.12,'#505853');
+  kit.box(rear,-1.19,1.42,.102,1.10,2.03,.054,metal);
+  kit.box(rear,-1.19,1.82,.139,.77,.55,.038,'#6c8583');
+  kit.box(rear,-1.54,1.19,.175,.20,.055,.096,'#dac899');
+  kit.box(rear,-1.19,2.58,.16,1.49,.12,.39,metal);
+  kit.box(rear,.85,2.01,.08,1.22,.86,.17,'#666c61');
+  for(const y of [1.76,1.91,2.06,2.21]) {
+    kit.box(rear,.85,y,.19,1.09,.074,.095,metal).rotation.x=.24;
+  }
+}
+
 function rental(kit) {
   const { plot, box, beam, cyl, block } = kit;
   const g = plot('home');
   const sage = '#729589', tile = '#416563', mortar = '#e8c99d', brick = '#c58262';
-  kit.groundBox(g,0,.09,-.8,13.9,.18,7.3,'#c8b496');
+  const courtyard=kit.groundBox(g,0,.09,-.8,13.9,.18,7.3,'#c8b496');
+  parkBicycle(kit,courtyard,2.73,2.03,-.11,'#b36148');
+  parkBicycle(kit,courtyard,3.68,2.38,-.31,'#619584');
   box(g,-1.15,2.38,-1.25,5.8,4.47,4.70,mortar);
   box(g,-1.15,.47,-1.24,5.94,.62,4.8,brick);
   box(g,-1.15,2.42,-1.24,5.98,.16,4.85,'#d9af80');
@@ -86,7 +124,23 @@ function rental(kit) {
   const front=1.14;
   frontWindow(kit,g,-2.52,3.50,front,1.44,1.32,cream,'#efb66c');
   frontWindow(kit,g,.17,3.50,front,1.39,1.32,cream,'#648e90');
-  frontWindow(kit,g,.23,1.39,front,1.69,1.33,cream,'#f4ca80');
+  // A projecting study window has a real desk, curtains and angled cheeks.
+  const bay=group(g,.22,0,front+.04);
+  box(bay,0,1.47,.01,1.90,1.48,.06,'#986f53');
+  for(const side of [-1,1]) {
+    box(bay,side*.89,1.4,.30,.07,1.34,.64,'#bcc5ac').rotation.y=side*.15;
+    box(bay,side*.75,1.57,.16,.15,1.04,.11,'#d9b284').rotation.z=-side*.07;
+    box(bay,side*.82,1.43,.59,.09,1.38,.10,cream);
+  }
+  box(bay,0,.75,.30,2.03,.15,.74,'#a27b5a');
+  box(bay,0,2.13,.28,2.04,.16,.79,tile);
+  box(bay,0,.97,.30,1.72,.08,.49,'#b18a62');
+  for(const [x,w,h,color] of [[-.59,.11,.27,sage],[-.47,.09,.25,'#aa664e'],[-.34,.13,.23,'#e5c487']]) {
+    box(bay,x,1.02+h/2,.24,w,h,.21,color);
+  }
+  beam(bay,[.40,1.02,.24],[.40,1.37,.24],.027,dark);
+  cyl(bay,.40,1.42,.24,.12,.22,.19,'#e0b65d',10);
+  box(bay,0,1.89,.59,1.74,.065,.09,cream);
   box(g,-2.42,1.28,front,1.22,2.25,.19,timber);
   box(g,-2.42,1.28,1.28,.95,2.01,.12,'#6e9285');
   box(g,-2.42,1.63,1.36,.63,.76,.07,'#a8c2af');
@@ -98,11 +152,29 @@ function rental(kit) {
   // A lower adjoining brick volume, a side window and the little walled yard.
   box(g,2.59,1.24,-1.12,1.72,2.15,3.16,'#d59a77');
   box(g,2.58,2.37,-1.12,2.04,.19,3.53,tile);
+  // The flat side roof doubles as a small drying terrace.
+  for(const z of [-2.62,-1.14,.38]) box(g,3.45,2.80,z,.055,.76,.055,'#607873');
+  for(const x of [1.90,2.68]) box(g,x,2.80,.38,.055,.76,.055,'#607873');
+  for (const y of [2.71,3.14]) {
+    box(g,3.45,y,-1.12,.067,.055,3.07,sage);
+    box(g,2.67,y,.38,1.62,.055,.067,sage);
+  }
+  for(const x of [2.11,2.54]) {
+    cyl(g,x,2.60,.08,.14,.095,.25,'#ac7860',8);
+    leaf(kit,g,x,2.84,.08,.18,.22,.15,'#7c955d');
+  }
   frontWindow(kit,g,2.57,1.4,.49,1.11,.92,cream,'#769899');
   const sideWindow=group(g,3.45,0,-1.17,Math.PI/2);
   frontWindow(kit,sideWindow,0,1.36,0,1.53,1.11,cream,'#688b8c');
   const upstairs=group(g,1.78,0,-1.25,Math.PI/2);
   frontWindow(kit,upstairs,0,3.51,0,1.60,1.22,cream,'#91aca0');
+  const gardenWall=group(g,-1.15,0,-3.63,Math.PI);
+  for (const x of [-1.30,1.25]) frontWindow(kit,gardenWall,x,3.47,.025,1.37,1.22,mortar,'#829b91');
+  frontWindow(kit,gardenWall,1.24,1.44,.025,1.34,1.20,mortar,'#adb6a2');
+  for(const x of [-2.57,2.55]) {
+    beam(gardenWall,[x,4.55,.18],[x,.54,.18],.058,'#759286');
+    beam(gardenWall,[x,.54,.18],[x,.35,.36],.058,'#759286');
+  }
   for (const z of [-2.85,.39]) box(g,5.88,.91,z,.20,1.49,.22,'#b18462');
   for (const y of [.44,1.03]) box(g,5.88,y,-1.22,.13,.15,3.34,'#cd9e73');
   planter(kit,g,-3.74,1.69,.95);
@@ -120,14 +192,45 @@ function barbecue(kit) {
   const g=plot('grill');
   const coal='#413e38', oxblood='#a54439', ember='#e97945', honey='#f7c374';
   kit.groundBox(g,0,.11,-.91,14.4,.22,7.2,'#c9aa88');
-  box(g,-.45,1.97,-1.58,8.5,3.48,4.03,'#993f37');
-  box(g,-.45,.52,-1.58,8.69,.62,4.18,'#72483a');
+  shopShell(kit,g,-.45,-1.58,8.50,4.03,3.70,'#913c34','#916c51','#685247');
+  kitchenEntrance(kit,g,-.65,-3.71,'#8e8070');
+  // The booths, hood and flue are visible from the pavement through tall
+  // openings. A single exhaust line links the three grills on the roof.
+  for(const x of [-3.38,-1.54,1.93]) {
+    box(g,x,.81,-1.83,1.32,.83,.24,'#735949');
+    box(g,x,.60,-1.65,1.32,.18,.44,'#ac704e');
+    cyl(g,x,.64,-1.10,.11,.19,.46,coal,8);
+    box(g,x,.91,-1.10,1.22,.13,.62,'#bf8b60');
+    cyl(g,x,1.006,-1.10,.22,.23,.045,'#5f5751',12);
+    cyl(g,x,1.034,-1.10,.155,.155,.025,'#cf7146',12);
+    cyl(g,x,2.94,-1.10,.075,.075,1.42,'#af8261',10);
+    cyl(g,x,2.11,-1.10,.105,.33,.34,'#a9704b',12);
+    cyl(g,x,1.932,-1.10,.33,.32,.043,'#e1a46b',12);
+  }
+  for(const x of [-4.47,-2.47,-.57,.88,3.60]) {
+    box(g,x,1.63,.47,.13,2.40,.21,coal);
+  }
+  for(const [x,w] of [[-2.61,3.66],[2.24,2.69]]) {
+    box(g,x,.64,.48,w,.46,.24,'#a95343');
+    box(g,x,.87,.55,w,.085,.25,'#d5a278');
+    box(g,x,2.36,.48,w,.09,.16,'#866446');
+  }
   box(g,-.45,3.83,-1.52,9.18,.36,4.61,coal);
   box(g,-.45,4.04,-1.54,8.96,.16,4.42,'#796858');
   box(g,1.69,3.07,-2.71,2.05,5.54,1.60,'#ac5c46');
   box(g,1.69,5.86,-2.71,2.23,.22,1.80,coal);
+  for(const x of [-3.38,-1.54]) {
+    box(g,x,4.19,-1.95,.88,.16,.79,'#5e665f');
+    cyl(g,x,4.45,-1.95,.27,.29,.45,'#af9d82',10);
+    cyl(g,x,4.69,-1.95,.295,.295,.07,'#655f53',10);
+    cyl(g,x,4.82,-1.95,.17,.37,.18,'#ad9d87',10);
+  }
+  box(g,-.86,4.29,-2.52,4.67,.30,.39,'#938978');
+  for(const x of [-2.69,-1.63,-.57,.48]) box(g,x,4.29,-2.52,.07,.34,.43,'#686955');
+  for(let row=0;row<3;row++) for(let column=0;column<3;column++){
+    box(g,1.02+column*.56+(row%2)*.16,4.48+row*.38,-1.895,.40,.16,.035,'#c18867');
+  }
   for (const y of [4.34,5.15]) box(g,1.69,y,-1.88,2.03,.09,.055,'#c68a64');
-  for (const x of [-3.23,-1.50,1.88]) frontWindow(kit,g,x,1.53,.47,1.39,1.88,honey,'#694b40');
   box(g,.17,1.42,.48,1.34,2.41,.16,'#4e4240');
   box(g,.17,1.69,.58,1.04,1.61,.08,'#b68258');
   box(g,-.42,3.18,.57,7.36,.86,.28,coal);
@@ -177,22 +280,49 @@ function fishHouse(kit) {
   const sea='#347c80', indigo='#304e69', foam='#f5e7bb', ocher='#d87948';
   kit.groundBox(g,0,.14,-.77,13.30,.28,7.02,'#c5ab8b');
   // The narrow upper story gives the corner a vertical silhouette.
-  box(g,-1.04,1.88,-1.56,7.37,3.20,3.84,'#d1d8ba');
+  shopShell(kit,g,-1.04,-1.56,7.37,3.84,3.45,'#d1d8ba','#779790','#b7ad87');
+  kitchenEntrance(kit,g,-.75,-3.59,'#a6b8a4');
+  // Ceramic kitchen tiles, bowls and the service hatch sit behind the awning.
+  box(g,-1.30,1.19,-3.25,6.26,1.42,.12,'#a5b6a2');
+  for(const y of [.69,1.08,1.47,1.86]) box(g,-1.30,y,-3.174,6.22,.026,.024,'#749591');
+  for(let x=-4.30;x<1.8;x+=.43) box(g,x,1.26,-3.175,.023,1.20,.024,'#789a94');
+  box(g,-1.03,1.04,-1.18,6.53,1.18,.67,'#60968b');
+  box(g,-1.03,1.66,-1.18,6.65,.13,.82,foam);
+  for(const x of [-3.39,-2.60,.52]){
+    for(let i=0;i<3;i++) cyl(g,x,1.74+i*.075,-1.17,.20,.128,.11,'#f3e0b1',12);
+    cyl(g,x,1.94,-1.17,.156,.156,.024,'#a28d6f',12);
+  }
+  for(const x of [-3.2,.95]) lampShade(kit,g,x,-.64,3.30,.81,.27);
+  for(const x of [-4.50,-2.24,.05,2.47]) box(g,x,1.66,.40,.12,2.47,.19,sea);
+  for(const [x,w] of [[-3.38,2.11],[1.29,2.26]]) box(g,x,.76,.43,w,.92,.18,'#668e85');
   box(g,-2.67,4.17,-1.93,3.46,1.48,2.97,'#95bcb0');
   box(g,-2.67,4.98,-1.93,4.01,.22,3.31,indigo);
+  // Overlapping blue tiles run down a shallow lantern roof above the kitchen.
+  const roofRidge=group(g,-2.67,5.08,-1.93);
+  for(const side of [-1,1]){
+    const roof=group(roofRidge,0,0,0);
+    roof.rotation.z=side*-.23;
+    box(roof,side*1.02,.40,0,2.09,.13,3.37,'#496b76');
+    for(let row=0;row<3;row++) {
+      box(roof,side*(.34+.67*row),.475,0,.052,.066,3.38,'#668184');
+    }
+  }
+  box(roofRidge,0,.48,0,.15,.14,3.46,indigo);
   frontWindow(kit,g,-2.65,4.16,-.411,2.26,1.02,foam,sea);
   box(g,-1.00,3.44,-1.56,7.79,.24,4.16,indigo);
-  for(const x of [-3.86,-2.19,.95]) frontWindow(kit,g,x,1.57,.42,1.31,1.86,sea,'#8ab8b0');
   box(g,-.61,1.52,.44,1.18,2.48,.16,indigo);
   box(g,-.61,1.60,.56,.87,1.87,.09,'#628c8f');
   const side=group(g,2.69,0,-1.44,Math.PI/2);
   frontWindow(kit,side,0,1.62,0,2.48,1.86,sea,'#8db2a9');
-  // A loosely folded striped canvas shades the shop and its side terrace.
+  // Each sewn stripe follows the same bowed fabric profile. The fringed end
+  // drops from the low rod while the storefront remains open behind it.
   for(let i=0;i<9;i++){
     const x=-4.20+i*.82, tone=i%2?foam:sea;
-    const sheet=box(g,x,2.76,1.09,.83,.10,1.43,tone);
-    sheet.rotation.x=.20;
-    box(g,x,2.51,1.76,.81,.25,.09,tone);
+    const stripe=group(g,x,0,.34,-Math.PI/2);
+    relief(kit,stripe,[[0,2.98],[.36,2.96],[.81,2.86],[1.18,2.71],[1.48,2.51],
+      [1.48,2.44],[1.18,2.64],[.81,2.79],[.36,2.89],[0,2.91]],.82,tone,0,0,.41);
+    relief(kit,g,[[-.41,0],[.41,0],[.41,-.14],[.32,-.25],[.19,-.31],[-.19,-.31],[-.32,-.25],[-.41,-.14]],
+      .055,tone,x,2.50,1.83);
   }
   box(g,-.92,3.13,.55,6.30,.57,.19,indigo);
   sign(g,'麻 辣 渔 夫',-.92,3.13,.66,4.37,.50,foam,indigo);
@@ -263,12 +393,40 @@ function discussionRoom(kit) {
   kit.groundBox(g,0,.11,-1.0,13.70,.22,7.27,'#ccaf87');
   kit.groundBox(g,-.1,.26,-1.19,12.77,.13,6.64,'#d0a177');
   box(g,-.1,2.23,-3.73,12.24,3.85,.30,'#cf9570');
-  box(g,-5.95,2.10,-1.68,.33,3.64,4.12,'#c38c60');
+  // Cut the side wall down to a brick sill, opening a view across the table.
+  box(g,-5.95,.78,-1.68,.33,.96,4.12,'#b48260');
+  box(g,-5.95,1.27,-1.68,.44,.12,4.20,ivory);
+  for(const z of [-3.59,-2.29,-.99,.31]){
+    box(g,-5.95,2.73,z,.18,2.92,.18,timber);
+    beam(g,[-5.95,3.61,z],[-5.95,4.18,z-.42],.056,'#966a4c');
+  }
+  box(g,-5.95,4.17,-1.66,.21,.18,4.34,timber);
+  for(const y of [2.70,3.64]) box(g,-5.95,y,-1.68,.077,.093,4.0,'#b0956e');
   // The rear half of a folded roof leaves the chalkboard and debate visible from above.
   const leftCanopy=box(g,-2.81,4.57,-3.39,6.92,.26,1.96,'#438776');
   leftCanopy.rotation.z=-.13;
   const rightCanopy=box(g,3.09,4.39,-2.51,5.32,.26,3.74,'#639e83');
   rightCanopy.rotation.z=.105;
+  // The glazed roof monitor brings daylight to the bookshelves. Its dark
+  // front rail and timber spans read from the threshold and from the island map.
+  const monitor=group(g,3.08,4.54,-2.52);
+  monitor.rotation.z=.105;
+  box(monitor,0,.20,-.01,3.92,.42,1.47,'#86aca0');
+  for(const x of [-1.91,-.95,0,.95,1.91]) box(monitor,x,.22,.746,.068,.43,.076,'#546e5c');
+  box(monitor,0,.49,0,4.20,.14,1.77,'#3e7365').rotation.x=-.08;
+  const frontEdge=group(g,3.09,4.39,-.65);
+  frontEdge.rotation.z=.105;
+  box(frontEdge,0,-.16,0,5.42,.18,.16,timber);
+  for(const x of [-1.91,-.63,.67,1.93]) {
+    box(frontEdge,x,-.22,-1.76,.14,.24,3.78,'#a98057');
+  }
+  const chalkEave=group(g,-2.81,4.57,-2.40);
+  chalkEave.rotation.z=-.13;
+  box(chalkEave,0,-.16,-.01,6.99,.18,.18,'#785942');
+  for(const x of [-2.57,-1.30,0,1.30,2.57]) {
+    box(chalkEave,x,-.22,-.9,.14,.2,1.98,'#af835a');
+  }
+  for(const x of [-3.35,-.62]) lampShade(kit,g,x,-2.71,4.47,.32,.21);
   for(const [x,h,z] of [[-5.97,4.95,-2.50],[.53,4.12,-.76],[5.67,4.61,-.76]]) {
     box(g,x,h/2+.15,z,.18,h,.2,timber);
     beam(g,[x,h-.44,z],[x+.41,h-.03,z],.064,timber);

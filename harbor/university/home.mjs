@@ -55,7 +55,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f4e9">
 <title>${title} · Chenxu Wang</title><meta name="description" content="${intro}">
 <link rel="icon" href="${base}favicon.svg"><link rel="stylesheet" href="${base}assets/harbor/campus.css${revision}">
-</head><body data-lang="${lang}" data-base="${base}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
+</head><body data-lang="${lang}" data-base="${base}" data-asset-revision="${revision}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
   <a class="brand" href="./index.html" aria-label="${t('wcx12 home','wcx12 主页')}"><span class="atlas-mark" aria-hidden="true">${icon('map')}</span><b>wcx12</b><span class="brand-rule" aria-hidden="true"></span><span class="wordmark">Chenxu Wang</span></a>
@@ -74,7 +74,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <span class="map-edition"><span>${t('Places from memory · ','记忆里的地点 · ')}</span>${t('Imagined routes','路线自由绘制')}</span>
     </nav>
     <section class="stage" aria-label="${t('University Island travel map','大学岛出行地图')}">
-      <div class="scene" id="scene" role="region" tabindex="0" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to travel there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面前往，加减键缩放，Home 键查看全岛。')}"></div>
+      <div class="scene" id="scene" role="region" tabindex="0" style="background-image:url('${base}assets/harbor/university-view.webp${revision}')" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to travel there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面前往，加减键缩放，Home 键查看全岛。')}"></div>
       <div id="pins" class="pins"></div>
       <div class="map-tag"><span class="crosshair" aria-hidden="true"></span> ${t('Drag to explore','拖动地图探索')}<span class="context-hint">${t(' · Right-click to travel',' · 右键点路面前往')}</span></div>
       <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}"><option value="">${t('Choose a destination','选目的地')}</option>${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</select>

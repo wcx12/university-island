@@ -1,53 +1,136 @@
 import * as THREE from 'three';
 
-export function batchStatic(root, cellSize = 0) {
-  root.updateWorldMatrix(true,true);
-  const batches = new Map();
-  const meshes = [];
-  root.traverse((mesh) => {
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const mat = mesh.material;
-    const textured = !!mat.map;
-    // Local batches allow the driving camera to cull remote neighborhoods.
-    const region = cellSize ? [Math.floor(mesh.matrixWorld.elements[12]/cellSize),
-      Math.floor(mesh.matrixWorld.elements[14]/cellSize)].join('/') : '';
-    const key = textured ? mat.uuid : [region,mat.type,mat.transparent,mat.opacity,mat.depthWrite,mesh.castShadow,mesh.receiveShadow,mat.side].join('.');
-    if (!batches.has(key)) batches.set(key,{mat, textured, pieces:[], cast:mesh.castShadow, receive:mesh.receiveShadow});
-    batches.get(key).pieces.push(mesh);
-    meshes.push(mesh);
-  });
-  for (const {mat,textured,pieces,cast,receive} of batches.values()) {
-    const positions=[], normals=[], colors=[], uvs=[];
-    for (const piece of pieces) {
-      const src=piece.geometry;
-      const geo=src.index ? src.toNonIndexed() : src.clone();
-      geo.applyMatrix4(piece.matrixWorld);
-      if (!geo.attributes.normal) geo.computeVertexNormals();
-      const ps=geo.attributes.position, ns=geo.attributes.normal, ts=geo.attributes.uv, cs=geo.attributes.color;
-      const col=piece.material.color;
-      for(let i=0;i<ps.count;i++) {
-        positions.push(ps.getX(i),ps.getY(i),ps.getZ(i));
-        normals.push(ns.getX(i),ns.getY(i),ns.getZ(i));
-        if(textured) uvs.push(ts?.getX(i) ?? 0, ts?.getY(i) ?? 0);
-        else colors.push(col.r*(cs?.getX(i) ?? 1),col.g*(cs?.getY(i) ?? 1),col.b*(cs?.getZ(i) ?? 1));
-      }
-      geo.dispose();
-    }
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
-    const combined=mat.clone();
-    if(textured) geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-    else {
-      geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-      combined.color.set(0xffffff);
-      combined.vertexColors=true;
-    }
-    geometry.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geometry,combined);
-    mesh.castShadow=cast;
-    mesh.receiveShadow=receive;
-    root.add(mesh);
+// Only plain surface colours are baked into vertices. Glass, metal and cloth
+// can share a batch with other colours of the same finish.
+function surfaceKey(material) {
+  if (!material || !['MeshStandardMaterial','MeshBasicMaterial'].includes(material.type) ||
+      material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || material.clippingPlanes) return null;
+  // Additional texture sets may address other UV channels or need tangents.
+  if (Object.entries(material).some(([key,value])=>value?.isTexture && key!=='map')) return null;
+  if (material.map) return material.map.channel===0 ? material.uuid : null;
+  const settings=material.toJSON();
+  delete settings.uuid;
+  delete settings.name;
+  delete settings.color;
+  delete settings.vertexColors;
+  return JSON.stringify(settings);
+}
+
+function mergeBatch(root, pieces, inverseRoot) {
+  const first=pieces[0], material=first.material.clone();
+  const textured=Boolean(material.map), bakeColor=!textured || material.vertexColors;
+  let vertexCount=0, indexCount=0, needsIndex=false;
+  for (const part of pieces) {
+    const g=part.geometry;
+    vertexCount+=g.attributes.position.count;
+    indexCount+=g.index?.count ?? g.attributes.position.count;
+    needsIndex ||= !!g.index || part.mirrored;
   }
-  for(const mesh of meshes) mesh.removeFromParent();
+  const positions=new Float32Array(3*vertexCount), normals=new Int16Array(3*vertexCount);
+  const colors=bakeColor ? new Float32Array(3*vertexCount) : null;
+  const uvs=textured ? new Float32Array(2*vertexCount) : null;
+  const indices=needsIndex ? (vertexCount<=65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount)) : null;
+  const worldToBatch=new THREE.Matrix4(), normalMatrix=new THREE.Matrix3(), v=new THREE.Vector3();
+  let offset=0, nextIndex=0;
+  for (const {mesh,geometry,mirrored} of pieces) {
+    const {position,normal,color,uv}=geometry.attributes;
+    const tint=mesh.material.color;
+    worldToBatch.multiplyMatrices(inverseRoot,mesh.matrixWorld);
+    normalMatrix.getNormalMatrix(worldToBatch);
+    for (let i=0;i<position.count;i++) {
+      const dst=(offset+i)*3;
+      v.fromBufferAttribute(position,i).applyMatrix4(worldToBatch).toArray(positions,dst);
+      // Unit normals are bounded. Signed, normalized shorts keep their error
+      // below one part in 32,767 and halve their vertex-buffer bandwidth.
+      v.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix).multiplyScalar(32767).round().toArray(normals,dst);
+      if (colors) {
+        colors[dst]=tint.r*(color?.getX(i) ?? 1);
+        colors[dst+1]=tint.g*(color?.getY(i) ?? 1);
+        colors[dst+2]=tint.b*(color?.getZ(i) ?? 1);
+      }
+      if (uvs && uv) {
+        uvs[(offset+i)*2]=uv.getX(i);
+        uvs[(offset+i)*2+1]=uv.getY(i);
+      }
+    }
+    if (indices) {
+      const index=geometry.index, count=index?.count ?? position.count;
+      for (let i=0;i<count;i++) indices[nextIndex+i]=offset+(index ? index.getX(i) : i);
+      // WebGL flips the front face for a mirrored mesh. Preserve that winding
+      // when its reflection is baked into the positions of a non-mirrored batch.
+      if (mirrored) for (let i=nextIndex;i<nextIndex+count;i+=3) {
+        const old=indices[i+1]; indices[i+1]=indices[i+2]; indices[i+2]=old;
+      }
+      nextIndex+=count;
+    }
+    offset+=position.count;
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
+  if (uvs) geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  if (colors) {
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    material.color.set(0xffffff);
+    material.vertexColors=true;
+  }
+  if (indices) geometry.setIndex(new THREE.BufferAttribute(indices,1));
+  geometry.computeBoundingSphere();
+  const joined=new THREE.Mesh(geometry,material);
+  joined.castShadow=first.mesh.castShadow;
+  joined.receiveShadow=first.mesh.receiveShadow;
+  joined.renderOrder=first.mesh.renderOrder;
+  joined.layers.mask=first.mesh.layers.mask;
+  joined.frustumCulled=first.mesh.frustumCulled;
+  for (const {mesh} of pieces) mesh.removeFromParent();
+  root.add(joined);
+}
+
+export function batchStatic(root, cellSize=0) {
+  root.updateWorldMatrix(true,true);
+  const inverseRoot=root.matrixWorld.clone().invert(), rootMirrored=root.matrixWorld.determinant()<0;
+  const batches=new Map(), surfaces=new Map(), finishIds=new Map(), normalFallback=new Map();
+  const center=new THREE.Vector3();
+  function cellFor(mesh,geometry) {
+    if (!cellSize) return '';
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const bounds=geometry.boundingSphere;
+    if (bounds.radius*mesh.matrixWorld.getMaxScaleOnAxis()>cellSize) return 'wide';
+    center.copy(bounds.center).applyMatrix4(mesh.matrixWorld);
+    return Math.floor(center.x/cellSize)+'/'+Math.floor(center.z/cellSize);
+  }
+  function collect(mesh) {
+    if (!mesh.isMesh) {
+      if (mesh.visible) mesh.children.forEach(collect);
+      return;
+    }
+    const mat=mesh.material, source=mesh.geometry;
+    if (mesh.type!=='Mesh' || mesh.isInstancedMesh || mesh.isBatchedMesh ||
+        !mesh.visible || mesh.children.length || Array.isArray(mat) ||
+        !mat.visible || !source.attributes.position || source.attributes.color?.itemSize===4 ||
+        Object.keys(source.morphAttributes).length || source.drawRange.start!==0 ||
+        source.drawRange.count!==Infinity || mesh.customDepthMaterial || mesh.customDistanceMaterial) return;
+    if (!surfaces.has(mat)) surfaces.set(mat,surfaceKey(mat));
+    const finish=surfaces.get(mat);
+    if (finish===null) return;
+    let geometry=source;
+    if (!source.attributes.normal) {
+      // For an unlit primitive without supplied normals, keep the flat triangle
+      // normals of the supplied faces; the source may be shared by other rigs.
+      if (!normalFallback.has(source)) {
+        const copy=source.index ? source.toNonIndexed() : source.clone();
+        copy.computeVertexNormals();
+        normalFallback.set(source,copy);
+      }
+      geometry=normalFallback.get(source);
+    }
+    if (!finishIds.has(finish)) finishIds.set(finish,finishIds.size);
+    const key=[finishIds.get(finish),cellFor(mesh,geometry),mesh.castShadow,mesh.receiveShadow,
+      mesh.renderOrder,mesh.layers.mask,mesh.frustumCulled].join('|');
+    if (!batches.has(key)) batches.set(key,[]);
+    batches.get(key).push({mesh,material:mat,geometry,mirrored:(mesh.matrixWorld.determinant()<0)!==rootMirrored});
+  }
+  root.children.forEach(collect);
+  for (const pieces of batches.values()) mergeBatch(root,pieces,inverseRoot);
+  for (const temporary of normalFallback.values()) temporary.dispose();
 }

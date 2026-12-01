@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {batchStatic} from '../batch.js';
 import {createHeroRig} from './hero-rig.js';
+import {createHeroDetail} from './hero-detail.js';
 
 // The canvas top folds down over the boot. Both seats and the driver's upper
 // body stay visible from the map's overhead camera and through the windshield.
@@ -195,6 +196,7 @@ export function createHeroCockpit(chassis) {
   chassis.add(cabin, windowPane, wheel, speedNeedle, driver.root);
   let elapsed = 0;
   return {
+    updateDetail:createHeroDetail(driver,'drive'),
     firstPersonHead:driver.head,
     getEyePosition:driver.getEyePosition,
     pose(steering, dt = 0, speed = 0) {

@@ -3,18 +3,18 @@
 const clues = [
   {
     id: 'library',
-    en: 'Look for a red-brick porch beside a row of green-framed arched windows.',
-    zh: '留意红砖门廊，以及一排镶着青绿窗框的拱窗。',
+    en: 'Look through the pale stone arches in the brick wall. There are bookshelves and a yellow reading lamp behind the glass.',
+    zh: '沿着红砖墙找一排浅色石拱窗。透过玻璃，能看见书架和一盏黄灯罩的台灯。',
   },
   {
     id: 'grill',
-    en: 'Look for a flame-shaped sign against dark red eaves.',
-    zh: '找找橙红色的火焰招牌，以及它后面的红色屋檐。',
+    en: 'Look for a two-tone flame on a post. Two short chimneys rise from the roof beside it.',
+    zh: '找找柱子顶上的双色火焰。它旁边的屋顶上，竖着两根短烟囱。',
   },
   {
     id: 'center',
-    en: 'Look for a graph on a blackboard and three figures around a table.',
-    zh: '看看哪里有画着点和连线的黑板，以及围桌而坐的三个人。',
+    en: 'Six lettered points form a graph on a green chalkboard. Three people sit around the table beneath it.',
+    zh: '绿黑板上，六个标了字母的点连成一幅图。板前的圆桌旁坐着三个人。',
   },
 ];
 
@@ -67,7 +67,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   const title = t('Photo hunt', '看图找地点');
   const assetRoot = document.body.dataset.base + 'assets/harbor/photo-hunt/';
   const rounds = clues.map(clue => ({ ...clue, stop: stops.find(stop => stop.id === clue.id) }));
-  const url = clue => assetRoot + clue.id + '.webp';
+  const url = clue => assetRoot + clue.id + '.webp' + (document.body.dataset.assetRevision || '');
   const description = clue => t('Island reference photograph. ', '岛上的线索照片。') + clue[lang];
   let order = rounds;
   let index = 0;

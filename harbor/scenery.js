@@ -79,19 +79,24 @@ export function addScenery(kit) {
 
   function tree(x,z,y,h,kind) {
     if(y < .08) shadow(root,x+.14,z+.10,h*.23,h*.17);
-    cylinder(root,x,y+h*.25,z,h*.042,h*.065,h*.5,wood,7);
+    if (!kit.addTree) cylinder(root,x,y+h*.25,z,h*.042,h*.065,h*.5,wood,7);
     if(kind==='pine') {
       const angle=random()*Math.PI;
-      for(const [level,rx,ht,color] of [[.54,.30,.68,0],[.77,.22,.58,1],[.96,.14,.39,2]]) {
+      if (kit.addTree) kit.addTree(x,y,z,h,kind,angle);
+      else for(const [level,rx,ht,color] of [[.54,.30,.68,0],[.77,.22,.58,1],[.96,.14,.39,2]]) {
         const crown=cylinder(root,x,y+h*level,z,0,h*rx,h*ht,palette.pine[color],7);
         crown.rotation.y=angle+.2*color;
       }
     } else {
       const shades=palette[kind];
+      let rotation=0;
       for(const [a,dy,s] of [[.12,.57,.82],[2.15,.66,.87],[4.4,.72,.84],[1.85,.92,.67]]) {
         const px=x+Math.cos(a)*h*(dy>.9?.03:.15), pz=z+Math.sin(a)*h*(dy>.9?.03:.15);
-        stone(px,y+h*dy,pz,h*s*.31,h*s*.40,h*s*.33,shades[Math.floor(random()*3)]);
+        const tone=shades[Math.floor(random()*3)], angle=random()*6;
+        rotation+=Math.sin(angle+a);
+        if (!kit.addTree) stone(px,y+h*dy,pz,h*s*.31,h*s*.40,h*s*.33,tone,angle);
       }
+      if (kit.addTree) kit.addTree(x,y,z,h,kind,rotation);
     }
     if(y<.1) block(x,z,h*.13,h*.13);
   }

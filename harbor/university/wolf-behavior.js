@@ -6,7 +6,7 @@ const gap = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 // Short trips use pedestrian clearance; longer ones take the same roads and bridges as the player.
-export function createWolfBehavior({model, appearance, stops, geography, obstacles, random = Math.random}) {
+export function createWolfBehavior({model, appearance, stops, geography, obstacles, heightAt, random = Math.random}) {
   const root = model.root;
   const position = root.position;
   const base = stops.find(s => s.id === appearance.stopId);
@@ -52,9 +52,11 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   let practice=null, bumpPose=null;
   const terrace = {home:.18, library:.37, center:.325, grill:.22}[appearance.stopId] ?? .13;
   function groundAt(x,z) {
+    if (heightAt) return heightAt(x,z) - (model.soleHeight ?? 0);
     const distance=Math.hypot(x-appearance.x,z-appearance.z);
     return .112 + (terrace-.019-.112)*clamp(1-distance/3,0,1);
   }
+  if (heightAt) position.y=groundAt(position.x,position.z);
   const observer = createWolfObserver({root,obstacles,canWalkAt,clearLine,groundAt,face});
   function busyWithScene() { return Boolean(practice || bumpTarget.active || dining || leavingSeat); }
   function startWatching(player) {

@@ -5,6 +5,8 @@ import { addScenicSites } from './scenic.js';
 import { addScenery } from './scenery.js';
 import { stops } from './content.js';
 import * as coastGeography from './geography.js';
+import { createGroundSurfaces } from './university/ground-surfaces.js';
+import { createCoastalWater } from './university/coastal-water.js';
 export { roads, landContours, canDriveOnLand, isLand, scenicStops } from './geography.js';
 
 export function buildWorld(scene) {
@@ -19,6 +21,35 @@ function seededRandom(seed) {
   };
 }
 
+// Two splines can meet at a bend. Give both road ends the same cross section,
+// or their separately squared-off corners leave a triangular hole in the bend.
+function roadJoins(routes) {
+  const ends=new Map(), tangents=new Map();
+  for (const {points,kind} of routes) {
+    for (const i of [0,points.length-1]) {
+      const p=points[i], inner=points[i===0?1:i-1];
+      const dx=inner[0]-p[0], dz=inner[1]-p[1], length=Math.hypot(dx,dz);
+      if (!length) continue;
+      const key=p[0].toFixed(3)+'/'+p[1].toFixed(3);
+      if (!ends.has(key)) ends.set(key,[]);
+      ends.get(key).push({points,kind,i,dx:dx/length,dz:dz/length});
+    }
+  }
+  for (const meeting of ends.values()) {
+    if (meeting.length!==2) continue;
+    const [a,b]=meeting, dot=a.dx*b.dx+a.dz*b.dz;
+    if (a.kind!==b.kind || dot>-.35) continue;
+    // Dividing by 1-dot is the miter correction for the road's outer edge.
+    const x=(a.dx-b.dx)/(1-dot), z=(a.dz-b.dz)/(1-dot);
+    for (const end of meeting) {
+      const sign=(end===a?1:-1)*(end.i===0?1:-1);
+      if (!tangents.has(end.points)) tangents.set(end.points,new Map());
+      tangents.get(end.points).set(end.i,[x*sign,z*sign]);
+    }
+  }
+  return tangents;
+}
+
 export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery, addScenicSites, campus = false, ground }) {
   const { routes, bridges, landContours, canDriveOnLand, isLand, roadDistance, lookouts, hills } = geography;
   const root=new THREE.Group();
@@ -27,6 +58,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   const obstacles=[];
   const random=seededRandom(17134);
   const materials=new Map();
+  const surfaces=campus ? createGroundSurfaces() : null;
   const unitCube=new THREE.BoxGeometry(1,1,1);
   const stones=new THREE.DodecahedronGeometry(1,0);
   const cylinders=new Map();
@@ -99,9 +131,11 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     m.rotation.y=angle; m.scale.set(w,h,d);return m;
   }
 
-  const sea=meshPart(root,new THREE.PlaneGeometry(1500,1500),
-    new THREE.MeshBasicMaterial({color:'#83c8bc'}),0,-2.64,0);
-  sea.rotation.x=-Math.PI/2; sea.castShadow=sea.receiveShadow=false;
+  if (!campus) {
+    const sea=meshPart(root,new THREE.PlaneGeometry(1500,1500),
+      new THREE.MeshBasicMaterial({color:'#83c8bc'}),0,-2.64,0);
+    sea.rotation.x=-Math.PI/2; sea.castShadow=sea.receiveShadow=false;
+  }
 
   // Offset along the local shore normal: even deep inlets retain a narrow
   // beach, without shifting the coves as a scaled polygon would.
@@ -125,21 +159,38 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   }
   function coast(contour,index) {
     const bands=[[1.6,-2.8],[1.13,-1.84],[.86,-1.56],[.48,-.74],[.21,-.52],[0,-.03]];
-    const layers=['#a99787','#ead1a9','#ceaa87','#e8c59a','#e8cb9f'];
+    const layers=campus ? ['#a1927b','#c3ad87','#c0a07f','#d7bd97','#d9be94']
+      : ['#a99787','#ead1a9','#ceaa87','#e8c59a','#e8cb9f'];
+    // Tilt the exposed beds along each headland, tapering to the surveyed
+    // beach at the top. Adjacent faces use the same height at shared corners.
+    const beds=contour.map(([x,z])=>.21*Math.sin(.099*x+.061*z)+.095*Math.sin(.22*z-.21*x));
+    const weight=[0, .91, .98, .72, .63, 0];
+    const bedY=(band,j)=>bands[band][1]+(campus?beds[j]*weight[band]:0);
     for(let i=1;i<bands.length;i++) {
       const lo=offsetCoast(contour,bands[i-1][0]), hi=offsetCoast(contour,bands[i][0]);
-      const vertices=[],indices=[];
+      const vertices=[],indices=[],colours=[];
       for(let j=0;j<lo.length;j++) {
         const next=(j+1)%lo.length,k=vertices.length/3;
-        vertices.push(lo[j][0],bands[i-1][1],lo[j][1],hi[j][0],bands[i][1],hi[j][1],
-          lo[next][0],bands[i-1][1],lo[next][1],hi[next][0],bands[i][1],hi[next][1]);
+        vertices.push(lo[j][0],bedY(i-1,j),lo[j][1],hi[j][0],bedY(i,j),hi[j][1],
+          lo[next][0],bedY(i-1,next),lo[next][1],hi[next][0],bedY(i,next),hi[next][1]);
         indices.push(k,k+1,k+2,k+2,k+1,k+3);
+        if (campus) for (const corner of [j,next]) {
+          const [x,z]=contour[corner];
+          const warm=.97+.07*Math.sin(x*.19+z*.22+i*.3)+.05*Math.sin(z*.33-x*.052);
+          colours.push(warm*.89,warm*.90,warm*.91,warm,warm*.99,warm*.98);
+        }
       }
       const face=stripMesh(vertices,indices,layers[i-1],true);
       face.material.side=THREE.DoubleSide;
+      if (campus) {
+        face.material=face.material.clone();
+        face.material.vertexColors=true;
+        face.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+      }
     }
-    groundPolygon(root,contour,-.024,'#e0c79d');
-    groundPolygon(root,offsetCoast(contour,-1.25),-.013,(campus ? '#a9bf86' : ['#adc285','#c4c797','#c0b491','#bacb8b'][index%4]));
+    groundPolygon(root,contour,-.024,surfaces?.sand ?? '#e0c79d');
+    groundPolygon(root,offsetCoast(contour,-1.25),-.013,surfaces?.lawn ?? ['#adc285','#c4c797','#c0b491','#bacb8b'][index%4]);
+    if (campus) return;
     const waterline=offsetCoast(contour,2.35);
     for(let i=0;i<waterline.length;i+=2) {
       const [x,z]=waterline[i], [nx,nz]=waterline[(i+1)%waterline.length];
@@ -150,35 +201,54 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   }
   landContours.forEach(coast);
 
+  const joins=campus ? roadJoins(routes) : new Map();
   function ribbon(points,width,y,color) {
-    const vertices=[],indices=[];
+    const vertices=[],indices=[],uv=[];
+    const tangent=joins.get(points);
+    let length=0;
     points.forEach(([x,z],i)=>{
       const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
       const dx=next[0]-prev[0], dz=next[1]-prev[1], len=Math.hypot(dx,dz)||1;
-      const ox=-dz/len*width*.5, oz=dx/len*width*.5;
+      const joint=tangent?.get(i);
+      const ox=-(joint ? joint[1] : dz/len)*width*.5, oz=(joint ? joint[0] : dx/len)*width*.5;
       vertices.push(x+ox,y,z+oz,x-ox,y,z-oz);
+      if (color?.map) {
+        length+=Math.hypot(x-prev[0],z-prev[1]);
+        if (color===surfaces.curb) uv.push(0,length,width,length);
+        else uv.push(x+ox,-z-oz,x-ox,-z+oz);
+      }
       if(i) {const k=2*i; indices.push(k-2,k,k-1,k-1,k,k+1);}
     });
     const mesh=stripMesh(vertices,indices,color);
+    if (uv.length) mesh.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     mesh.material.side=THREE.DoubleSide;
     ground?.add(mesh);
   }
-  const paved=campus ? '#778783' : '#687e78', gravel='#cda67b', cream='#efe0b0';
+  const paved=surfaces?.asphalt ?? '#687e78', gravel=surfaces?.gravel ?? '#cda67b', cream='#efe0b0';
+  const grate=campus ? new THREE.PlaneGeometry(.30,.74) : null;
   for(const [i,route] of routes.entries()) {
     const {points,width,kind}=route, isPaved=kind==='paved';
-    ribbon(points,width+(isPaved?.56:.4),.020+i*.00011,isPaved?'#dbc9aa':'#b29676');
+    ribbon(points,width+(isPaved?.56:.4),.020+i*.00011,isPaved?(surfaces?.curb ?? '#dbc9aa'):(surfaces?.dirtEdge ?? '#b29676'));
     ribbon(points,width,isPaved?.055+i*.00012:.041+i*.00013,isPaved?paved:gravel);
-    let distance=0;
+    let distance=0, sinceDrain=12;
     for(let j=1;j<points.length;j++) {
       const [x,z]=points[j-1], [nx,nz]=points[j];
       const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);
+      sinceDrain+=len;
+      if (campus && isPaved && sinceDrain>23 && stops.some(s=>Math.hypot(s.x-x,s.z-z)<21)) {
+        const side=(i%2?1:-1)*(width*.5-.19);
+        const drain=meshPart(root,grate,surfaces.drain,x-side*dz/len,.067+i*.00012,z+side*dx/len);
+        drain.rotation.set(-Math.PI/2,0,Math.atan2(dx,dz));
+        drain.castShadow=false;
+        sinceDrain=0;
+      }
       distance+=len;
       if(distance<(isPaved?3.28:3.05)) continue;
       distance=0;
       if(isPaved) {
         const mark=box(root,(x+nx)/2,.081,(z+nz)/2,1.24,.013,.12,cream,-Math.atan2(dz,dx));
         mark.castShadow=false;
-      } else {
+      } else if (!campus) {
         const offset=(j%2?-.92:.92);
         const mark=box(root,x-offset*dz/len,.065,z+offset*dx/len,.64,.009,.105,
           '#b79570',-Math.atan2(dz,dx)+.14); mark.castShadow=false;
@@ -221,7 +291,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     if (stops[i].apron === false) return;
     const r=campus ? 8.8 : 7.3, back=z-(campus ? 5.5 : 4.7),front=z+4.7;
     groundPolygon(root,[[x-r+1,back],[x+r-2,back-.7],[x+r,back+1],[x+r,front-1],[x+r-1,front],
-      [x-r+.75,front],[x-r,front-.6],[x-r,back+1]],.002,apronColors[i%apronColors.length]);
+      [x-r+.75,front],[x-r,front-.6],[x-r,back+1]],.002,surfaces?.pavers(apronColors[i%apronColors.length]) ?? apronColors[i%apronColors.length]);
   });
 
   function isClear(x,z,r=1) {
@@ -233,9 +303,9 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   const animateScenery=addScenery({root,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,
     obstacles,isLand,isClear,landContours,lookouts,hills,roadDistance,routes});
   // Low crests in the outer water avoid overloading the coast with an even grid.
-  const ripple=new THREE.MeshBasicMaterial({color:'#a6dacf'});
-  for(let j=0;j<(campus ? 680 : 460);j++) {
-    const x=(random()-.5)*(campus ? 510 : 330),z=(random()-.5)*(campus ? 330 : 214);
+  const ripple=campus ? null : new THREE.MeshBasicMaterial({color:'#a6dacf'});
+  for(let j=0;!campus && j<460;j++) {
+    const x=(random()-.5)*330,z=(random()-.5)*214;
     if(isLand(x,z)) continue;
     for(let k=0;k<2;k++){
       const line=box(root,x+k*.86,-2.58,z+k*.30,.76+random()*1.4,.01,.077,ripple,-.16);
@@ -243,10 +313,12 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     }
   }
   batchStatic(root,campus ? 64 : 0);
+  const updateWater=campus ? createCoastalWater(scene,landContours) : null;
   const landmarks=addLandmarks(scene), scenic=addScenicSites?.(scene);
   return {
     obstacles:[...obstacles,...landmarks.obstacles,...(scenic?.obstacles ?? [])],
     animate(elapsed,dt) {
+      updateWater?.(elapsed);
       landmarks.animate(elapsed,dt);
       scenic?.animate(elapsed,dt);
       animateScenery(elapsed);
