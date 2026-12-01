@@ -255,6 +255,10 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
     const pass=gesture==='pass' ? smooth(localTime,0,.26) : 0;
     const ballY=dribble ? radius+.79*arc : 1.108+body.position.y+.08*pass;
     ball.position.set(dribble?.410:.300-.09*pass,ballY,dribble?.238:.079+.37*pass);
+    const tuck=gesture==='tuck' ? reduced?1:smooth(localTime,0,.48) : 0;
+    if (gesture==='tuck') {
+      ball.position.set(mix(.21,-.268,tuck),mix(1.188,1.119,tuck)+body.position.y,mix(.449,.147,tuck));
+    }
     if (dribble && catchTime<.28) {
       catchTime+=dt;
       ball.position.lerp(catchPoint,1-smooth(catchTime,0,.28));
@@ -278,10 +282,21 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
       }
       return;
     }
-    wrist.set(-.318+.044*lift,.945+.802*lift,.040+.194*lift+.17*Math.cos(stride)*gait*(1-lift));
-    palm.set(.05+.66*lift,-1+1.86*lift,.07-.17*lift);
+    if (gesture==='tuck') {
+      wrist.set(mix(-.318,-.368,tuck),mix(.945,1.018,tuck),mix(.040,.207,tuck));
+      palm.set(.72,.45,.36);
+    } else {
+      wrist.set(-.318+.044*lift,.945+.802*lift,.040+.194*lift+.17*Math.cos(stride)*gait*(1-lift));
+      palm.set(.05+.66*lift,-1+1.86*lift,.07-.17*lift);
+    }
     pole.set(-1,.11,-.24+1.22*lift); poseArm(arms[0],wrist,palm,pole);
-    if(dribble){
+    if (state.palmTap) {
+      // Solve against the student's animated hand in world space. The visitor
+      // may be anywhere along the wing while calling for the final pass.
+      wrist.copy(state.palmTap); body.worldToLocal(wrist);
+      palm.set(-.14,.22,.96).normalize();
+      wrist.addScaledVector(palm,-.074);
+    } else if(dribble){
       const reach=1-smooth(arc,.11,.94);
       wrist.set(.406,1.167-.225*reach,.204+.039*reach);
       palm.set(-.12,-.66,.80);

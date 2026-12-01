@@ -50,6 +50,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   let pause = 3 + random()*2, speed = 0, playerGap = Infinity;
   let dining = null, leavingSeat = false;
   let practice=null, bumpPose=null;
+  let greeting=false;
   const terrace = {home:.18, library:.37, center:.325, grill:.22}[appearance.stopId] ?? .13;
   function groundAt(x,z) {
     if (heightAt) return heightAt(x,z) - (model.soleHeight ?? 0);
@@ -59,10 +60,22 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   if (heightAt) position.y=groundAt(position.x,position.z);
   const observer = createWolfObserver({root,obstacles,canWalkAt,clearLine,groundAt,face});
   function busyWithScene() { return Boolean(practice || bumpTarget.active || dining || leavingSeat); }
+  function canGreet() { return !observer.active && !busyWithScene() && !following; }
+  function beginGreeting() {
+    if (!canGreet()) return false;
+    greeting=true;
+    gesture='greet'; gestureTime=0;
+    return true;
+  }
+  function endGreeting() {
+    if (!greeting) return;
+    greeting=false; gesture='look'; gestureTime=0;
+  }
   function startWatching(player) {
     if (observer.active) return true;
     const occupied = busyWithScene();
     if (!observer.start(player,occupied)) return false;
+    endGreeting();
     if (!occupied) { clearPath(); trail = []; }
     return true;
   }
@@ -82,6 +95,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     id:'wolf',radius:.31,returnToSpot:false,groundAt,
     available:()=>!dining && !leavingSeat,
     begin() {
+      endGreeting();
       practice=null; clearPath(); trail=[]; speed=0;
       gesture='look'; gestureTime=0;
     },
@@ -93,6 +107,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
   function armBumperGame(x,z,yaw=0) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(yaw) ||
       bumpTarget.active || !canWalkAt(x,z)) return false;
+    endGreeting();
     if (!practice) {
       // If practice takes him away from dinner, resume at the public end
       // of the aisle when it closes. A normal road route cannot start on the stool.
@@ -182,6 +197,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     idleGesture();
   }
   function setFollowing(value) {
+    endGreeting();
     practice=null;
     leaveTable();
     following = !!value;
@@ -192,6 +208,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     return following;
   }
   function requestMeeting() {
+    endGreeting();
     practice=null;
     const stop = closestStop().stop;
     leaveTable();
@@ -243,6 +260,15 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     playerGap = gap(p,you);
     if (paused || dt <= 0) return;
     dt = Math.min(dt,.15);
+    if (greeting) {
+      if (active && player.mode==='walk' && playerGap<=3.6) {
+        face(you[0]-p[0],you[1]-p[1],dt);
+        gestureTime+=dt;
+        model.animate(elapsed,dt,{speed:0,gesture,gestureTime,reducedMotion});
+        return;
+      }
+      endGreeting();
+    }
     if (bumpTarget.active || practice) {
       if (practice && active && playerGap>18) {
         cancelBumperGame();
@@ -337,7 +363,8 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
       diningPose:dining?.phase === 'walking' ? null : dining?.phase, diningTime:dining?.time || 0});
   }
   return {position, update, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
-    bumpTarget, armBumperGame, cancelBumperGame,
+    bumpTarget, armBumperGame, cancelBumperGame, beginGreeting, endGreeting, canGreet,
+    get greeting() { return greeting; },
     startWatching, stopWatching, getEyePosition:model.getEyePosition, observerRoot:root,
     get watching() { return observer.active; },
     get diningState() { return dining?.phase || null; },

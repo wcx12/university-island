@@ -16,6 +16,8 @@ export function createDriveActivities({
   const mouse = createMouseDriver(car, world.obstacles);
   const position = () => [car.root.position.x, car.root.position.z];
   const parking = stop => [stop.parkX, stop.parkZ];
+  const goalFor = stop => stop.field && car.mode==='walk' ? [stop.x,stop.z] : parking(stop);
+  const routePlanner = stop => stop.field && car.mode==='walk' ? footpaths : roads;
   const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
   let destination = null, route = null, mousePoint = null;
   let trip = null, arrivalTime = 0;
@@ -70,10 +72,10 @@ export function createDriveActivities({
   function select(stop) {
     stopMouse();
     destination = stop;
-    trip = {id:stop.id};
+    trip = {id:stop.id,field:stop.field};
     stage.dataset.routeTo=stop.id;
     arrow.hide();
-    route = roads.plan(position(),parking(stop));
+    route = routePlanner(stop).plan(position(),goalFor(stop));
     routeIndex = 0;
     nextPlan = 1;
     lastUpdate = 1;
@@ -84,6 +86,7 @@ export function createDriveActivities({
   function update(dt) {
     if (lastMode !== car.mode) {
       lastMode = car.mode;
+      if (trip?.field) { route=null; nextPlan=0; }
       if (mouse.active && mousePoint) moveTo(mousePoint);
     }
     if (lastMouseStatus !== mouse.status) {
@@ -104,14 +107,15 @@ export function createDriveActivities({
     lastUpdate += dt;
     if (lastUpdate < .15) return;
     lastUpdate = 0;
-    const here = position(), goal = parking(destination);
-    if (gap(here,goal) < 4.4) {
+    const here = position(), goal = goalFor(destination);
+    const reach = destination.field && car.mode==='walk' ? destination.radius : 4.4;
+    if (gap(here,goal) < reach) {
       arrive();
       return;
     }
     let progress = route && locateOnRoute(route,here);
     if ((!progress || progress.offset > 5) && nextPlan <= 0) {
-      route = roads.plan(here,goal);
+      route = routePlanner(destination).plan(here,goal);
       progress = route && locateOnRoute(route,here);
       nextPlan = 1.2;
     }
@@ -221,6 +225,13 @@ export function createDriveActivities({
   }
   const ticket = createPocketTicket({stage, lang, activities:{openHash}});
   return {
+    guideToStation(site) {
+      const road = roads.nearestRoad([site.x,site.z]);
+      if (!road) return false;
+      select({id:site.id,field:site.id,x:site.x,z:site.z,radius:site.radius,
+        parkX:road[0],parkZ:road[1],[lang]:{name:site.title||site.label}});
+      return true;
+    },
     planFootpath:footpaths.plan,
     addPanelActions(stop,body) {
       guide.addPanelAction(stop,body);

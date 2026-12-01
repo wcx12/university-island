@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -45,7 +45,10 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     getBoard:() => field?.getSunBoard() ?? null});
   const elevenResident = createElevenResident?.({...encounterOptions, goToEleven:startAtEleven});
   const heroView = createHeroView?.({...encounterOptions, getRenderer:() => car && renderer});
-  function talking() { return resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
+  const evening=createEveningState?.();
+  const journal=createEveningJournal?.({lang,evening,canPlay:()=>Boolean(car && field),
+    goTo:guideEvening,beginWalk:startAfterClass});
+  function talking() { return journal?.isOpen() || resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
   let context, oscillator, gain;
   let sound = false;
   function driveLabel(atHome) {
@@ -145,6 +148,38 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     changeTransport('car');
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
+  function startAfterClass() {
+    const saved=evening.start();
+    if (!car || !field) { journal.open('teaching'); return; }
+    journal.close();
+    if (driving && saved.checkpoint) return;
+    startAt(stops.find(stop=>stop.id==='teaching'));
+    changeTransport('walk');
+    const desk=field.station('teaching-evening-draft');
+    const point=saved.checkpoint;
+    if (point && car.canWalkAt(point[0],point[1])) car.reset(...point);
+    else if (desk && car.canWalkAt(desk.x,desk.z)) {
+      car.reset(desk.x,desk.z,Math.PI/2);
+      field.chooseStation(desk.id);
+    }
+  }
+  function guideEvening(id) {
+    if (!car || !field) { journal.open(id); return; }
+    if (!evening.get().active && id!=='graduation') evening.start();
+    if (panel.open) panel.close();
+    if (id==='wolf') { resident.goMeet(); return; }
+    const ids={
+      teaching:'teaching-evening-draft',center:'center-evening-discussion',library:'library-recommend',
+      gate:'evening-gate',print:'evening-print',canteen:'evening-canteen','north-lake':'evening-lake-bench',
+      home:'home-evening-door',graduation:'home-evening-case',sun:'center-nine-gates',eleven:'eleven-court',
+      fish:'fish-order',grill:'grill-host',
+    };
+    const site=field.station(ids[id]) || (id==='graduation' && field.station(ids.home));
+    if (!site) return;
+    activities.reset(); field.chooseStation(site.id);
+    activities.guideToStation(site);
+    stage.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function startAtSunTable(mode='play') {
     if (panel.open) panel.close();
     if (!car || !field) { tableResident?.open(); return; }
@@ -207,7 +242,12 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   });
   function readHash() {
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
-    if (location.hash === '#first-person' && campus) selectCamera('first',true);
+    if (location.hash==='#after-class' && journal) {
+      if (!evening.get().active && evening.get().deskItem) journal.open();
+      else startAfterClass();
+    }
+    else if (location.hash==='#evening-journal' && journal) journal.open();
+    else if (location.hash === '#first-person' && campus) selectCamera('first',true);
     else if (location.hash === '#second-person' && campus) selectCamera('second',true);
     else if (location.hash === '#bumper-ride' && campus) startBumperRide();
     else if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
@@ -253,6 +293,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       });
     });
     window.addEventListener('hashchange', event => {
+      if (journal?.isOpen() && !['#evening-journal','#after-class'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
@@ -421,6 +462,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   }
 
   function fallback() {
+    const interruptedEvening=driving && evening?.get().active;
     if (cameraPreference!=='third') selectCamera('third');
     firstLook?.dispose();
     firstLook=firstView=eyeView=observer=null;
@@ -435,6 +477,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     stage.classList.remove('driving','at-sun-table','table-side'); stage.classList.add('static-mode');
     $('.drive-hud').hidden = $('.touch').hidden = $('.scene-tools').hidden = $('#enter-stop').hidden = true;
     car = null; driving = false; clearInput();
+    if (journal?.isOpen() || (interruptedEvening && !document.querySelector('dialog[open]'))) journal.open();
     resident?.setNearby(null);
     $('#drive').textContent = t('Explore destinations ↓','浏览岛上目的地 ↓');
     $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };
@@ -497,7 +540,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     }
     const drawScene=()=>renderer.render(scene,activeCamera);
     function renderScene() {
-      world.setEyeLevelSky?.(activeCamera.isPerspectiveCamera ? activeCamera.position : null);
+      world.setEyeLevelSky?.(activeCamera.isPerspectiveCamera ? activeCamera.position : null,evening?.get().active);
       if (activeCamera===firstView?.camera) { firstView.render(drawScene); return; }
       if (activeCamera!==eyeView?.camera) { drawScene(); return; }
       // Exclude the observer's own glasses and hair only for this draw, so
@@ -589,7 +632,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
       clearInput,
     });
-    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,
+    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     bumperRide=createBumperRide?.({stage,lang,geography,world,scene,field,traveler:car,replay:startBumperRide});
     const tableCard=stage.querySelector('.field-card');
@@ -700,7 +743,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
             controls.left=keys.has('KeyA'); controls.right=keys.has('KeyD');
           }
           if (yaw || pitch) firstLook.turn(Math.sign(yaw)*dt*1.95,pitch*dt*1.35);
-          if (car.mode==='walk' && controls.travelHeading===undefined) {
+          if (car.mode==='walk' && !car.isSeated && controls.travelHeading===undefined) {
             // Transfer the gaze to the walker's body exactly once. Subsequent
             // forward, reverse and side steps all share that world heading.
             controls.turningHead=Math.abs(firstLook.angles.yaw)>.00001;
@@ -749,7 +792,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       field?.project(activeCamera,w,h);
       if (!reduced.matches) world.animate(elapsed,dt);
       car.updateDetail?.(activeCamera,h);
-      updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time);
+      updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time,evening?.get().active);
       renderScene();
       for (const pin of pins) {
         projected.copy(pin.position).project(activeCamera);

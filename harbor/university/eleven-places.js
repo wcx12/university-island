@@ -38,7 +38,7 @@ export function elevenPlaceObstacles() {
 
 // Each venue is batched before placement so its meshes can be culled independently.
 // The tray gets its own batch so every skewer moves along with the plate.
-function createKit() {
+export function createVenueKit() {
   const colors=new Map(), geometries=new Set(), signMats=[], textures=[];
   const cube=new THREE.BoxGeometry(), up=new THREE.Vector3(0,1,0), along=new THREE.Vector3();
   const cylinders=new Map();
@@ -214,7 +214,7 @@ function addLunchTray(kit,g) {
 }
 
 export function createElevenPlaces(scene,lang) {
-  const kit=createKit(), yard=new THREE.Group(), dining=new THREE.Group(), tray=new THREE.Group(), lunchTray=new THREE.Group();
+  const kit=createVenueKit(), yard=new THREE.Group(), dining=new THREE.Group(), tray=new THREE.Group(), lunchTray=new THREE.Group();
   yard.name='Eleven · half court and gym'; dining.name='Eleven · campus canteen'; tray.name='Skewer tray'; lunchTray.name='Eleven · divided lunch tray';
   const hoop=addElevenCourt(kit,yard,lang);
   addCanteen(kit,dining,lang); addSkewers(kit,tray); addLunchTray(kit,lunchTray);

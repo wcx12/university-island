@@ -232,7 +232,10 @@ export function createRoadNavigator(geography, obstacles = []) {
     const spine = pathBetween(start.anchor,end.anchor);
     return spine ? [...start.steps,...spine,...end.steps.reverse()] : null;
   }
-  return { plan, isRoadPoint, walkingSpine };
+  function nearestRoad(point) {
+    return projections(point).find(candidate => openGround(candidate.point))?.point;
+  }
+  return { plan, isRoadPoint, walkingSpine, nearestRoad };
 }
 
 export function createFootNavigator(roads, canWalkAt) {

@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Scene, Vector3 } from 'three';
+import { createCampusTraveler } from './mobility.js';
+import { createFirstPersonCamera } from './first-person-camera.js';
+
+function makeTraveler(t, floor, obstacles = []) {
+  const previous = globalThis.document;
+  const brush = {beginPath(){},ellipse(){},fill(){},fillText(){},fillRect(){},
+    createRadialGradient:()=>({addColorStop(){}})};
+  globalThis.document = {createElement:()=>({getContext:()=>brush})};
+  t.after(()=>{if (previous) globalThis.document=previous; else delete globalThis.document;});
+  return createCampusTraveler(new Scene(),obstacles,()=>true,{parkX:0,parkZ:0},floor);
+}
+
+function lowestVertex(mesh) {
+  mesh.updateWorldMatrix(true,false);
+  const point = new Vector3(), position = mesh.geometry.attributes.position;
+  let low = Infinity;
+  for (let i=0;i<position.count;i++) {
+    point.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+    low = Math.min(low,point.y);
+  }
+  return low;
+}
+
+test('a rotated chair supports the pelvis and both shoes, including a step under just one foot', t=>{
+  // At a quarter turn the traveler's right/left map to positive/negative X.
+  const floor=(x,z)=>x>12.05 && z<14.8 ? .48 : .28;
+  const traveler=makeTraveler(t,floor);
+  traveler.setMode('walk');
+  traveler.reset(12.7,15.9,.37);
+  const standing=traveler.getEyePosition(new Vector3());
+  const yaw=Math.PI/2, height=.48;
+  assert.equal(traveler.sitAt(12,15,yaw,height),true);
+  const rig=traveler.root.getObjectByName('Campus traveller / walk');
+  const waistband=rig.children[0].children[0];
+  assert.ok(Math.abs(lowestVertex(waistband)-(.28+height))<.0001);
+  const shoes=rig.getObjectsByProperty('name','海岛步行鞋');
+  assert.equal(shoes.length,2);
+  for (const shoe of shoes) {
+    const ankle=shoe.getWorldPosition(new Vector3());
+    const knee=shoe.parent.getWorldPosition(new Vector3());
+    assert.ok(knee.y-ankle.y>.34);
+    assert.ok(knee.z<14.66);
+    const sole=lowestVertex(shoe), expected=floor(ankle.x,ankle.z);
+    assert.ok(Math.abs(sole-expected)<.001,`seated shoe at ${sole} on floor at ${expected}`);
+  }
+  const seated=traveler.getEyePosition(new Vector3());
+  assert.ok(standing.y-seated.y>.40);
+  const view=createFirstPersonCamera(traveler);
+  const camera=view.update(traveler,1.25,1/60,false,{yaw:.21,pitch:0});
+  assert.ok(camera.position.distanceTo(seated)<1e-7);
+  const axis=camera.getWorldDirection(new Vector3());
+  assert.ok(Math.abs(Math.atan2(-axis.z,axis.x)-yaw-.21)<1e-7);
+  traveler.stop();
+  traveler.reachToward(50,30);
+  traveler.update(.1,{turningHead:true});
+  assert.ok(traveler.isSeated);
+  assert.equal(traveler.root.rotation.y,yaw);
+  assert.ok(traveler.standUp());
+  assert.ok(traveler.root.position.distanceTo(new Vector3(12.7,.28,15.9))<1e-7);
+  assert.ok(traveler.getEyePosition(new Vector3()).y-seated.y>.40);
+});
+
+test('blocked seats are rejected and leaving a seat resumes movement from the clear approach',t=>{
+  const traveler=makeTraveler(t,()=>.18,[{x:10,z:10,halfX:.65,halfZ:.65}]);
+  assert.equal(traveler.sitAt(14,13,0,.50),false);
+  assert.ok(traveler.setMode('walk'));
+  traveler.reset(12,11,0);
+  assert.equal(traveler.sitAt(10,10,0,.50),false);
+  assert.equal(traveler.sitAt(NaN,13,0,.50),false);
+  assert.ok(traveler.sitAt(12,12,.2,.50));
+  traveler.update(1/60,{travelHeading:0,travelSpeed:1});
+  assert.equal(traveler.isSeated,false);
+  assert.ok(traveler.root.position.x>12);
+  assert.equal(traveler.root.position.z,11);
+  const approachX=traveler.root.position.x;
+  assert.ok(traveler.sitAt(12,12,.2,.50));
+  assert.ok(traveler.setMode('bike'));
+  assert.equal(traveler.isSeated,false);
+  assert.equal(traveler.root.position.z,11);
+  assert.equal(traveler.root.position.x,approachX);
+  traveler.setMode('walk');
+  assert.ok(traveler.sitAt(12,12,.2,.50));
+  traveler.reset(20,21,.5);
+  assert.equal(traveler.isSeated,false);
+  assert.equal(traveler.root.position.z,21);
+});

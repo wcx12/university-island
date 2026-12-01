@@ -50,10 +50,14 @@ export function createTravelModels() {
     if (mode==='bike') {held=1; rest=1; effort=cadence=steerAngle=0;}
     animate(mode,0,0,0,0,motion);
   }
+  function sit(height,dt,floorOffset) {
+    elapsed+=clamp(dt,0,.15);
+    walker.poseSeated(height/scale,elapsed,floorOffset,scale);
+  }
   reset('walk'); reset('bike');
   const rigs = {walk:walker, bike:rider};
   const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
-  return {walk,bike,animate,reset,
+  return {walk,bike,animate,reset,sit,
     updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],
     getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),

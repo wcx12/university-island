@@ -12,6 +12,7 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
   const district = new THREE.Group();
   scene.add(district);
   const obstacles = [];
+  const cutaways = [];
   const materials = new Map();
   const cube = new THREE.BoxGeometry();
   const cylinders = new Map();
@@ -56,6 +57,13 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
   }
   const kit = {
     solid, cyl, sign, box,
+    cutaway(parent,name) {
+      const cover=new THREE.Group();
+      cover.name=name;
+      parent.add(cover);
+      cutaways.push(cover);
+      return cover;
+    },
     plot(id) {
       const {x, z} = stops.find(stop => stop.id === id);
       const group = new THREE.Group();
@@ -75,10 +83,17 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
       return mesh;
     },
     block(plot, localX, localZ, halfX, halfZ) {
-      obstacles.push({x: plot.position.x + localX, z: plot.position.z + localZ, halfX, halfZ});
+      const obstacle={x: plot.position.x + localX, z: plot.position.z + localZ, halfX, halfZ};
+      obstacles.push(obstacle);
+      return obstacle;
     },
   };
   builders.forEach(build => build(kit));
+  for (const cover of cutaways) {
+    batchStatic(cover);
+    cover.visible=false;
+  }
   batchStatic(district,cellSize);
+  for (const cover of cutaways) cover.visible=true;
   return {obstacles, animate() {}};
 }

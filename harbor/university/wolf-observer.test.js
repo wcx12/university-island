@@ -4,6 +4,7 @@ import {Group, Scene, Vector3} from 'three';
 import {createWolfBehavior} from './wolf-behavior.js';
 import {createWolfModel} from './wolf-model.js';
 import {createWolfObserver} from './wolf-observer.js';
+import {createEveningFriends} from './evening-friends.js';
 import {stops} from './content.js';
 import * as geography from './geography.js';
 
@@ -64,6 +65,43 @@ test('eyes follow the model into its seat and through whole-body motion', () => 
   const shift=new Vector3(3,2,4);
   model.root.position.add(shift);
   assert.ok(model.getEyePosition(new Vector3()).distanceTo(sitting.add(shift))<1e-8);
+});
+
+test('a wave pauses the roaming companion at his current position; farewells, departures and joining a walk release him',()=>{
+  const home=stops.find(s=>s.id==='home');
+  const appearance={stopId:'home',x:home.parkX,z:home.parkZ};
+  const wolfRoot=new Group(), traveler={root:new Group(),mode:'walk'};
+  wolfRoot.position.set(appearance.x,0,appearance.z);
+  traveler.root.position.set(appearance.x+.9,0,appearance.z+.5);
+  let pose;
+  const wolf=createWolfBehavior({model:{root:wolfRoot,animate:(elapsed,dt,p)=>{pose=p;}},
+    appearance,stops,geography,obstacles:[],random:()=>.42});
+  const session={active:false,friend:''};
+  const evening={get:()=>session,set:values=>Object.assign(session,values)};
+  const field=createEveningFriends({world:{companion:wolf},traveler,lang:'zh',evening});
+  const initial=wolfRoot.position.clone();
+  field.interactions()[0].act();
+  for(let i=0;i<45;i++) wolf.update(i/30,1/30,traveler);
+  assert.equal(pose.gesture,'greet');
+  assert.ok(wolfRoot.position.distanceTo(initial)<.00001);
+  assert.equal(session.friend,'');
+  field.interactions()[0].choices[0].act();
+  assert.equal(wolf.greeting,false);
+  assert.deepEqual(field.interactions(),[]);
+  traveler.root.position.x+=6;
+  field.interactions();
+  traveler.root.position.x-=6;
+  session.active=true;
+  field.interactions()[0].act();
+  assert.equal(session.friend,'wolf');
+  traveler.mode='bike'; wolf.update(2,.03,traveler);
+  assert.equal(wolf.greeting,false);
+  traveler.mode='walk';
+  field.interactions()[0].act(); field.interactions()[0].act();
+  assert.equal(wolf.following,true);
+  assert.equal(wolf.greeting,false);
+  assert.deepEqual(field.interactions(),[]);
+  field.dispose();
 });
 
 test('wolf soles follow the campus surface and the dining rig stays registered to the stool', () => {

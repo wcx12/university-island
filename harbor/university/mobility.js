@@ -31,6 +31,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   let mode = 'car', speed = 0, steering = 0;
   let forwardStride = 0, sideStride = 0;
   let reach = null;
+  let seat = null;
   let groundCos = 1, groundSin = 0;
 
   function floorOffset(localX,localZ) {
@@ -58,7 +59,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     reach = null;
     speed = steering = forwardStride = sideStride = 0;
     car.stop();
-    if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
+    if (seat) models.sit(seat.height,0,floorOffset);
+    else if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
   }
   function touchesParkedCar(x,z,yaw,footprint) {
     if (bodywork.parent !== parkedCar) return false;
@@ -79,9 +81,30 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const foot = footprints.walk;
     return !blocked(x,z,0,margin ? {offsets:foot.offsets,radius:foot.radius+margin} : foot);
   }
+  function sitAt(x,z,yaw=0,height=.48) {
+    if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 || !canWalkAt(x,z)) return false;
+    const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
+    seat={height,approach};
+    root.position.set(x,root.position.y,z);
+    root.rotation.y=yaw;
+    followGround();
+    stop();
+    return true;
+  }
+  function standUp() {
+    if (!seat) return false;
+    const previous=seat.approach;
+    seat=null;
+    if (canWalkAt(previous.x,previous.z)) root.position.set(previous.x,root.position.y,previous.z);
+    root.rotation.y=previous.yaw;
+    followGround();
+    models.reset('walk',{floorOffset});
+    return true;
+  }
   function reachToward(x,z) {
     if (mode !== 'walk' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
     stop();
+    if (seat) return true;
     const dx = x-root.position.x, dz = z-root.position.z;
     const yaw = Math.hypot(dx,dz) < .01 ? root.rotation.y : Math.atan2(-dz,dx);
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
@@ -104,6 +127,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     return null;
   }
   function reset(x = start.parkX, z = start.parkZ, yaw = 0) {
+    seat=null;
     if (mode !== 'car' && touchesParkedCar(x,z,yaw,footprints[mode])) {
       const side = besideCar(parkedCar.position.x,parkedCar.position.z,parkedCar.rotation.y,footprints[mode]);
       if (side) [x,z] = side;
@@ -116,8 +140,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   function setMode(next) {
     if (mode === next) return true;
     if (next !== 'car' && !Object.hasOwn(footprints, next)) return false;
-    let {x,z} = root.position;
-    let yaw = root.rotation.y;
+    let {x,z}=seat?.approach ?? root.position;
+    let yaw=seat?.approach.yaw ?? root.rotation.y;
     if (mode === 'car') {
       const side = besideCar(x,z,yaw,footprints[next]);
       if (!side) return false;
@@ -216,6 +240,13 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   }
   function update(dt, input = {}) {
     if (mode === 'car') { car.update(dt,input); followGround(); return; }
+    if (seat) {
+      if (input.travelHeading!==undefined || input.forward || input.back || input.left || input.right) standUp();
+      else {
+        models.sit(seat.height,dt,floorOffset);
+        return;
+      }
+    }
     if (reach) {
       if (input.travelHeading !== undefined || input.forward || input.back || input.left || input.right || input.turningHead) {
         reach = null;
@@ -249,7 +280,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     });
   }
   followGround();
-  return {root, setMode, update, reset, stop, canWalkAt, reachToward,
+  return {root, setMode, update, reset, stop, canWalkAt, reachToward, sitAt, standUp,
+    get isSeated() { return seat!==null; },
     updateDetail(camera,height) {
       if (mode==='car') car.updateDetail(camera,height);
       else models.updateDetail(mode,camera,height);

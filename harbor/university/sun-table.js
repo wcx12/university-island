@@ -15,7 +15,7 @@ export function sunTableObstacles() {
   return [{x,z,halfX:width/2,halfZ:depth/2},{...seat,halfX:.35,halfZ:.35}];
 }
 
-export function createSunTable({scene, lang, openSun}) {
+export function createSunTable({scene, lang, openSun, evening}) {
   const plot = sunTablePlot;
   const t = (en,zh) => lang==='zh' ? zh : en;
   const art = createSunTableArt(scene,lang,plot);
@@ -32,17 +32,24 @@ export function createSunTable({scene, lang, openSun}) {
   const guesses=new Set();
   let solution=null, site;
   let inLab=false, labRequested=false;
+  let mirror=null;
   const bumpTarget=createBumpActor(host.root,{id:'sun123zxy',radius:.43,
-    available:()=>!playing,pose:host.poseBump,finish:()=>host.poseBump(null)});
+    available:()=>!playing && !mirror,pose:host.poseBump,finish:()=>host.poseBump(null)});
   const lab=createNineGatesLab({lang,art,repaint:paint,host,exit:exitLab,chat:openSun});
 
   function gameContext() {
+    if (mirror) return null;
     if (inLab) return lab.context();
     return phase==='intro' ? null : {roundId:rounds[roundIndex].id,draw};
   }
   function paint() {
-    art.update(inLab ? lab.artState() : {hand:rounds[roundIndex].hand,selected:[...guesses],phase,draw,solution,
-      waits:waitsByRound[roundIndex]});
+    if (mirror) {
+      art.update({hand:mirror.flipped ? [8,7,6] : [2,3,4], selected:mirror.pick===null?[]:[mirror.pick],
+        sampleDraw:mirror.pick,phase:'mirror'});
+    } else {
+      art.update(inLab ? lab.artState() : {hand:rounds[roundIndex].hand,selected:[...guesses],phase,draw,solution,
+        waits:waitsByRound[roundIndex]});
+    }
     site=describe();
   }
   function start() {
@@ -52,10 +59,10 @@ export function createSunTable({scene, lang, openSun}) {
     paint();
   }
   function leave() {
-    playing=false; rulesOpen=false; inLab=false; labRequested=false; paint();
+    playing=false; rulesOpen=false; inLab=false; labRequested=false; mirror=null; paint();
   }
   function enterLab() {
-    playing=true; rulesOpen=false; inLab=true; labRequested=false; paint();
+    playing=true; rulesOpen=false; inLab=true; labRequested=false; mirror=null; paint();
   }
   function exitLab() {
     inLab=false; start();
@@ -116,7 +123,39 @@ export function createSunTable({scene, lang, openSun}) {
     return t('Draw '+draw+' wins. sun123zxy sets aside '+pair+' as the pair. The four groups are '+groups+'.',
       '摸 '+draw+' 万可和。sun123zxy 留出 '+pair+' 作将，其余拆成 '+groups+'。');
   }
+  function openMirror() {
+    mirror={pick:null,flipped:false};
+    host.react('draw',3); paint();
+  }
+  function pickMirror(rank) {
+    mirror.pick=rank;
+    host.react('draw',rank);
+    if (rank===7) {
+      mirror.flipped=true;
+      if (evening?.get().active) evening.set({friend:'sun'});
+    }
+    paint();
+  }
+  function describeMirror() {
+    const matched=mirror.pick===7;
+    const hint=matched ? t('He taps the middle tile. Flip the rack: 2–3–4 and 8–7–6 each form a run.',
+      '他点了点中间那张。翻一遍看看，二三四和八七六刚好各成一组顺子。') : mirror.pick===null ?
+      t('He sets out 2–3–4. “If one and nine trade places, and two and eight, which tile meets my three?”',
+        '他把二、三、四万排成一行。「一万和九万对换，二万和八万对换。我的三万该和哪张碰头？」') :
+      t('He holds up his three again. “Mine is two steps below five. Try two above.”',
+        '他又举起手里那张三万。「我这张在五万左边两格。试试从五万往右数两格？」');
+    const choices=matched ? [] : ranks.map(rank=>({id:'sun-mirror-'+rank,label:t('Offer '+rank,'递 '+rank+' 万'),
+      pressed:mirror.pick===rank,mesh:art.choices[rank-1],act:()=>pickMirror(rank)}));
+    const back=()=>{mirror=null; paint();};
+    choices.push({id:'sun-mirror-back',label:t('Put the hand back','摆回原来的牌局'),act:back});
+    if (openSun) choices.push({id:'sun-talk',label:t('Talk to sun123zxy','和 sun123zxy 聊聊'),act:()=>openSun(null)});
+    return {...base,title:t('Matching tiles with sun123zxy','和 sun123zxy 对镜像牌'),
+      meta:t('After class · Innovation Center','下课以后 · 学创中心'),view:closeView,hint,choices,
+      label:matched ? (mirror.flipped?t('Turn back to 2–3–4','翻回二三四'):t('Turn to the mirror','翻到镜像')) : undefined,
+      act:matched ? ()=>{mirror.flipped=!mirror.flipped; host.react('draw',mirror.flipped?7:3); paint();} : undefined};
+  }
   function describe() {
+    if (mirror) return describeMirror();
     if (inLab) {
       const state=lab.describe();
       state.choices.push({id:'sun-leave',label:t('Leave the table','离开牌桌'),act:leave,kind:'nav'});
@@ -135,6 +174,7 @@ export function createSunTable({scene, lang, openSun}) {
       choices.push({id:'sun-rules',label:t('Table rules','牌桌规则'),act:toggleRules});
     }
     choices.push({id:'sun-lab',label:t('Paper experiments','论文实验桌'),act:enterLab});
+    choices.push({id:'sun-mirror',label:t('Match a mirror tile','跟他对一对镜像牌'),act:openMirror});
     if (openSun) choices.push({id:'sun-talk',label:t('Talk to sun123zxy','和 sun123zxy 聊聊'),act:()=>openSun(gameContext())});
     if (playing) choices.push({id:'sun-leave',label:t('Leave the table','离开牌桌'),act:leave});
     let act=start, label=phase==='intro'?t('Play with sun123zxy','和 sun123zxy 摆牌'):t('Resume this hand','继续这局');
@@ -150,10 +190,10 @@ export function createSunTable({scene, lang, openSun}) {
     update(elapsed,dt,player) {
       host.update(elapsed,dt,player);
       const distance=Math.hypot(player.x-base.x,player.z-base.z);
-      if (playing && (player.mode!=='walk' || distance>base.radius+.3)) {
+      if ((playing || mirror) && (player.mode!=='walk' || distance>base.radius+.3)) {
         // Following a research link from the original game first returns the
         // traveller to the forecourt. Keep that requested visit during the walk.
-        playing=false; rulesOpen=false; inLab=false; paint();
+        playing=false; rulesOpen=false; inLab=false; mirror=null; paint();
       }
       if (labRequested && player.mode==='walk' && distance<=base.radius) enterLab();
     },

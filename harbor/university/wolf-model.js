@@ -338,9 +338,10 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       const auto = motion == null;
       const phase = auto ? ((elapsed+2.4)%10.8)-5.43 : gestureTime;
       const envelope = THREE.MathUtils.smoothstep(phase,0,.64)*(1-THREE.MathUtils.smoothstep(phase,1.9,2.66));
-      const weight = reducedMotion ? 0 : envelope*(1-gait)*(1-seated);
+      const greeting=gesture==='greet';
+      const weight = reducedMotion ? Number(greeting) : envelope*(1-gait)*(1-seated);
       const think = gesture === 'think';
-      const armPose = auto || gesture === 'glasses' || think ? weight : 0;
+      const armPose = auto || gesture === 'glasses' || greeting || think ? weight : 0;
       right.upper.quaternion.copy(elbowLow);
       right.lower.quaternion.copy(elbowLow).invert().multiply(handLow);
       right.upper.rotateX(-.38*wave);
@@ -351,6 +352,7 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       const scan = gesture === 'look' ? weight*Math.sin(gestureTime*2.18) : 0;
       const breath = reducedMotion ? 0 : 1-gait;
       head.rotation.x=(think ? .17 : .047)*armPose + .014*breath*Math.sin(elapsed*1.20);
+      if (greeting && !reducedMotion) head.rotation.x+=.18*THREE.MathUtils.smoothstep(phase,.70,1.03)*(1-THREE.MathUtils.smoothstep(phase,1.06,1.41));
       if (!reducedMotion && biteTime>0) head.rotation.x+=.12*THREE.MathUtils.smoothstep(biteTime,1.15,1.73)*(1-THREE.MathUtils.smoothstep(biteTime,2.05,2.71));
       head.rotation.z=(think ? -.10*weight : 0) + .036*breath*Math.sin(elapsed*.54);
       head.rotation.y=-.06 + .063*breath*Math.sin(elapsed*.43) + .53*scan - .047*wave;

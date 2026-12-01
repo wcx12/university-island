@@ -43,7 +43,7 @@ function createProps(hand) {
   }};
 }
 
-export function createElevenScene({scene,lang,traveler,world,activities,openEleven}) {
+export function createElevenScene({scene,lang,traveler,world,activities,openEleven,evening}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
   const titles={
     canteen:t('Campus canteen','学校食堂'), center:t('The pendulum board','学创中心 · 单摆实验板'),
@@ -55,7 +55,9 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
   scene.add(board.root);
   const host=createElevenModel(scene,locations.canteen.host);
   const props=createProps(host.hand);
-  const game=createElevenPickup({scene,host,traveler,hoop:art.hoop,lang});
+  const game=createElevenPickup({scene,host,traveler,hoop:art.hoop,lang,onPalmTap:()=>{
+    if (evening?.get().active) evening.set({friend:'eleven'});
+  }});
   const closeViews={
     canteen:{x:-23.7,y:1.07,z:24.1,width:7.2,height:5.6},
     center:{x:-43.65,y:1.21,z:.46,width:6.8,height:5.0},
@@ -96,7 +98,7 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
   function invite(key) {
     if (!locations[key] || bump.active) return false;
     if (key===destination || (!destination && key===place)) return true;
-    const route=activities.planFootpath(point(host.root.position),point(locations[key].host));
+    const route=activities.planFootpath(point(game.returnSpot??host.root.position),point(locations[key].host));
     if (!route) return false;
     playing=false; game.reset(); experiment=false; gymStarted=false; meal=false;
     duration=0; destination=key; path=route.points; next=1;
@@ -186,10 +188,10 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
       if (displayBall && game.gesture===courtGesture) courtGestureTime+=delta;
       else {courtGesture=displayBall?game.gesture:'';courtGestureTime=0;}
       const tray=placeLunch(delta,player);
-      host.update(elapsed,delta,{...player,reducedMotion:player.reduced,speed:destination?2.24:0,
+      host.update(elapsed,delta,{...player,reducedMotion:player.reduced,speed:destination?2.24:game.walkSpeed,
         gesture:duration>0?gesture:displayBall?courtGesture:'idle',
         gestureTime:duration>0?age:displayBall?courtGestureTime:undefined,
-        ballVisible:displayBall && game.ballVisible,trayTarget:tray});
+        ballVisible:displayBall && game.ballVisible,trayTarget:tray,palmTap:game.palmTarget});
       props.weight.visible=place==='gym'&&!destination;
       props.skewer.visible=meal && gesture==='eat' && duration>0;
       if (displayBall && !player.paused) game.update(delta,player);

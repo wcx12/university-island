@@ -1,6 +1,7 @@
 import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
 import { elevenDirectoryCard, elevenDialog } from './eleven-markup.mjs';
+import { eveningDialog, eveningPocketButton, eveningStart } from './evening-markup.mjs';
 import { profileEditions, stops, worksById } from './content.js';
 
 export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
@@ -65,7 +66,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   <div class="intro">
     <div class="island-intro"><div class="island-period">${t('Beijing Institute of Technology','北京理工大学')}<span aria-hidden="true"></span><time>2022–2026</time></div>
       <h1>${title} <em lang="${zh?'en':'zh-CN'}">${t('大学岛','University Island')}</em></h1><p>${intro}</p></div>
-    <div class="island-actions"><button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}</button>
+    <div class="island-actions"><button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}</button>${eveningStart(t)}
     <button class="primary" id="drive" type="button">${icon('map')}<span>${t('Set off from home','从小窝出发')}</span>${icon('arrow')}</button></div>
   </div>
   <div class="atlas-sheet">
@@ -93,7 +94,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle engine sound','切换引擎音效')}" title="${t('Engine sound','引擎音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
         <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>
       </div>
-      <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button><span id="speed">0 km/h</span></div>
+      <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button>${eveningPocketButton(t)}<span id="speed">0 km/h</span></div>
       <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
       <p class="drive-guide"><span class="first-look-tip">${t('Drag to look · C to centre','拖动环顾 · C 回正')}</span><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
@@ -104,7 +105,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     </section>
   </div>
   <section class="dock" id="destinations" aria-labelledby="dock-title">
-    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><span class="dock-hint">${t('Choose a stop to visit or read its story','选一个地点前往，或翻看故事')} ${icon('arrow')}</span></header>
+    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><a class="evening-directory" href="#evening-journal" data-evening-open aria-haspopup="dialog">${t('Evening journal','放学手记')} ↗</a></header>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
       <h3>${t('Island residents','岛上人物')}</h3>
@@ -119,10 +120,11 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <h3 id="works-title">${t('Coursework & research', '课程与作品索引')}</h3>
       <dl>${rooms.map(workGroup).join('')}</dl>
     </nav>
-    <noscript><style>.intro .primary,.map-controls,.map-tag,.scene-tools,.district-nav,.tickets,.dock-hint,.work-index{display:none}</style><div class="text-stops">${stops.map(noScriptStory).join('')}</div></noscript>
+    <noscript><style>.intro .primary,.evening-start,.evening-directory,.map-controls,.map-tag,.scene-tools,.district-nav,.tickets,.dock-hint,.work-index{display:none}</style><div class="text-stops">${stops.map(noScriptStory).join('')}</div></noscript>
   </section>
 </main>
 <footer><span>© Chenxu Wang · wcx12</span><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
+${eveningDialog({lang,base,revision})}
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
 <dialog id="hero-dialog" aria-labelledby="hero-title">
   <header><div><span class="eyebrow">${t('University Island · Protagonist','大学岛 · 主角')}</span><h2 id="hero-title">${t('Chenxu Wang','王晨旭')}</h2></div><button type="button" data-hero-close aria-label="${t('Return to the island','返回大学岛')}">${icon('close')}</button></header>

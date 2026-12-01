@@ -44,9 +44,11 @@ function blink(time, quiet) {
 
 // Sample the actual tread profile once. The contact moves from the outside
 // of the heel to the toe as the rounded sneaker rolls across the pavement.
-let soleHeights;
+let soleHeights, flatSoleHeight;
 function measureSole(shoe) {
   if (soleHeights) return;
+  if (!shoe.geometry.boundingBox) shoe.geometry.computeBoundingBox();
+  flatSoleHeight=-shoe.geometry.boundingBox.min.y;
   const positions=shoe.geometry.attributes.position;
   soleHeights=Array.from({length:33},(_,i)=>{
     const pitch=-.5+i/32*.75, s=Math.sin(pitch), c=Math.cos(pitch);
@@ -125,7 +127,7 @@ export function createHeroRig(mode = 'walk') {
       const hipLimit=ankle.y-hip.y+Math.sqrt(Math.max(0,(heroLegReach-.002)**2-dx*dx-dz*dz));
       root.position.y=Math.min(root.position.y,hipLimit);
     }
-    chest.position.y=.0036*breath;
+    chest.position.set(0,.0036*breath,0);
     chest.rotation.set(.077*load*motion+.017*rest+.025*lateral,
       -.153*counter*motion+.058*rest+.085*reach, .013*rest-.043*forward*activity-.185*reach+.005*breath);
     head.rotation.set(-.035*load*motion-.017*rest,-chest.rotation.y-root.rotation.y+.13*turn+.10*steering+.105*glance,
@@ -165,6 +167,28 @@ export function createHeroRig(mode = 'walk') {
   }
 
   const contact = new THREE.Vector3(), contactRotation = new THREE.Quaternion();
+  function poseSeated(height,elapsed,floorOffset,scale) {
+    const quiet=reduced?.matches, breath=quiet ? 0 : Math.sin(elapsed*1.8);
+    // The waistband has .094 units of fabric below the hip joint.
+    root.rotation.set(0,0,0);
+    pelvisInverse.identity();
+    root.position.set(0,height+.094,0);
+    chest.position.set(.012,.002*breath,0);
+    chest.rotation.set(.012,-.035,-.094+.005*breath);
+    head.rotation.set(-.010,.047,-.062);
+    poseHeroHead(head,blink(elapsed,quiet));
+    for (let i=0;i<2;i++) {
+      const side=sides[i], x=.379+.035*side, z=side*.156;
+      const floor=floorOffset ? floorOffset(x*scale,z*scale)/scale : 0;
+      placeFoot(i,x,floor+flatSoleHeight,z,0,side*.07);
+      // Support the wrists on the thighs. Both hands remain clear of the knees.
+      contact.set(.277+.036*side,root.position.y+.105,side*.145);
+      contactRotation.setFromAxisAngle(zAxis,1.12);
+      grip(i,contact,contactRotation);
+      arms[i].hand.morphTargetInfluences[0]=.31;
+    }
+  }
+
   function poseBike(cycle, turn, effort, elapsed, rest) {
     const quiet = reduced?.matches;
     const phase = cycle.cranks.rotation.z;
@@ -223,6 +247,6 @@ export function createHeroRig(mode = 'walk') {
     }
   }
   if (mode==='drive') poseDriver();
-  return {root,head,chest,arms,legs,poseWalk,poseBike,poseDriver,
+  return {root,head,chest,arms,legs,poseWalk,poseBike,poseDriver,poseSeated,
     getEyePosition:out=>getHeroEyePosition(head,out)};
 }

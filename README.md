@@ -4,6 +4,10 @@
 
 [进入大学岛](https://wcx12.github.io/university-island/zh/) · [English](https://wcx12.github.io/university-island/) · [和狼二夏聊聊](https://wcx12.github.io/university-island/zh/#lang-er-xia) · [TF-VPR 看图找地点](https://wcx12.github.io/university-island/zh/#photo-hunt)
 
+[下课以后](https://wcx12.github.io/university-island/zh/#after-class)从教学楼的草稿桌开始。可以带着纸到学创中心主持讨论，去图书馆试一轮论文推荐，或在校门口改道去吃饭、见朋友、到北湖坐一会儿。回到小窝，用钥匙开门、打开台灯、坐到桌前，挑一样随身物件留到下次。毕业行李箱里也能装进自己留下的纪念物。
+
+[放学手记](https://wcx12.github.io/university-island/zh/#evening-journal)能为选中的地点指路。物件、草稿上的实际路线和自己写下的回忆保存在当前浏览器。无法显示 3D 时，可以从同一入口用文字走完这个傍晚，沿用同一份存档。
+
 [近看主角](https://wcx12.github.io/university-island/zh/#protagonist)可以切换步行、骑行和驾驶。点「暂停动作」能定格在某一步，拖动模型可以从侧面看鞋底落地，也可以切到特写看脸。
 
 [到学校食堂找十一号](https://wcx12.github.io/university-island/zh/#meet-eleven-canteen)，把桌上的烤串挪一挪，给他的餐盘腾个位置。你也可以[约他去半场打球](https://wcx12.github.io/university-island/zh/#meet-eleven-court)，或去学创中心从不同的初始状态放开单摆，看摆角和动量如何在相图上留下轨迹。[十一号的名片与对话](https://wcx12.github.io/university-island/zh/#eleven)

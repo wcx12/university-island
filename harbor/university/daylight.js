@@ -2,6 +2,7 @@ import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
 export const sunOffset=new Vector3(-108,140,78);
+export const eveningSunOffset=new Vector3(-158,66,54);
 
 export function createCampusDaylight(scene) {
   const fill=new HemisphereLight(0xe5f1fa,0xdbc5ab,1.60);
@@ -15,13 +16,27 @@ export function createCampusDaylight(scene) {
   shadow.autoUpdate=false;
   scene.add(fill,sun,sun.target);
 
-  const horizontal=new Vector3(sunOffset.x,0,sunOffset.z).normalize();
-  const right=new Vector3(horizontal.z,0,-horizontal.x);
-  const sinElevation=sunOffset.y/sunOffset.length();
+  const horizontal=new Vector3(), right=new Vector3();
+  let direction, sinElevation;
   const focus=new Vector3(), forward=new Vector3();
   let previousSpan=0, lastShadow=-Infinity, previousCamera;
 
-  return function update(center,viewWidth,aspect,camera,driving,time) {
+  return function update(center,viewWidth,aspect,camera,driving,time,evening=false) {
+    const nextDirection=evening ? eveningSunOffset : sunOffset;
+    const changed=direction!==nextDirection;
+    if (changed) {
+      direction=nextDirection;
+      horizontal.set(direction.x,0,direction.z).normalize();
+      right.set(horizontal.z,0,-horizontal.x);
+      sinElevation=direction.y/direction.length();
+      // Amber west light on brick and leaves, with enough blue skylight for
+      // the shaded doorways, blackboard and the road east of the campus gate.
+      sun.color.setHex(evening ? 0xffcf9b : 0xffead1);
+      sun.intensity=evening ? 2.37 : 2.28;
+      fill.color.setHex(evening ? 0xd1dbf1 : 0xe5f1fa);
+      fill.groundColor.setHex(evening ? 0xd2b098 : 0xdbc5ab);
+      fill.intensity=evening ? 1.47 : 1.60;
+    }
     focus.copy(center);
     let radius;
     if (camera.isPerspectiveCamera) {
@@ -39,10 +54,10 @@ export function createCampusDaylight(scene) {
     const a=Math.round(focus.dot(right)/texel)*texel;
     const b=Math.round(focus.dot(horizontal)*sinElevation/texel)*texel/sinElevation;
     const x=a*right.x+b*horizontal.x, z=a*right.z+b*horizontal.z;
-    const moved=span!==previousSpan || x!==sun.target.position.x || z!==sun.target.position.z;
+    const moved=changed || span!==previousSpan || x!==sun.target.position.x || z!==sun.target.position.z;
     if (moved) {
       sun.target.position.set(x,0,z);
-      sun.position.copy(sunOffset).add(sun.target.position);
+      sun.position.copy(direction).add(sun.target.position);
       if (span!==previousSpan) {
         Object.assign(shadow.camera,{left:-span,right:span,top:span,bottom:-span});
         shadow.camera.updateProjectionMatrix();

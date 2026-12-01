@@ -1,0 +1,134 @@
+import {createEveningRoomArt} from './evening-room-art.js';
+import {homeMementos, packingMementos} from './evening-home-items.js';
+
+export function createEveningHome({scene,world,stops,lang,traveler,activities,evening,stage}) {
+  const t=(en,zh)=>lang==='zh'?zh:en;
+  const home=stops.find(stop=>stop.id==='home');
+  const names={
+    sketch:t('graph sketch','图论草稿'),annotated:t('annotated sketch','带批注的草稿'),
+    ticket:t('paper slip','票根'),leaf:t('fallen leaf','落叶'),key:t('house key','小窝钥匙'),
+  };
+  const art=createEveningRoomArt(scene,home,lang);
+  const exterior=scene.getObjectByName('Home · exterior cutaway');
+  const threshold=world.obstacles.find(box=>box.name==='Home · doorway');
+  const chair={x:home.x-2.52,z:home.z-1.65};
+  const roomView={x:home.x-2.43,y:.95,z:home.z-1.26,width:6.7,height:5.2};
+  const door={id:'home-evening-door',site:'home',x:home.x-2.42,z:home.z+2.13,radius:1.02,
+    pinX:home.x-2.42,pinY:2.67,pinZ:home.z+1.25,mesh:art.door,
+    title:t('The front door','小窝的门')};
+  const desk={id:'home-evening-desk',site:'home',x:home.x-2.53,z:home.z-.99,radius:1.12,pinRange:9,
+    pinX:home.x-1.61,pinY:1.94,pinZ:home.z-1.17,
+    title:t('The writing corner','屋里的写字桌')};
+  const luggage={id:'home-evening-case',site:'home',x:home.x-2.71,z:home.z-2.25,radius:.67,pinRange:8,
+    pinX:home.x-2.45,pinY:1.39,pinZ:home.z-3.03,mesh:art.luggage,
+    title:t('Packing for graduation','毕业行李箱')};
+  let inRoom=false, atDesk=false, packingOpen=false;
+  const paint=(dt=0,reduced=true)=>{
+    const state=evening.get();
+    threshold.openToPedestrians=state.door;
+    art.update({...state,packingOpen},dt,reduced);
+  };
+  paint();
+  function useDoor() {
+    if (evening.get().door) {
+      activities.walkTo([desk.x,desk.z]);
+      return t('Walk in and turn towards the writing desk.','走进屋里，右手边就是写字桌。');
+    }
+    const state=evening.get();
+    // A first free-roam visit can begin at home as well as outside the classroom.
+    evening.set({door:true,...(!state.active && !state.shelf.length?{active:true}:{})});
+    threshold.openToPedestrians=true;
+    return t('The latch clicks. Push the door and come inside.','门锁咔哒一声。推开门，就可以进屋了。');
+  }
+  function deskLight() {
+    const on=!evening.get().lamp;
+    evening.set({lamp:on});
+    return on?t('The lamp lights the page.','台灯亮了，光刚好落在桌面上。'):
+      t('The lamp goes out.','台灯熄了。');
+  }
+  function sit() {
+    atDesk=traveler.sitAt(chair.x,chair.z,0,.55);
+    if (!atDesk) return t('Approach the chair from the foot of the rug.','从地毯这边走到椅子旁。');
+    return t('You pull the chair up to the writing desk.','你在台灯旁坐下了。');
+  }
+  function stand() {
+    if (atDesk) traveler.standUp();
+    atDesk=false;
+  }
+  function leaveItem(id) {
+    const state=evening.get();
+    if (!state.active || !atDesk || !homeMementos(state).includes(id)) return;
+    evening.finish(id);
+    return t('You left the '+names[id]+' here. It will be on the desk next time.',
+      '收好'+names[id]+'。下次回家，它还会在这张桌上。');
+  }
+  function pack(id) {
+    if (!packingOpen || !packingMementos(evening.get()).includes(id)) return;
+    packingOpen=false;
+    evening.set({packed:id});
+    return t('You close the case with the '+names[id]+' inside.',
+      '把'+names[id]+'放进行李，合上箱盖。');
+  }
+  function deskSpot(state) {
+    let label,act,mesh;
+    if (!state.lamp) {
+      label=t('Switch on the desk lamp','打开台灯'); act=deskLight; mesh=art.lamp;
+    } else if (!atDesk) {
+      label=t('Take a seat','在桌边坐下'); act=sit; mesh=art.seat;
+    } else if (state.active) {
+      const first=homeMementos(state)[0];
+      label=t('Leave the '+names[first]+' here','留下'+names[first]); act=()=>leaveItem(first);
+    } else { label=t('Get up','从椅子上起来'); act=stand; mesh=art.seat; }
+    const choices=[];
+    if(atDesk && state.active) {
+      for(const id of homeMementos(state)) choices.push({id:'stash-'+id,
+        label:t('Leave '+names[id],'放好'+names[id]),act:()=>leaveItem(id)});
+      choices.push({id:'home-stand',label:t('Stand up','起身'),act:stand});
+    }
+    if(state.lamp) choices.push({id:'desk-light',mesh:art.lamp,label:t('Switch off the lamp','熄灯'),act:deskLight});
+    const hint=state.active && atDesk
+      ?t('Choose one thing to leave on the desk at the end of this evening.','选一件今天带回的东西留在桌上，收起这个傍晚。')
+      :state.deskItem?t('On the desk from your last evening: '+names[state.deskItem]+'.','桌上还留着上次收好的'+names[state.deskItem]+'。')
+      :t('A chair, a lamp and a little space of your own.','一把椅子，一盏台灯，一点属于自己的空间。');
+    return {...desk,label,mesh,act,hint,choices,view:roomView};
+  }
+  function caseSpot(state) {
+    const options=packingOpen ? packingMementos(state).map(id=>({id:'pack-'+id,
+      label:t('Pack the '+names[id],'把'+names[id]+'装箱'),act:()=>pack(id)})) : [];
+    return {...luggage,view:roomView,choices:options,
+      label:packingOpen?t('Put the case away','放回箱子'):t('Choose a graduation keepsake','挑一件毕业行李'),
+      hint:packingOpen?t('Imagine moving out on graduation day. Which one thing would you take?',
+        '想象毕业搬走的那天。钥匙和你在这里留下的东西，你会带走哪一件？'):
+        state.packed?t('In your case: '+names[state.packed]+'.','你选进毕业行李的是'+names[state.packed]+'。'):
+        t('There is a travel case on the bench by the wall.','靠墙的矮凳上放着一只行李箱。'),
+      act(){packingOpen=!packingOpen;}};
+  }
+  return {
+    interactions() {
+      const state=evening.get();
+      const spots=[{...door,act:useDoor,label:state.door?t('Walk inside','走进屋里'):t('Unlock the front door','用钥匙开门'),
+        hint:t('Chenxu rented his own place off campus at university.','在北理上学时，晨旭在校外租了一间自己住的小窝。'),
+        choices:state.door && !inRoom?[{id:'close-front-door',label:t('Close the door','关门'),
+          act(){evening.set({door:false});threshold.openToPedestrians=false;}}]:[]}];
+      if(state.door && inRoom) {
+        spots.push(deskSpot(state));
+        if(!atDesk) spots.push(caseSpot(state));
+      }
+      return spots;
+    },
+    update(_elapsed,dt,player) {
+      const x=player.x-home.x,z=player.z-home.z;
+      inRoom=Boolean(player.active && player.mode==='walk' && x>-3.96 && x<-.86 && z<1.22 && z>-3.57);
+      // Keep an open exit while the player is behind the threshold (a new
+      // evening or another tab can have reset the persisted door state).
+      if(inRoom && !evening.get().door) evening.set({door:true});
+      // Only the outside observer needs a cutaway. From the seated student's
+      // own eyes the walls and the ceiling enclose the writing corner.
+      exterior.visible=!inRoom || stage?.dataset.cameraView==='first';
+      if (atDesk && (!inRoom || !traveler.isSeated)) atDesk=false;
+      if (packingOpen && (!inRoom || Math.hypot(x+2.71,z+2.25)>luggage.radius+.15)) packingOpen=false;
+      paint(dt,player.reduced);
+    },
+    dispose() { exterior.visible=true; threshold.openToPedestrians=false; stand(); art.dispose(); },
+  };
+}

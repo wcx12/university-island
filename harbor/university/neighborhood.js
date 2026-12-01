@@ -95,13 +95,23 @@ function kitchenEntrance(kit,g,x,z,metal) {
 
 function rental(kit) {
   const { plot, box, beam, cyl, block } = kit;
-  const g = plot('home');
+  const plotRoot = plot('home');
+  const g = kit.cutaway(plotRoot,'Home · exterior cutaway');
   const sage = '#729589', tile = '#416563', mortar = '#e8c99d', brick = '#c58262';
-  const courtyard=kit.groundBox(g,0,.09,-.8,13.9,.18,7.3,'#c8b496');
+  const courtyard=kit.groundBox(plotRoot,0,.09,-.8,13.9,.18,7.3,'#c8b496');
   parkBicycle(kit,courtyard,2.73,2.03,-.11,'#b36148');
   parkBicycle(kit,courtyard,3.68,2.38,-.31,'#619584');
-  box(g,-1.15,2.38,-1.25,5.8,4.47,4.70,mortar);
-  box(g,-1.15,.47,-1.24,5.94,.62,4.8,brick);
+  // The occupied ground-floor bay is open from the threshold to the rear wall.
+  // Its two far walls remain visible in the close overhead view.
+  box(plotRoot,-3.99,1.30,-1.24,.12,2.24,4.70,mortar);
+  box(plotRoot,-2.47,1.30,-3.54,3.16,2.24,.12,'#d6b98f');
+  box(g,.425,1.30,-1.25,2.65,2.24,4.70,mortar);
+  box(g,-1.15,3.50,-1.25,5.80,2.23,4.70,mortar);
+  for (const [x,width] of [[-3.625,.85],[.055,3.39]]) {
+    box(g,x,1.32,1.04,width,2.28,.12,mortar);
+    box(g,x,.47,1.095,width,.58,.11,brick);
+  }
+  box(g,-3.995,.47,-1.25,.11,.58,4.7,brick);
   box(g,-1.15,2.42,-1.24,5.98,.16,4.85,'#d9af80');
 
   // A tiled gable facing the lane, its ridge running back from the facade.
@@ -141,13 +151,11 @@ function rental(kit) {
   beam(bay,[.40,1.02,.24],[.40,1.37,.24],.027,dark);
   cyl(bay,.40,1.42,.24,.12,.22,.19,'#e0b65d',10);
   box(bay,0,1.89,.59,1.74,.065,.09,cream);
-  box(g,-2.42,1.28,front,1.22,2.25,.19,timber);
-  box(g,-2.42,1.28,1.28,.95,2.01,.12,'#6e9285');
-  box(g,-2.42,1.63,1.36,.63,.76,.07,'#a8c2af');
-  cyl(g,-2.10,.99,1.40,.065,.065,.11,'#e8b567',8).rotation.x=Math.PI/2;
+  for (const x of [-3.255,-1.585]) box(g,x,1.38,front,.11,2.22,.20,timber);
+  box(g,-2.42,2.48,front,1.78,.12,.20,timber);
   const awning=box(g,-2.42,2.56,1.43,1.83,.14,1.06,'#bd7756');
   awning.rotation.x=.13;
-  kit.groundBox(g,-2.42,.19,1.59,1.62,.22,.8,'#b59a83');
+  kit.groundBox(plotRoot,-2.42,.19,1.57,1.74,.22,.86,'#b59a83');
 
   // A lower adjoining brick volume, a side window and the little walled yard.
   box(g,2.59,1.24,-1.12,1.72,2.15,3.16,'#d59a77');
@@ -177,14 +185,25 @@ function rental(kit) {
   }
   for (const z of [-2.85,.39]) box(g,5.88,.91,z,.20,1.49,.22,'#b18462');
   for (const y of [.44,1.03]) box(g,5.88,y,-1.22,.13,.15,3.34,'#cd9e73');
-  planter(kit,g,-3.74,1.69,.95);
+  planter(kit,plotRoot,-3.74,1.69,.95);
   planter(kit,g,3.44,1.12,.77);
   beam(g,[3.75,2.21,-1.45],[5.74,2.03,-1.45],.027,'#755c49');
   box(g,5.74,1.19,-1.45,.10,2.12,.10,'#9c7859');
   box(g,4.37,1.87,-1.45,.52,.50,.045,'#e6bc79');
   box(g,5.07,1.79,-1.45,.42,.61,.045,'#e5ddbb');
-  block(g,-.36,-1.17,4.08,2.61);
-  block(g,5.85,-1.23,.12,1.75);
+  block(plotRoot,-3.99,-1.24,.07,2.35);
+  block(plotRoot,-2.46,-3.54,1.58,.07);
+  block(plotRoot,-3.625,1.04,.425,.08);
+  block(plotRoot,-1.27,1.04,.37,.08);
+  block(plotRoot,1.29,-1.19,2.19,2.30);
+  block(plotRoot,-1.50,-1.50,.42,.80);
+  block(plotRoot,-2.46,-3.05,.70,.33);
+  // A bicycle or a summoned car stays outside even when the door is open.
+  const indoorFloor=block(plotRoot,-2.46,-1.20,1.58,2.35);
+  indoorFloor.openToPedestrians=true;
+  const threshold=block(plotRoot,-2.42,1.12,.78,.07);
+  threshold.name='Home · doorway';
+  block(plotRoot,5.85,-1.23,.12,1.75);
 }
 
 function barbecue(kit) {

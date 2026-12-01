@@ -6,6 +6,12 @@ import { createWorldKeepsakes } from './world-keepsakes.js';
 import { createWorldTeaching } from './world-teaching.js';
 import { createSunTable, sunTablePlot } from './sun-table.js';
 import { createElevenScene } from './eleven-scene.js';
+import { createEveningHome } from './evening-home.js';
+import { createEveningStudies } from './evening-studies.js';
+import { createEveningLane } from './evening-lane.js';
+import { createEveningLibrary } from './evening-library.js';
+import { createEveningOutings } from './evening-outings.js';
+import { createEveningFriends } from './evening-friends.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -20,7 +26,8 @@ export function createFieldActivities(ctx) {
   const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
-  systems.push(sunTable,eleven);
+  systems.push(sunTable,eleven,...[createEveningHome,createEveningStudies,createEveningLane,
+    createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
   const layer = element('div','field-pins',stage);
   const dock = element('div','field-dock',stage);
   const card = element('section','field-card',dock);
@@ -49,6 +56,7 @@ export function createFieldActivities(ctx) {
   let signature='', lastChoiceIds='', pointer=null;
   let renderedChoices=[];
   let stopover=null;
+  let chosenStation=null;
   const distance = s => Math.hypot(traveler.root.position.x-s.x,traveler.root.position.z-s.z);
   const inReach = s => traveler.mode==='walk' && distance(s)<=s.radius;
   const localLimit = 22;
@@ -69,11 +77,17 @@ export function createFieldActivities(ctx) {
       const score=d-(inReach(site) ? localLimit : 0);
       if (d<=localLimit && score<best) { nearby=site; best=score; }
     }
+    // A shared courtyard can have several objects within arm's reach. Keep
+    // the one the visitor actually tapped while they are standing beside it.
+    const wanted=chosenStation || activities.trip?.field;
+    const chosen=wanted && sites.find(site=>site.id===wanted);
+    if (chosen && inReach(chosen)) nearby=chosen;
+    else if (!chosen || distance(chosen)>localLimit) chosenStation=null;
     if (stopover && (stopover.trip!==activities.trip || traveler.mode!=='walk' || distance(stopover)>localLimit)) stopover=null;
     if (activities.trip && nearby && inReach(nearby)) {
       // An explorer can reach the actual counter or shore from a side path.
       const owner=nearby.site || nearby.id.split('-')[0];
-      activities.reachSite(owner);
+      activities.reachSite(activities.trip.field ? nearby.id : owner);
     }
   }
   function announce(value) {
@@ -101,6 +115,10 @@ export function createFieldActivities(ctx) {
     traveler.reachToward?.(actionPoint.x,actionPoint.z);
     message='';
     announce(action());
+    if (ctx.evening?.get().active) {
+      const {x,z}=traveler.root.position;
+      ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y]});
+    }
     refresh();
     return true;
   }
@@ -184,6 +202,7 @@ export function createFieldActivities(ctx) {
     nodes[index].focus();
   });
   function activatePin(id) {
+    chosenStation=id;
     // A map marker is also a destination. Stop there before performing its action.
     if (traveler.mode!=='walk') {
       changeTransport('walk');
@@ -216,7 +235,9 @@ export function createFieldActivities(ctx) {
       pin.style.left=x.toFixed(1)+'px'; pin.style.top=y.toFixed(1)+'px';
       pin.hidden=false; visible.add(site.id);
     }
-    for (const [id,pin] of pins) if (!visible.has(id)) pin.hidden=true;
+    for (const [id,pin] of pins) if (!visible.has(id)) {
+      pin.hidden=true; pin.removeAttribute('aria-current');
+    }
   }
   function onDown(event) {
     pointer=event.button===0 ? [event.clientX,event.clientY] : null;
@@ -246,6 +267,8 @@ export function createFieldActivities(ctx) {
     for (const pin of pins.values()) pin.hidden=true;
   }
   return {
+    station(id) { return systems.flatMap(system=>system.interactions()).find(site=>site.id===id); },
+    chooseStation(id) { chosenStation=id; },
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
     getSunBoard:sunTable.getContext,
     get elevenPosition(){return eleven.position;},

@@ -1,0 +1,234 @@
+import {createExhibit} from './exhibits.js';
+import {stops} from './content.js';
+import {homeMementos, packingMementos} from './evening-home-items.js';
+import {libraryQuery, libraryWords, rankSamplePapers, sampleReaders} from './recommendation-study.js';
+
+const names={
+  teaching:['The teaching building','教学楼'],center:['The discussion table','学创中心讨论桌'],
+  library:['The library workbench','图书馆实验桌'],gate:['The gate signpost','校门路牌'],
+  print:['The print window','街角打印亭'],canteen:['The canteen window','食堂窗口'],
+  'north-lake':['The lakeside bench','北湖长椅'],home:['The room off campus','校外的小窝'],
+  graduation:['The graduation suitcase','毕业行李箱'],grill:['Huo Lu Huo','火炉火'],fish:['Mala Yufu','麻辣渔夫'],
+  wolf:['Lang Erxia','狼二夏'],sun:['sun123zxy','sun123zxy'],eleven:['Eleven at the court','半场的十一号'],
+};
+const meals={rice:['Tomato and egg rice','番茄炒蛋饭'],noodles:['Mushroom noodle soup','香菇汤面'],dumplings:['Chive dumplings','韭菜饺子']};
+const objects={sketch:['graph sheet','图论草稿'],annotated:['annotated graph','带批注的草稿'],
+  key:['house key','房门钥匙'],ticket:['paper slip','纸票'],leaf:['lake leaf','湖边的落叶']};
+
+// This is the text counterpart to walking up to a prop. Persistent discoveries
+// share the same evening store and restaurant recipes as the 3D campus.
+export function createTextWalk({host,lang,evening,onChange}) {
+  const t=(en,zh)=>lang==='zh'?zh:en;
+  let place='teaching', route=[], sceneStep=0, feedback='', reader='', rule='', compared=false, delivered='';
+  let deskOccupied=false, printed='', stampView;
+  const doc=host.ownerDocument;
+
+  function clearLocal() {
+    route=[]; sceneStep=0; feedback=''; reader=''; rule=''; compared=false; delivered='';
+    deskOccupied=false; printed=''; stampView=null;
+  }
+  function select(id) {
+    if (!Object.hasOwn(names,id)) return false;
+    if (place!==id) { clearLocal(); place=id; }
+    render();
+    return true;
+  }
+  function go(id) {
+    select(id);
+    onChange?.(id);
+    host.querySelector('h3')?.focus({preventScroll:true});
+  }
+  function patch(changes) {
+    if (!evening.get().active) evening.start();
+    evening.set(changes);
+  }
+  function render() {
+    const state=evening.get();
+    host.dataset.textLocation=place;
+    host.classList.add('evening-walk');
+    const previous=host.contains(doc.activeElement) ? doc.activeElement.dataset.textAction : null;
+    const fragment=doc.createDocumentFragment();
+    function line(tag,content,cls='') {
+      const el=doc.createElement(tag); el.textContent=content;
+      if (cls) el.className=cls;
+      fragment.append(el);
+      return el;
+    }
+    const title=line('h3',t(...names[place])); title.tabIndex=-1;
+    const say=content=>line('p',content);
+    const actions=doc.createElement('div'); actions.className='evening-walk-actions';
+    function button(id,label,action,selected) {
+      const b=doc.createElement('button'); b.type='button'; b.dataset.textAction=id; b.textContent=label;
+      if(selected!==undefined) b.setAttribute('aria-pressed',String(selected));
+      b.addEventListener('click',()=>{
+        const before=place;
+        feedback=''; action();
+        if (before===place) render();
+      });
+      actions.append(b);
+    }
+    const visit=(id,label)=>button('go-'+id,label,()=>go(id));
+    function center() {
+      if (state.draft==='none') {
+        say(t('The open chair faces a clean board. Bring the four-point sketch over from class.','空椅子正对着黑板。去教学楼把那张四点图带来，就能主持这一轮讨论。'));
+        visit('teaching',t('Get the sheet','去拿草稿'));return;
+      }
+      if (state.draft==='annotated') {
+        const trace=(state.draftPath || 'DCAB').split('').join(' → ');
+        say(t('Your sheet keeps both traces. '+trace+' works. Removing C separates D from A and B, so C cannot be a starting point.','纸上留着两条笔迹，'+trace+' 走通了。拿掉 C，D 和 A、B 分开了，因此 C 不能作起点。'));
+        visit('home',t('Carry the sheet home','带着批注回家'));return;
+      }
+      if (!sceneStep) {
+        say(t('Today you take the chalk. A–B–C is a triangle, with D joined only to C. If a graph has a Hamiltonian path, can you start anywhere?','今天由你拿粉笔。A、B、C 围成三角形，D 只连着 C。有一条哈密顿路径，就能从任意一点出发吗？'));
+        button('host',t('Invite someone to start from C','请同桌从 C 试试'),()=>{sceneStep=1;});return;
+      }
+      if (route.length===4) {
+        say(t('Your route is '+route.join(' → ')+'. It visits all four points exactly once.','你的路线是 '+route.join(' → ')+'，恰好经过四点各一次。'));
+        button('annotate',t('Keep both traces on the sheet','把两条笔迹带在身上'),()=>patch({draft:'annotated',draftPath:route.join('')}));return;
+      }
+      say(t('Your neighbour traces C → A → B. D is stranded. Try starting from the leaf instead.','同桌从 C 走到 A，再走到 B。D 落下了。换你从末端的顶点试一条路。'));
+      if (route.length) say(route.join(' → '));
+      const edges={A:['B','C'], B:['A','C'], C:['A','B','D'], D:['C']};
+      const next=route.length?edges[route.at(-1)].filter(v=>!route.includes(v)):['D'];
+      for (const v of next) button('vertex-'+v,v,()=>{route.push(v);});
+    }
+    function library() {
+      const picked=sampleReaders.find(item=>item.id===reader);
+      if(!picked) {
+        say(t('Example catalogue. The same three papers answer a subject query for '+libraryQuery(t)+'. Choose a reader to try another ranking.','示例目录。同样三篇文章，都用“'+libraryQuery(t)+'”检索。挑一位读者，对照两种排法。'));
+        for(const sample of sampleReaders) button('reader-'+sample.id,t(...sample.name),()=>{
+          reader=sample.id; rule='topic'; compared=false; delivered='';
+        });
+        return;
+      }
+      say(t(...picked.request));
+      const ranked=rankSamplePapers(picked,rule);
+      if (delivered==='filed') {
+        say(t('The comparison is filed with tonight’s notes.','两次排序的对照已经收进今晚的手记。'));
+        const details=doc.createElement('details'), summary=doc.createElement('summary'), memory=doc.createElement('p');
+        summary.textContent=t('Chenxu’s first lab project','晨旭的第一个实验室项目');
+        memory.textContent=stops.find(stop=>stop.id==='library')[lang].intro;
+        details.append(summary,memory);fragment.append(details);
+        button('more-readers',t('Try another reader','换一位读者'),()=>{reader='';});return;
+      }
+      if(delivered) {
+        const row=ranked.find(({paper})=>paper.id===delivered);
+        say(t(...row.paper.title)+' · '+libraryWords(row.paper.format,t));
+        say(row.interest ? t('“That is the sort of paper I wanted.”','“这正是我想读的形式。”')
+          :t('“Same subject, but I was hoping for '+libraryWords(picked.wants,t)+'.”','“主题是相关的，但我想看的是'+libraryWords(picked.wants,t)+'。”'));
+        if(compared) button('file',t('File the comparison','收好实验记录'),()=>{delivered='filed';patch({experiment:reader});});
+        button('try-again',t('Try another paper','换篇试试'),()=>{delivered='';});
+      } else {
+        say(rule==='topic'?t('Sorted by subject matches. Hand one paper to the reader.','已按主题命中数排行。挑一篇递给读者。'):t('Sorted by reader preference. Hand one paper to the reader.','已按偏好命中数排行。挑一篇递给读者。'));
+        for (const {paper,score} of ranked) button('offer-'+paper.id,t(...paper.title)+' · '+t(score+' pts',score+' 分'),()=>{delivered=paper.id;});
+      }
+      const other=rule==='topic'?'interest':'topic';
+      button(other,other==='interest'?t('Compare reader interest','对照读者兴趣'):t('Compare subject matches','对照主题排法'),()=>{rule=other; delivered=''; compared=true;});
+    }
+    function home() {
+      if(!state.active && state.deskItem) {
+        say(t('On your desk from last time: '+t(...objects[state.deskItem])+'.','上次留下的'+t(...objects[state.deskItem])+'还在桌上。'));
+        visit('graduation',t('Open the suitcase','打开毕业行李箱'));
+        button('another',t('Start another evening','再过一个傍晚'),()=>{
+          clearLocal();evening.start();go('teaching');
+        });
+      } else if(!state.door) {
+        say(t('The key catches in the lock. The room beyond the door is quiet.','钥匙插进锁孔，屋子里静悄悄的。'));
+        button('unlock',t('Open your door','打开房门'),()=>patch({door:true}));
+      } else if(!state.lamp) {
+        say(t('The last light from the landing reaches the desk.','楼道里最后一点光落在书桌边。'));
+        button('lamp',t('Turn on the lamp','打开台灯'),()=>patch({lamp:true}));
+      } else if(!deskOccupied) {
+        say(t('In the pool of light, the chair is waiting at the desk.','灯光落在桌面，桌前留着一把椅子。'));
+        button('sit',t('Pull up the chair','拉开椅子坐下'),()=>{deskOccupied=true;});
+      } else {
+        say(t('Empty your pockets. What will still be on the desk when you return?','把口袋里的东西摊开。等你再回来，哪件还要留在桌上？'));
+        for(const item of homeMementos(state)) button('keep-'+item,t(...objects[item]),()=>{
+          deskOccupied=false;evening.finish(item);
+        });
+      }
+    }
+    function friends() {
+      if (place==='wolf') {
+        say(sceneStep?t('He stops, adjusts his sunglasses and nods back.','他收住脚步，扶了扶墨镜，朝你点头。'):t('Lang Erxia is crossing the path within waving distance.','狼二夏从前面的小径走过，抬手就能看见你。'));
+        if(!sceneStep) button('wave',t('Raise a hand','抬手打招呼'),()=>{sceneStep=1;patch({friend:'wolf'});});
+        else {
+          button('stroll',t('Walk a little together','并肩走一段'),()=>{feedback=t('Your footsteps fall into step.','两个人的脚步慢慢合上了。');});
+          button('bye',t('Wave goodbye','挥手道别'),()=>go('gate'));
+        }
+      } else if(place==='sun') {
+        if(sceneStep) {
+          say(t('He turns over the tiles. Two, three, four mirror eight, seven, six.','他把牌翻过来。二三四对应八七六，正好成镜像。'));
+          button('again',t('Turn the tiles back','把牌翻回去'),()=>{sceneStep=0;});
+        } else {
+          say(t('sun123zxy holds up the three tile. Reflect the ranks about five. Which tile faces it?','sun123zxy 举起三万。把点数沿五万对折，哪张正好在另一侧？'));
+          for(const [v,en,zh] of [[6,'Six','六万'],[7,'Seven','七万'],[8,'Eight','八万']]) button('tile-'+v,t(en,zh),()=>{
+            if(v===7){sceneStep=1;patch({friend:'sun'});}
+            else feedback=t('Count two steps away from five.','从五万往另一侧数两步。');
+          });
+        }
+      } else {
+        const prompts=[['The ball bounces towards you at the half court.','半场边，球往你这边弹来。'],['Eleven shows his hands for the last pass.','十一号张开双手，等你回传。'],['He tucks the ball under his arm and raises his hand.','他把球夹在臂弯里，抬起一只手。'],['Your palms meet beside the court.','球场边，两个人的掌心碰在一起。']];
+        say(t(...prompts[sceneStep]));
+        const moves=[['Catch','接住球'],['Pass it back','传回给十一号'],['High five','击掌']];
+        if(sceneStep<moves.length) button('pass-'+sceneStep,t(...moves[sceneStep]),()=>{sceneStep++;if(sceneStep===3)patch({friend:'eleven'});});
+      }
+    }
+    switch(place) {
+      case 'teaching':
+        if(state.draft==='none') {
+          say(t('A, B and C form a triangle on a loose sheet. D stands outside it. Add the edge C—D before you go.','课桌上摊着张草稿，A、B、C 围成三角形，D 孤零零落在外边。下课前还差一笔 C—D。'));
+          button('draw',t('Draw C—D and take the sheet','补上 C—D，夹走草稿'),()=>patch({draft:'sketch'}));
+        } else {
+          say(state.draft==='annotated'?t('Both attempts are marked on your graph.','纸上已经留下了两条路线。'):t('The four-point sketch is in your pocket. There is still room in the margin.','四点图已经收进衣袋，页边还留着空白。'));
+          visit('center',t('Take it to the discussion table','去学创中心继续画'));visit('home',t('Take it home','直接带回小窝'));
+        }break;
+      case 'center':center();break;
+      case 'library':library();break;
+      case 'gate': {
+        say(t('The road sign turns towards four paths. Choose where this evening goes.','校门旁的路牌指向四条路。站在这个路口，由你来选今晚的方向。'));
+        for(const [turn,id,en,zh] of [['home','home','Back home','回小窝'],['lake','north-lake','By the lake','去北湖'],['food','fish','Grilled fish','去麻辣渔夫'],['center','center','Talk maths','去学创中心']]) button('turn-'+turn,t(en,zh),()=>{patch({turn});go(id);});
+        visit('print',t('Stop at the print window','到打印亭停一下'));break;
+      }
+      case 'print':
+        if(printed) {
+          say(t('The slip is in the output tray.','打印好的纸从出口伸出来。'));
+          button('pickup',t('Take the slip','取走纸票'),()=>{printed='';patch({souvenir:'ticket'});feedback=t('You put the slip in your pocket.','你把纸票放进了口袋。');});
+        } else {
+          say(t('The small printer by the crossing is ready.','斑马线边的打印机亮着灯。'));
+          button('print-route',t('Print a route slip','打印放学路条'),()=>{printed='route';});
+          if(state.draft!=='none') button('print-graph',t('Copy your graph','复印草稿'),()=>{printed='graph';});
+        }break;
+      case 'canteen':
+        say(state.meal ? (state.mealEaten?t('Your empty tray is back at the window.','吃空的餐盘已经送回窗口。'):t('The tray holds your '+t(...meals[state.meal])+'. The window table is free.','餐盘上是你点的'+t(...meals[state.meal])+'，窗边小桌正空着。')):t('The steam clears for a moment. What will you have tonight?','窗口的热气散开一点。今晚你想吃哪样？'));
+        if(state.meal && !state.mealEaten) button('eat',t('Eat at the window table','到窗边小桌吃饭'),()=>patch({mealEaten:true}));
+        for(const [id,name] of Object.entries(meals)) button('order-'+id,t(...name),()=>patch({meal:id,mealEaten:false}));
+        break;
+      case 'north-lake':
+        say(state.pause==='lake'?t('From the bench, ducks circle their little house. There is a fallen leaf beside your shoe.','坐在岸边，能看见鸭子绕着湖中的小屋游。一片落叶停在你鞋边。'):t('There is an empty seat by the water.','水边空着一个座位。'));
+        if(state.pause!=='lake')button('rest',t('Sit for a while','坐一会儿'),()=>patch({pause:'lake'}));
+        else if(!state.souvenirs?.includes('leaf') && state.souvenir!=='leaf')button('leaf',t('Pick up the leaf','拾起落叶'),()=>patch({souvenir:'leaf'}));
+        else say(t('The leaf is tucked in your pocket.','落叶已经收进衣袋。'));
+        break;
+      case 'home':home();break;
+      case 'graduation':
+        say(state.packed?t('You packed the '+t(...objects[state.packed])+'.','毕业行李箱里放着'+t(...objects[state.packed])+'。'):t('The suitcase is open. Pick something from this room for your next trip.','行李箱开着。挑一件屋里的东西，带它去下一段旅程。'));
+        for(const item of packingMementos(state)) button('pack-'+item,t(...objects[item]),()=>evening.set({packed:item}),state.packed===item);
+        break;
+      case 'grill':case 'fish':
+        // Reuse the original playable restaurant and its persistent postcard.
+        stampView=stampView || doc.createElement('div');
+        if(!stampView.hasChildNodes()) stampView.append(createExhibit(place,lang));
+        fragment.append(stampView);break;
+      default:friends();
+    }
+    if(feedback) line('p',feedback,'evening-walk-result').setAttribute('role','status');
+    if(actions.childElementCount) fragment.append(actions);
+    host.replaceChildren(fragment);
+    if(previous) {
+      const buttons=Array.from(host.querySelectorAll('[data-text-action]'));
+      (buttons.find(el=>el.dataset.textAction===previous) || buttons[0] || title).focus({preventScroll:true});
+    }
+  }
+  return {select,render,get location(){return place;}};
+}
