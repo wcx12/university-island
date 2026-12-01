@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const fabric = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88});
-const jacket = 0x235d54, shirt = 0xf3e8d4, skin = 0xe7b59c;
-const denim = 0x354554, canvas = 0xaa7945;
+const jacket=0x263340, shirt=0xf0e8d8, skin=0xe6b29a;
+const trousers=0x454448, sling=0x454b50;
 
 // At atlas scale the whole figure covers only a handful of pixels. Put all
 // the visible colour blocks in one skin, driven by the same animated joints
@@ -16,10 +16,10 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
     const first=vertices.length/3;
     tint.setHex(color);
     for (let r=0;r<rows.length;r++) {
-      const [y,cx,rx,rz]=rows[r];
+      const [y,cx,rx,rz,cz=0]=rows[r];
       for (let j=0;j<sides;j++) {
         const a=2*Math.PI*j/sides;
-        vertices.push(cx+rx*Math.cos(a),y+(r===0 && edge?edge(a):0),rz*Math.sin(a));
+        vertices.push(cx+rx*Math.cos(a),y+(r===0 && edge?edge(a):0),cz+rz*Math.sin(a));
         colors.push(tint.r,tint.g,tint.b);
         joints.push(jointIndex,0,0,0); weights.push(1,0,0,0);
         if (r+1<rows.length) {
@@ -32,11 +32,11 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
     for (let i=1;i<sides-1;i++) indices.push(first,first+i,first+i+1,last,last+i+1,last+i);
   }
 
-  shape(root,denim,[[-.10,-.017,.10,.14],[.032,-.008,.131,.183]]);
-  shape(chest,jacket,[[-.007,0,.14,.18],[.092,0,.15,.20],[.49,.009,.17,.257],[.58,0,.136,.22],[.62,0,.10,.11]]);
-  shape(chest,shirt,[[.03,.134,.015,.033],[.38,.169,.019,.079],[.47,.172,.014,.086],[.58,.124,.013,.080],[.615,.072,.025,.06]]);
-  if (mode!=='drive') shape(chest,canvas,[[.065,-.209,.087,.126],[.14,-.216,.137,.155],
-    [.49,-.215,.113,.15],[.58,-.192,.085,.13]]);
+  shape(root,trousers,[[-.073,-.017,.078,.11],[.055,-.008,.126,.17]]);
+  shape(chest,jacket,[[.043,0,.145,.195],[.10,0,.153,.205],[.485,.009,.165,.252],[.57,0,.136,.200],[.62,0,.10,.11]]);
+  shape(chest,shirt,[[.022,.122,.024,.132],[.078,.150,.013,.081],[.38,.177,.015,.079],[.47,.178,.015,.082],[.58,.124,.013,.080],[.615,.072,.025,.06]]);
+  if (mode!=='drive') shape(chest,sling,[[.200,-.171,.039,.089,-.047],[.257,-.189,.055,.162,-.008],
+    [.368,-.197,.054,.172,.012],[.455,-.187,.041,.098,.041]]);
   shape(chest,skin,[[.596,.001,.078,.074],[.727,.01,.084,.079]]);
   shape(head,skin,[[-.010,.067,.073,.077],[.071,.025,.135,.137],[.204,-.016,.184,.174],
     [.345,-.026,.171,.167],[.423,-.043,.098,.11]]);
@@ -44,14 +44,14 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
     [.405,-.046,.180,.184],[.476,-.065,.088,.094]],
     a=>.095*Math.cos(a)-.018*Math.sin(3*a));
   for (const {shoulder,forearm,hand} of arms) {
-    shape(shoulder,jacket,[[-.305,0,.073,.078],[-.10,0,.087,.090],[.013,0,.084,.09]]);
-    shape(forearm,jacket,[[-.233,0,.054,.057],[-.153,0,.069,.075],[.027,0,.075,.079]]);
+    shape(shoulder,jacket,[[-.314,0,.071,.074],[-.10,0,.083,.085],[.013,0,.079,.084]]);
+    shape(forearm,jacket,[[-.247,0,.050,.053],[-.153,0,.064,.069],[.020,0,.072,.074]]);
     shape(hand,skin,[[-.109,0,.028,.018],[-.055,0,.040,.025],[.012,0,.029,.021]]);
   }
   for (const {thigh,shin,shoe} of legs) {
-    shape(thigh,denim,[[-.469,.002,.077,.076],[-.29,0,.100,.094],[.022,-.009,.114,.108]]);
-    shape(shin,denim,[[-.449,0,.062,.067],[-.19,-.013,.090,.086],[.023,.004,.078,.077]]);
-    shape(shoe,0xd8d5c8,[[-.088,.047,.151,.073],[-.050,.051,.163,.082],[.036,-.008,.103,.066]]);
+    shape(thigh,trousers,[[-.469,.002,.077,.076],[-.29,0,.100,.094],[.022,-.009,.114,.108]]);
+    shape(shin,trousers,[[-.449,0,.070,.069],[-.19,-.013,.090,.084],[.023,.004,.082,.078]]);
+    shape(shoe,0xe2ddcd,[[-.088,.047,.151,.068],[-.050,.051,.163,.076],[.036,-.008,.103,.062]]);
   }
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));

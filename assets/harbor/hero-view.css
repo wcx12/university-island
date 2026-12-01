@@ -1,5 +1,5 @@
 .hero-directory-card .resident-avatar { background:#d9e1da; }
-.hero-directory-card .resident-avatar img { width:355%; left:-128%; top:-22%; }
+.hero-directory-card .resident-avatar img { width:100%; height:100%; left:0; top:0; object-fit:cover; }
 #hero-dialog { box-sizing:border-box; width:min(38rem,calc(100vw - 1.3rem)); max-height:94dvh; margin:auto; padding:0; border:1px solid #a7ad97; border-radius:16px; color:#223c32; background:#f7f5ea; overflow:auto; }
 #hero-dialog::backdrop { background:#142f2aea; }
 #hero-dialog header { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.3rem .85rem; }
@@ -23,3 +23,6 @@
 #hero-dialog button:focus-visible,.hero-stage:focus-visible { outline:3px solid #ba6638; outline-offset:-3px; }
 @media (max-width:410px) { .hero-controls { padding:.45rem; gap:2px; } #hero-dialog .hero-modes button { padding:0 .42rem; } .hero-orbit button { min-width:33px; } }
 @media (max-height:480px) { #hero-dialog header { padding:.35rem .85rem; } #hero-dialog h2 { font-size:1.25rem; } .hero-stage { height:52dvh; min-height:7rem; } }
+
+.hero-walk-link { align-self:center; padding:.4rem .3rem; color:#345d4e; text-underline-offset:3px; }
+.hero-walk-link:focus-visible { outline:3px solid #ba6638; outline-offset:1px; }

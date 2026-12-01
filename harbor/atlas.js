@@ -264,6 +264,12 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     selectCamera(view===cameraPreference?'third':view);
   });
   function readHash() {
+    if(campus && location.hash==='#walk-campus') {
+      if(!car) {heroView?.open();return;}
+      startAt(stops.find(stop=>stop.id==='teaching'));
+      changeTransport('walk');selectCamera('third');
+      return;
+    }
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
     if (campus && /^#hillside-(arrival|sundeck|daybed|living|sofa|dining|primary-suite|bed|cinema)$/.test(location.hash)) {
       visitHillsideRoom(location.hash.slice(1));
@@ -738,7 +744,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         }
       }
       const overviewWidth = extent/explorer.view.zoom;
-      const parked = driving && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
+      const parked = driving && car.mode!=='walk' && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
       const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
       const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
@@ -771,15 +777,16 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
           }
           if (yaw || pitch) firstLook.turn(Math.sign(yaw)*dt*1.95,pitch*dt*1.35);
           if (car.mode==='walk' && !car.isSeated && controls.travelHeading===undefined) {
-            // Transfer the gaze to the walker's body exactly once. Subsequent
-            // forward, reverse and side steps all share that world heading.
-            controls.turningHead=Math.abs(firstLook.angles.yaw)>.00001;
+            controls.turningHead=firstLook.consumeMovement();
             controls.firstPersonHeading=car.root.rotation.y+firstLook.angles.yaw;
-            firstLook.angles.yaw=0;
           }
         }
       }
-      if (!paused && (driving || car.speed)) car.update(dt,controls);
+      if (!paused && (driving || car.speed)) {
+        const bodyTurn=car.update(dt,controls);
+        // Preserve the world-space gaze while the planted feet catch up.
+        if (bodyTurn && controls.firstPersonHeading!==undefined) firstLook.angles.yaw-=bodyTurn;
+      }
       world.companion?.update(elapsed, dt, car, {paused, active:driving, reducedMotion:reduced.matches});
       if (driving && !paused) activities?.update(dt);
       field?.update(elapsed,dt,{active:driving,paused,reduced:reduced.matches});

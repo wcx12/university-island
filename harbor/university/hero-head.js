@@ -5,14 +5,13 @@ import { getHeroFaceTexture, getHeroEyeTexture, heroFaceUV } from './hero-comple
 
 // Neck socket at the origin. The facial midline looks down +X.
 const skull = [
-  [-.017,.102,.101,.001], [-.014,.129,.077,.030], [-.006,.145,.048,.053],
-  [.009,.154,.007,.077], [.031,.155,-.041,.102],
-  [.055,.153,-.081,.124], [.079,.153,-.111,.140],
-  [.104,.154,-.136,.153], [.142,.156,-.161,.165], [.18,.158,-.182,.176],
-  [.225,.153,-.199,.184], [.270,.157,-.205,.190],
-  [.32,.151,-.198,.187], [.365,.126,-.178,.167],
-  [.403,.086,-.150,.130], [.43,.040,-.108,.076],
-  [.441,-.032,-.046,.016],
+  [-.019,.111,.106,.002], [-.015,.139,.071,.040], [-.005,.151,.036,.064],
+  [.010,.158,-.009,.084], [.031,.159,-.059,.110],
+  [.055,.151,-.104,.137], [.079,.151,-.128,.149],
+  [.104,.155,-.147,.156], [.142,.158,-.168,.165], [.18,.159,-.185,.177],
+  [.225,.153,-.199,.183], [.270,.157,-.205,.188],
+  [.32,.151,-.198,.187], [.365,.126,-.178,.167], [.403,.086,-.150,.130],
+  [.43,.040,-.108,.076], [.441,-.032,-.046,.016],
 ];
 const Y_EYE = .213;
 const EYE_HALF = .0505;
@@ -51,29 +50,42 @@ function relief(y,z) {
   const a=Math.abs(z);
   // The cheek turns up and out toward the ear; the hollow turns down toward
   // the mouth. A constant-height cheek ridge reads as a stripe in profile.
-  const malar=.168+.27*(a-.102);
-  const mouthLine=.081+.004*(a/.052)**2+.0009*Math.sin(z*24);
-  return .011*bump(y,a,malar,.108,.044,.057)
-    -.0045*bump(y,a,.116+.28*(a-.112),.110,.046,.041)
-    -.007*bump(y,a,.218,.078,.023,.047)
-    +.006*bump(y,a,.240+.052*(a-.080),.076,.020,.051)
-    +.0036*bump(y,a,.193+.095*(a-.080),.076,.010,.042)
-    +.031*bump(y,z,.198,0,.064,.025)
-    +.028*bump(y,z,.154,0,.021,.024)
-    +.012*bump(y,a,.145,.025,.013,.014)
-    -.0036*bump(y,a,.137,.021,.005,.011)
-    +.0028*bump(y,a,.114,.009,.017,.0065)
-    +.009*bump(y,z,.086,0,.023,.053)
-    +.0058*bump(y,a,mouthLine+.006,.013,.0055,.022)
-    -.0027*bump(y,z,mouthLine,0,.0032,.041)
-    +.0057*bump(y,z,mouthLine-.008,0,.0075,.036)
-    -.0016*bump(y,z,.057,0,.012,.034)
-    +.0042*bump(y,z,.027,0,.026,.042);
+  const malar=.177+.24*(a-.102);
+  const mouthLine=.081+.0028*(a/.052)**2+.0007*Math.sin(z*24);
+  // The brow, cheek and mandible form three ledges around the softer orbit
+  // and buccal hollow. Keep broad transitions where skin crosses the bone.
+  const bone=.016*bump(y,a,malar,.108,.043,.054)
+    -.008*bump(y,a,.121+.23*(a-.112),.104,.041,.049)
+    +.005*bump(y,a,.084,.131,.027,.024)
+    -.012*bump(y,a,.218,.080,.024,.052)
+    +.013*bump(y,a,.246+.043*(a-.080),.066,.019,.061)
+    +.003*bump(y,a,.192+.10*(a-.080),.078,.010,.046);
+  // A slender nasion widens into paired domes and separate alar wings.
+  // The soft steps along the ridge stay legible in side light.
+  const nose=.021*bump(y,z,.215,0,.064,.029)
+    +.023*bump(y,z,.183,0,.046,.025)
+    +.020*bump(y,z,.158,0,.025,.023)
+    +.010*bump(y,a,.154,.011,.017,.014)
+    +.018*bump(y,a,.146,.030,.015,.013)
+    -.0020*bump(y,a,.136,.026,.006,.009)
+    +.009*bump(y,z,.134,0,.021,.013);
+  const mouth=.003*bump(y,a,.114,.009,.017,.006)
+    +.010*bump(y,z,.087,0,.025,.052)
+    +.0065*bump(y,a,mouthLine+.006,.012,.0055,.020)
+    -.0032*bump(y,z,mouthLine,0,.0035,.044)
+    +.0075*bump(y,z,mouthLine-.009,0,.0075,.034)
+    -.004*bump(y,z,.056,0,.011,.031)
+    +.007*bump(y,z,.026,0,.021,.043)
+    -.002*bump(y,a,.082,.050,.006,.009);
+  return bone+nose+mouth;
 }
 function surface(y,z) {
   const front=section(y,1), back=section(y,2), width=section(y,3);
   const s=clamp(Math.abs(z)/width,0,1), c=Math.sqrt(1-s*s);
-  return (front+back)/2 + (front-back)/2*(1-s**2.24)**(1/2.24) + relief(y,z)*c;
+  // Broader jaw corners and a softer transition to the temple, independent
+  // of the nose depth. A single oval made the jaw disappear in three quarters.
+  const exponent=2.16+.28*bump(y,z,.079,0,.055,.29);
+  return (front+back)/2+(front-back)/2*(1-s**exponent)**(1/exponent)+relief(y,z)*c;
 }
 function makeGrid(parent, cols, rows, sample, reverse=false) {
   const positions=[], color=[], indices=[];
@@ -109,7 +121,7 @@ function sculptFace(parent, material) {
     const z=w*Math.sin(t);
     const x=front>=0 ? surface(y,z) : (near+far)/2+(near-far)/2*front;
     // Lift the mandibular ramus towards the ear, independently of the chin.
-    const jaw=.016*THREE.MathUtils.smoothstep(1-front,.24,1.72)
+    const jaw=.022*THREE.MathUtils.smoothstep(1-front,.24,1.72)
       *THREE.MathUtils.smoothstep(.20-y,0,.17)*THREE.MathUtils.smoothstep(y,-.017,.052);
     // Relax the inner brow and lift the two mouth corners by slightly
     // different amounts. The central lip seam stays on its sculpted ridge.
@@ -132,16 +144,19 @@ function sculptFace(parent, material) {
 }
 function eyeAt(u,side) {
   const z=side*(EYE_CENTER+(u*2-1)*EYE_HALF);
-  const baseline=Y_EYE+.0096*(u-.46)+.00085*side;
+  const baseline=Y_EYE+.0062*(u-.46)+.00085*side;
   const arch=Math.max(0,Math.sin(Math.PI*u));
-  const top=baseline+.0174*arch**.82*(1.12-.27*u);
-  const bottom=baseline-.0123*arch**.90*(1.09-.21*u);
+  const top=baseline+.0152*arch**.88*(1.09-.20*u)*(1+.014*side);
+  const bottom=baseline-.0101*arch**.94*(1.08-.17*u);
   return {z,baseline,top,bottom,arch};
 }
 function eyeDepth(y,z,side) {
   const u=clamp(((side*z-EYE_CENTER)/EYE_HALF+1)/2,0,1);
   const {baseline,arch}=eyeAt(u,side);
-  return surface(y,z)+.0014+.0039*arch*Math.max(.47,1-((y-baseline)/.027)**2);
+  // The cornea projects in front of the orbit. Looking across its lateral
+  // edge should show a rounded eye behind the eyelid instead of a flat print.
+  const cap=arch**.95*Math.max(.37,1-((y-baseline)/.022)**2);
+  return surface(y,z)+.0011+.010*cap;
 }
 const corneaOffset = .0009;
 const eyeMidpoint = new THREE.Vector3();
@@ -155,7 +170,7 @@ export function getHeroEyePosition(head,out) {
   return head.localToWorld(out.copy(eyeMidpoint));
 }
 function faceStrip(parent, side, profile, shade, cols=24, rows=3) {
-  makeGrid(parent,cols,rows,(u,v)=>{
+  return makeGrid(parent,cols,rows,(u,v)=>{
     const {z,y,offset}=profile(u,v);
     const c=typeof shade==='number' ? pigment(shade) : shade(u,v);
     return [surface(y,z)+offset,y,z,c];
@@ -176,6 +191,7 @@ function sculptEye(fixed, eyes, side) {
   },side<0);
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setAttribute('lidUv',new THREE.Float32BufferAttribute(lidUv,1));
+  geometry.setAttribute('eyeSide',new THREE.Float32BufferAttribute(new Float32Array(lidUv.length).fill(side),1));
   geometry.morphAttributes.position=[new THREE.Float32BufferAttribute(shut,3)];
   // Give the lid a turning plane between the lash line and the tarsal fold.
   // At both corners its height and projection taper into the existing orbit.
@@ -197,14 +213,7 @@ function sculptEye(fixed, eyes, side) {
   },side<0);
   // The curved rim sits over the cornea. Blend its normals into the orbit
   // so a glancing light doesn't turn the entire lid into a bright stripe.
-  const positions=lid.attributes.position, normals=lid.attributes.normal;
-  const n=new THREE.Vector3(), orbit=new THREE.Vector3(), delta=.0004;
-  for(let i=0;i<positions.count;i++){
-    const y=positions.getY(i), z=positions.getZ(i);
-    orbit.set(2*delta,surface(y-delta,z)-surface(y+delta,z),surface(y,z-delta)-surface(y,z+delta)).normalize();
-    n.fromBufferAttribute(normals,i).lerp(orbit,.65).normalize();
-    normals.setXYZ(i,n.x,n.y,n.z);
-  }
+  softenLidNormals(lid,.65);
   lid.morphAttributes.position=[new THREE.Float32BufferAttribute(closedLid,3)];
   // The moist inner corner breaks the sharp point of the painted eye.
   faceStrip(fixed,side,(u,v)=>{
@@ -217,17 +226,40 @@ function sculptEye(fixed, eyes, side) {
     return {z,y:baseline-.0027*arch+(v-.5)*(.00025+.0022*arch),offset:.0008+.0002*arch};
   },(u)=>pigment(0x775649).clone().lerp(pigment(0xbc8975),1-Math.sin(Math.PI*u)),28,2);
 }
+function softenLidNormals(geometry,weight) {
+  const positions=geometry.attributes.position,normals=geometry.attributes.normal;
+  const n=new THREE.Vector3(), orbit=new THREE.Vector3(), delta=.0004;
+  for(let i=0;i<positions.count;i++){
+    const y=positions.getY(i), z=positions.getZ(i);
+    orbit.set(2*delta,surface(y-delta,z)-surface(y+delta,z),surface(y,z-delta)-surface(y,z+delta)).normalize();
+    n.fromBufferAttribute(normals,i).lerp(orbit,weight).normalize();
+    normals.setXYZ(i,n.x,n.y,n.z);
+  }
+}
+// The lower lid supports the cornea across the centre and fades into the
+// tear trough at each end. Its outer edge is buried in the cheek surface.
+function sculptLowerLid(parent,side) {
+  const skin=pigment(0xe6b29a), rim=pigment(0xc99180);
+  const lid=faceStrip(parent,side,(u,v)=>{
+    const {z,bottom,arch}=eyeAt(u,side);
+    const y=bottom-(.0105*arch+.0002)*(1-v);
+    const edge=eyeDepth(bottom,z,side)-surface(bottom,z)+.0002;
+    const offset=mix(-.0017,edge,v)+.00055*Math.sin(v*Math.PI)*arch;
+    return {y,z,offset};
+  },(u,v)=>skin.clone().lerp(rim,.24*v*v*Math.sin(u*Math.PI)),32,4);
+  softenLidNormals(lid,.90);
+}
 function sculptEar(parent,side) {
-  const bowl=pigment(0xc18979), skin=pigment(0xe6b59b);
+  const bowl=pigment(0xbd8e7b), skin=pigment(0xe6b29a);
   // The concha sits forward of the helix. The lobe hangs below it and is
   // flatter than the curled upper rim.
   makeGrid(parent,36,12,(u,r)=>{
     const angle=u*Math.PI*2, a=Math.cos(angle), b=Math.sin(angle);
-    const x=-.035+r*(a*(.026+.006*b)-.011*b)-.003*r*r;
-    const y=.205+r*(.046*b+.0035*a);
+    const x=-.032+r*(a*(.028+.005*b)-.010*b)-.003*r*r;
+    const y=.201+r*(.052*b+.0045*a);
     const helix=Math.exp(-(((r-.75)/.19)**2))*(.75+.25*b);
     const join=THREE.MathUtils.smoothstep(r,.82,1);
-    const depth=.187+.014*helix+.004*r*b-.012*(r*b)**2-.012*join;
+    const depth=.187+.013*helix+.005*r*b-.010*(r*b)**2-.016*join;
     const tint=clamp(.26+.68*helix+.23*Math.max(0,-r*b)-.15*a*(1-r),0,1);
     return [x,y,side*depth,bowl.clone().lerp(skin,tint)];
   },side<0);
@@ -262,22 +294,34 @@ function artMaterial(map, fill, roughness) {
   return new THREE.MeshStandardMaterial({map,roughness,metalness:0,emissive:0xffffff,
     emissiveMap:map,emissiveIntensity:fill});
 }
-function eyeMaterial() {
-  const material=artMaterial(getHeroEyeTexture(),.12,.52);
+function eyeMaterial(gaze) {
+  const map=getHeroEyeTexture();
+  const material=new THREE.MeshPhysicalMaterial({map,color:0xf6efeb,roughness:.26,metalness:0,specularIntensity:.18,
+    clearcoat:.035,clearcoatRoughness:.19,ior:1.30,emissive:0xffffff,
+    emissiveMap:map,emissiveIntensity:.045});
+
   // The eyelid obscures a stationary iris. Contracting an unchanged UV island
   // instead would make the pupil visibly flatten halfway through every blink.
   material.onBeforeCompile=shader=>{
+    shader.uniforms.heroGaze={value:gaze};
     shader.vertexShader=shader.vertexShader.replace('#include <common>',
-      '#include <common>\nattribute float lidUv; varying vec2 vLidFrame; varying float vClosure;')
+      '#include <common>\nattribute float lidUv; attribute float eyeSide; uniform vec2 heroGaze; varying vec2 vLidFrame; varying float vClosure;')
       .replace('#include <uv_vertex>',`#include <uv_vertex>
         vLidFrame=uv;
         vClosure=morphTargetInfluences[0];
         vMapUv.y=mix(vMapUv.y,lidUv,vClosure);
-        vEmissiveMapUv.y=vMapUv.y;`);
+        // Only the iris moves. Fade out the offset toward the tear duct and
+        // the lid margins to keep lashes and the outer sclera stationary.
+        float centre=smoothstep(0.04,0.23,min(uv.x,1.0-uv.x));
+        float aperture=smoothstep(0.02,0.22,min(uv.y,1.0-uv.y));
+        vMapUv+=heroGaze*vec2(eyeSide,1.0)*centre*aperture*(1.0-vClosure);
+        vEmissiveMapUv=vMapUv;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
       '#include <common>\nvarying vec2 vLidFrame; varying float vClosure;')
       .replace('#include <map_fragment>',`#include <map_fragment>
         float outer=smoothstep(0.015,0.15,min(vLidFrame.x,1.0-vLidFrame.x));
+        float lidShade=smoothstep(0.52,1.0,vLidFrame.y)*outer;
+        diffuseColor.rgb*=mix(vec3(1.0),vec3(0.84,0.79,0.78),lidShade);
         float margin=0.12/max(0.14,1.0-vClosure);
         float lash=smoothstep(1.0-margin,1.0-margin*0.65,vLidFrame.y)*outer;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.095,0.053,0.051),lash*smoothstep(0.05,0.54,vClosure));`);
@@ -286,30 +330,43 @@ function eyeMaterial() {
 }
 function buildHead() {
   const root=new THREE.Group(), details=new THREE.Group(), eyes=new THREE.Group();
-  sculptFace(root,artMaterial(getHeroFaceTexture(),.08,.83));
+  sculptFace(root,artMaterial(getHeroFaceTexture(),.048,.78));
   for (const side of [-1,1]) {
     sculptEar(details,side);
+    sculptLowerLid(details,side);
     sculptEye(details,eyes,side);
   }
   finishGroup(details);
   const pairGeometry=mergeGeometries(eyes.children.map(mesh=>mesh.geometry));
-  const pair=new THREE.Mesh(pairGeometry,eyeMaterial());
+  const pair=new THREE.Mesh(pairGeometry,vertexMaterial);
   pair.name='hero-eyes';
   root.add(details,pair);
   addHeroHair(root);
-  root.name='hero-head';
-  return root;
+  const head=new THREE.Group();
+  root.scale.z=.945;
+  head.name='hero-head';
+  head.add(root);
+  return head;
 }
 export function createHeroHead() {
   prototype??=buildHead();
   const head=prototype.clone(true);
-  featuresByHead.set(head,{eyes:head.getObjectByName('hero-eyes'),lids:head.getObjectByName('hero-lids-and-ears')});
+  const eyes=head.getObjectByName('hero-eyes'),gaze=new THREE.Vector2();
+  eyes.material=eyeMaterial(gaze);
+  featuresByHead.set(head,{eyes,gaze,lids:head.getObjectByName('hero-lids-and-ears')});
   return head;
 }
-export function poseHeroHead(head,blink=0) {
+export function poseHeroHead(head,blink=0,time=0) {
   const features=featuresByHead.get(head);
   if (!features) return;
   const closed=clamp(blink,0,1);
+  // Two short fixations between blinks, separated by a longer forward gaze.
+  // Both eyes look in the same world direction; the UV islands are mirrored.
+  const phase=time%7.6;
+  const window=(start,stop)=>THREE.MathUtils.smoothstep(phase,start,start+.11)
+    *(1-THREE.MathUtils.smoothstep(phase,stop,stop+.15));
+  const near=window(1.8,2.72),far=window(4.65,5.35);
+  features.gaze.set(.032*near-.027*far,-.021*near+.030*far);
   features.eyes.morphTargetInfluences[0]=closed;
   features.eyes.visible=closed<.96;
   features.lids.morphTargetInfluences[0]=closed;

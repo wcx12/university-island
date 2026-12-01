@@ -25,12 +25,26 @@ export function createTravelModels() {
     if (mode==='walk') {
       bedRest.undo();
       daypack.visible=true;
-      gait.advance(dt,(motion?.dx ?? speed*dt)/scale,(motion?.dz ?? 0)/scale,motion?.yaw ?? 0);
+      const dx=motion?.dx ?? speed*dt, dz=motion?.dz ?? 0;
+      const previousYaw=walk.rotation.y, distance=Math.hypot(dx,dz);
+      // On a sustained strafe the feet turn into the walk while the eyes can
+      // still look across it. On a diagonal backward step the hips stay open
+      // toward the direction the player is watching.
+      // Keep the planted stance when the player releases a strafe key.
+      let footHeading=previousYaw;
+      if(distance>dt*.07) {
+        const backward=THREE.MathUtils.smoothstep(-dx/distance,.25,.85);
+        footHeading=clamp(-Math.atan2(dz,Math.abs(dx))*(1-2*backward),-1.37,1.37);
+      }
+      walk.rotation.y+=clamp(footHeading-previousYaw,-3.8*dt,3.8*dt);
+      const c=Math.cos(walk.rotation.y),s=Math.sin(walk.rotation.y);
+      gait.advance(dt,(c*dx-s*dz)/scale,(s*dx+c*dz)/scale,(motion?.yaw ?? 0)+walk.rotation.y-previousYaw);
       for (let i=0;i<2;i++) {
         const foot=gait.feet[i];
-        floor[i]=motion?.floorOffset ? motion.floorOffset(foot.x*scale,foot.z*scale)/scale : 0;
+        floor[i]=motion?.floorOffset ? motion.floorOffset((c*foot.x+s*foot.z)*scale,(-s*foot.x+c*foot.z)*scale)/scale : 0;
       }
       walker.poseWalk(gait,steer,reach,elapsed,floor);
+      walker.head.rotation.y-=walk.rotation.y*.71;
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);
       if (Math.abs(speed)>.11) held=0;
@@ -52,17 +66,19 @@ export function createTravelModels() {
     }
   }
   function reset(mode,motion) {
-    if (mode==='walk') gait.reset();
+    if (mode==='walk') {walk.rotation.y=0;gait.reset();}
     if (mode==='bike') {held=1; rest=1; effort=cadence=steerAngle=0;}
     animate(mode,0,0,0,0,motion);
   }
   function sit(height,dt,floorOffset) {
+    walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
     daypack.visible=true;
     walker.poseSeated(height/scale,elapsed,floorOffset,scale);
   }
   function recline(height,dt) {
+    walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
     const breath=reduced?.matches ? 0 : Math.sin(elapsed*1.55);
@@ -87,6 +103,7 @@ export function createTravelModels() {
     }
   }
   function lieDown(height,dt,asleep) {
+    walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     walker.poseSeated(height/scale,elapsed,null,scale);
     daypack.visible=false;

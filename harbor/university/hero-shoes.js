@@ -13,10 +13,9 @@ const last = [
   [ .219, .001, -.008, .020, -.032],
 ];
 const palette = {
-  tread: '#80543c', welt: '#ac774e', rubber: '#e4e6dc', foxing: '#c9d0c7',
-  upper: '#d0d6c9', saddle: '#345d5b', toe: '#a5aea5', heel: '#294b50',
-  inlay: '#74958c', accent: '#cf9460', binding: '#355556',
-  tongue: '#c2cabd', eyelet: '#9b8e72', lace: '#f1ede1',
+  tread: '#777065', welt: '#beb6a5', rubber: '#e6ddca', foxing: '#d6cbb5',
+  upper: '#ede8da', quarter: '#e0d9c8', heel: '#a49a89', lining: '#b6ad9b',
+  tongue: '#e7e1d1', eyelet: '#948d7c', lace: '#f5f0e3', stitch: '#b7b1a0',
 };
 const vector = (x, y, z) => new THREE.Vector3(x, y, z);
 const colors = new Map(Object.values(palette).map(color => [color, new THREE.Color(color)]));
@@ -133,108 +132,84 @@ function buildShoe() {
       }
     }
   }
-  patch(stations.length - 1, 20, (u, v) => leather(xAt(u), v * Math.PI), palette.upper);
-  // The suede toe apron wraps lower at the crown and sweeps back at the sides.
-  const apronStart = a => .099 + .052 * Math.sin(a);
-  patch(16, 20, (u, v) => {
-    const a = Math.PI * v, x = THREE.MathUtils.lerp(apronStart(a), last.at(-1)[0], 1-(1-u)*(1-u));
-    return leather(x, a, .0020);
-  }, palette.toe);
-  cord(Array.from({length: 13}, (_, j) => {
-    const a = Math.PI * j / 12;
-    return leather(apronStart(a) + .003, a, .0020);
-  }), .0007, palette.upper, 16);
-  // The running saddle climbs from the welt towards the eyestay. An exposed
-  // wedge of ivory separates it from the sculpted counter at the heel.
-  function sidePanel(side, left, right, lower, upper, relief, pigment) {
-    patch(10, 4, (u, v) => {
+  // Two shell halves join at the toe and heel. The elliptical break around the
+  // ankle is a real opening with a padded, turned-in leather edge.
+  const throatCenter = -.037, throatLength = .067, throatWidth = .049;
+  function rimAngle(x) {
+    const u = (x - throatCenter) / throatLength;
+    const width = section(x)[0];
+    const opening = throatWidth * Math.sqrt(Math.max(0, 1-u*u));
+    return Math.acos(Math.min(.98,opening/width));
+  }
+  const half = (side,angle) => side === 1 ? angle : Math.PI-angle;
+  for (const side of [-1,1]) {
+    patch(stations.length-1,14,(u,v)=>{
+      const x = xAt(u);
+      return leather(x,half(side,rimAngle(x)*(side === 1 ? v : 1-v)));
+    },palette.upper);
+    // Each quarter is a single cut of nappa. The leading edge moves forward
+    // at the welt and returns towards the first lace, giving the vamp a clean toe.
+    const quarterEdge = t => .101 - .049*t + .012*Math.sin(Math.PI*t);
+    patch(17,7,(u,v)=>{
       const t = side === 1 ? v : 1-v;
-      const angle = THREE.MathUtils.lerp(lower(u), upper(u), t);
-      const x = THREE.MathUtils.lerp(left(t), right(t), u);
-      return leather(x, side === 1 ? angle : Math.PI - angle, relief);
-    }, pigment);
+      const x = THREE.MathUtils.lerp(-.113,quarterEdge(t),u);
+      const top = Math.min(rimAngle(x),1.00);
+      return leather(x,half(side,THREE.MathUtils.lerp(.025,top,t)),.0016);
+    },palette.quarter);
+    const topstitch=Array.from({length:11},(_,j)=>{
+      const t=j/10, x=quarterEdge(t)-.0023;
+      return leather(x,half(side,.025+.975*t),.0024);
+    });
+    cord(topstitch,.00065,palette.stitch,14);
+    // The heel tab is suede, with a narrow, turned-under lower edge.
+    patch(9,6,(u,v)=>{
+      const t=side === 1 ? v : 1-v;
+      const x=THREE.MathUtils.lerp(-.118,-.065-.012*t,u);
+      const low=.38+.20*u;
+      return leather(x,half(side,THREE.MathUtils.lerp(low,rimAngle(x),t)),.0023);
+    },palette.heel);
+    const bound=Array.from({length:25},(_,j)=>{
+      const x=throatCenter-throatLength*Math.cos(Math.PI*j/24);
+      return leather(x,half(side,rimAngle(x)),.0022);
+    });
+    cord(bound,.0029,palette.lining,28,6);
   }
-  for (const side of [-1, 1]) {
-    sidePanel(side, t => -.115 + .011*t, t => -.048 - .023*t,
-      () => .010, u => .94 - .13*u, .0017, palette.heel);
-    sidePanel(side, t => -.045 + .069*t*t, t => .021 + .060*t,
-      u => .045 + .055*u*u, u => .85 + .12*u,
-      .0028, palette.saddle);
-    sidePanel(side, t => -.056 + .022*t, t => .083 + .007*t,
-      u => .15 + .43*u*u, u => .23 + .48*u*u, .0036, palette.inlay);
-    sidePanel(side, t => -.111 + .004*t, t => -.069 + .002*t,
-      u => .61 + .04*u, u => .73 + .04*u, .0030, palette.accent);
-    sidePanel(side, t => -.001 - .006*t, t => .110 - .001*t,
-      () => .85, () => 1.16, .0036, palette.binding);
-    // A punched arc on each side of the vamp follows the contour of the toe.
-    for (let j=0; j<3; j++) {
-      const x=.147+.006*j, angle=Math.PI/2+side*(.24+.16*j);
-      const dots=Array.from({length:7}, (_,k) => {
-        const t=Math.PI*2*k/7;
-        return leather(x+.0024*Math.cos(t), angle+.023*Math.sin(t), .0027);
-      });
-      cap(dots,false,palette.saddle);
-    }
-  }
-  // The padded collar sits below the sock that moves with the shin.
-  patch(8, 8, (u, v) => leather(-.004 + .117*u,
-    Math.PI/2 + (v-.5) * (.83 + .14*u), .0034), palette.tongue);
-  const collar = [
-    [.026,.070,.062], [.048,.071,.064], [.057,.068,.060],
-    [.058,.060,.052], [.047,.056,.049],
-  ];
-  patch(collar.length - 1, 20, (u, v) => {
-    const [y, depth, width] = collar[Math.round(u * (collar.length-1))];
-    const a = Math.PI*2*v;
-    return vector(-.033 + depth * Math.cos(a),
-      y - .010 * Math.pow(Math.abs(Math.sin(a)),3), -.002 + width*Math.sin(a));
-  }, palette.binding);
-  // Both ends of the folded heel tab are sewn into the counter below its collar.
-  const pullPath = new THREE.CatmullRomCurve3([
-    vector(-.109,.019,0),vector(-.111,.043,0),vector(-.104,.061,0),
-    vector(-.099,.056,0),vector(-.100,.038,0),
-  ]);
-  patch(10,4,(u,v)=>{
-    const [depth,across]=[[-1,-1],[-1,1],[1,1],[1,-1],[-1,-1]][Math.round(v*4)];
-    const point=pullPath.getPointAt(u), tangent=pullPath.getTangentAt(u);
-    return point.add(vector(tangent.y*.0014*depth,-tangent.x*.0014*depth,.009*across-.002));
-  },palette.accent);
 
-  const rows = [.032, .054, .076, .098];
-  const eyeAngle = x => 1.0 + (x-.028)*.6;
-  for (const x of rows) {
-    for (const side of [-1, 1]) {
-      const a = side === 1 ? eyeAngle(x) : Math.PI - eyeAngle(x);
-      const ring = Array.from({length: 9}, (_, i) => {
-        const t = i * Math.PI / 4;
-        return leather(x + .0040*Math.cos(t), a + .047*Math.sin(t), .0042);
+  // A rounded tongue extends beneath the open front of the collar and a pair
+  // of narrow eyestays. Flat woven bar laces cast their own edge on the leather.
+  patch(15,8,(u,v)=>{
+    const across=2*v-1;
+    const x=THREE.MathUtils.lerp(.008+.009*across*across,.114,u);
+    return leather(x,Math.PI/2+across*(.51-.16*u),.0028+.0034*(1-u));
+  },palette.tongue);
+  const eyeAngle = x => .98 + 1.55*(x-.023);
+  for(const side of [-1,1]) {
+    patch(12,4,(u,v)=>{
+      const t=side===1?v:1-v;
+      const x=THREE.MathUtils.lerp(.016+.005*t,.106-.007*t,u);
+      return leather(x,half(side,eyeAngle(x)+.145*(t-.5)*2),.0039);
+    },palette.quarter);
+  }
+  for(const x of [.026,.044,.062,.080,.098]) {
+    const eye=eyeAngle(x);
+    for(const side of [-1,1]) {
+      const ring=Array.from({length:9},(_,j)=>{
+        const t=j*Math.PI/4;
+        return leather(x+.0030*Math.cos(t),half(side,eye+.041*Math.sin(t)),.0043);
       });
-      cord(ring, .00115, palette.eyelet, 10, 4);
+      cord(ring,.00068,palette.eyelet,10,4);
     }
-  }
-  for (let i = 0; i < rows.length-1; i++) {
-    for (const side of [-1, 1]) {
-      const crosses = [];
-      for (let j = 0; j < 7; j++) {
-        const t = j/6, x = THREE.MathUtils.lerp(rows[i], rows[i+1], t);
-        const a = THREE.MathUtils.lerp(eyeAngle(rows[i]), Math.PI-eyeAngle(rows[i+1]), t);
-        crosses.push(leather(x, side === 1 ? a : Math.PI-a,
-          .0048 + Math.sin(Math.PI*t) * (side === 1 ? .0069 : .0022)));
-      }
-      cord(crosses, .0025, palette.lace, 8);
-    }
-  }
-  for (const side of [-1, 1]) {
-    const bow = [[.032,.55,.0045],[.036,.27,.009],[.038,.015,.012],
-      [.032,.26,.019],[.028,.48,.020],[.031,.55,.013],[.037,.30,.011],
-      [.038,.018,.014],[.044,.19,.013],[.050,.35,.008]];
-    cord(bow.map(([x, angle, lift]) => leather(x, Math.PI/2 + side*angle, lift)),
-      .0026, palette.lace, 18);
+    patch(12,4,(u,v)=>{
+      const a=THREE.MathUtils.lerp(eye,Math.PI-eye,u);
+      const across=(1-2*v),curve=Math.sin(u*Math.PI);
+      return leather(x+.0017*curve + across*.0019,a,.0046+.0034*curve+.0005*(1-across*across));
+    },palette.lace);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
   geometry.setIndex(index);
+  geometry.scale(1,1,.935);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;

@@ -9,8 +9,9 @@ let packMaterial;
 function sewPack() {
   const positions = [], colors = [], indices = [];
   const dyes = new Map();
-  const warmCanvas = 0xb88149, saddle = 0x77553c, leather = 0x744b34;
-  const binding = 0x554b3e, webbing = 0x9d754b, brass = 0xcaa567;
+  const shell=0x444a50, face=0x50565a, gusset=0x353b41;
+  const binding=0x252b31, webbing=0x393e44, seam=0x5c6267;
+  const zipper=0x777c7d, metal=0xa6a5a1, leather=0x745c48;
 
   function vertex(p, dye) {
     if (!dyes.has(dye)) dyes.set(dye, new THREE.Color(dye));
@@ -51,16 +52,6 @@ function sewPack() {
     }
   }
 
-  function softShell(rows, dye, { fold = 0, count = 24, zOffset = 0 } = {}) {
-    panels(count, rows.length - 1, (j, a) => {
-      const [y, x, rx, rz] = rows[j];
-      const c = Math.cos(a), s = Math.sin(a);
-      const crease = fold * Math.sin(Math.PI * j / (rows.length - 1)) * Math.cos(3 * a + j * .41);
-      return point(x - (rx + crease) * signedPower(c, .58),
-        y + crease * .30, zOffset + (rz + crease * .5) * signedPower(s, .57));
-    }, dye);
-  }
-
   // A stroke is a solid strip of cut leather or rounded cord. Its width axis
   // follows the path around the shoulder, zipper or fold without twisting.
   function frameAt(curve, axis, t) {
@@ -90,155 +81,98 @@ function sewPack() {
     stroke(points, diameter, diameter, dye, axis, steps, true);
   }
 
-  // The gusset pinches under the roll and expands around the load at the hip.
-  // Sample seams from the same cut as the shell so that they stay on the cloth.
-  const bodyRows=[[.046,-.216,.064,.127],[.067,-.228,.089,.154],[.114,-.235,.111,.174],
-    [.190,-.238,.117,.181],[.300,-.237,.112,.185],[.399,-.229,.106,.183],
-    [.458,-.225,.102,.170],[.489,-.220,.094,.156],[.529,-.215,.081,.151]];
-  function shellPoint(y,a,raise=0) {
+  // A small, slightly curved sling follows the shoulder blades. The ends
+  // taper into the front harness so there is no rigid box behind the neck.
+  const stations=[
+    // across the back, centre height, half height, half depth, centre depth
+    [-.181,.287,.024,.017,-.139],[-.166,.291,.057,.032,-.148],
+    [-.139,.300,.079,.042,-.165],[-.090,.311,.100,.049,-.186],
+    [-.025,.328,.106,.053,-.197],[.045,.341,.108,.052,-.195],
+    [.102,.354,.097,.046,-.181],[.143,.362,.079,.038,-.160],
+    [.171,.367,.053,.027,-.143],[.184,.369,.021,.014,-.132],
+  ];
+  const start=stations[0][0], end=stations.at(-1)[0];
+  function shellPoint(z,angle,lift=0) {
     let i=1;
-    while (i<bodyRows.length-1 && y>bodyRows[i][0]) i++;
-    const prev=bodyRows[i-1], next=bodyRows[i];
-    const t=THREE.MathUtils.clamp((y-prev[0])/(next[0]-prev[0]),0,1);
-    const lerp=(j)=>THREE.MathUtils.lerp(prev[j],next[j],t);
-    const c=Math.cos(a), s=Math.sin(a);
-    const pinch=.017*Math.exp(-(((y-.429-.050*c)/.024)**2))*s**4;
-    const gather=.006*Math.exp(-(((y-.123+.023*c)/.019)**2))*s**2;
-    return point(lerp(1)-(lerp(2)+raise)*signedPower(c,.63),y,
-      (lerp(3)-pinch+gather+raise)*signedPower(s,.66));
+    while(i<stations.length-1 && z>stations[i][0]) i++;
+    const lo=stations[i-1],hi=stations[i];
+    const t=THREE.MathUtils.clamp((z-lo[0])/(hi[0]-lo[0]),0,1);
+    const at=j=>THREE.MathUtils.lerp(lo[j],hi[j],t);
+    return point(at(4)-(at(3)+lift)*signedPower(Math.cos(angle),.69),
+      at(1)-(at(2)+lift)*signedPower(Math.sin(angle),.76),z);
   }
-  panels(28,26,(i,a)=>shellPoint(.046+(.529-.046)*i/26,a),(_,a)=>{
-    if (Math.abs(Math.sin(a))>.95) return 0x99693f;
-    if (Math.abs(Math.sin(a))>.78) return 0xad7947;
-    return warmCanvas;
+  panels(32,32,(i,a)=>shellPoint(THREE.MathUtils.lerp(start,end,i/32),a),(_,angle)=>{
+    const c=Math.cos(angle);
+    if(c<-.12) return gusset;
+    return c>.63 ? face : shell;
   });
-  // A saddle-leather boot wraps up the lower corners, with a bound upper edge.
-  const bootTop=a=>.091+.041*Math.abs(Math.sin(a))**2+.009*Math.max(0,-Math.cos(a));
-  panels(28,4,(i,a)=>shellPoint(THREE.MathUtils.lerp(.046,bootTop(a),i/4),a,.0024),saddle,false);
-  const bootSeam=Array.from({length:29},(_,i)=>{
-    const a=TAU*i/28;
-    return shellPoint(bootTop(a),a,.0034).toArray();
-  });
-  cord(bootSeam,.0044,0x997047,[0,1,0],34);
-
-  for (const side of [-1, 1]) {
-    for (const a of [1.05,2.05]) {
-      const seam=Array.from({length:12},(_,i)=>shellPoint(.125+.367*i/11,side*a,.0026).toArray());
-      cord(seam,.0043,0x987248);
-    }
-  }
-
-  // A small enamel flask fits the outside gusset. Only the shoulder and the
-  // grooved cap emerge from the pocket, well behind the swinging elbow.
-  const flaskX=-.322, flaskZ=-.149;
-  const flaskRows=[[.147,.031],[.158,.043],[.299,.043],[.350,.042],
-    [.364,.040],[.376,.031],[.382,.022],[.397,.022]];
-  panels(18,flaskRows.length-1,(i,a)=>{
-    const [y,r]=flaskRows[i];
-    return point(flaskX-r*Math.cos(a),y,flaskZ+r*Math.sin(a));
-  },0x7e9990);
-  panels(24,4,(i,a)=>{
-    const r=[.023,.027,.026,.027,.022][i]*(1+.032*Math.cos(12*a));
-    return point(flaskX-r*Math.cos(a),.386+[0,.005,.018,.022,.024][i],flaskZ+r*Math.sin(a));
-  },0x455c57);
-  const sleeveTop=a=>.314+.019*Math.cos(a);
-  function pocketPoint(t,a,extra=0) {
-    const volume=Math.min(1,.48+t*3.4);
-    return point(flaskX-.059*volume*signedPower(Math.cos(a),.75),
-      THREE.MathUtils.lerp(.122,sleeveTop(a),t),
-      -.131+(.064*volume+extra)*signedPower(Math.sin(a),.69));
-  }
-  // This sleeve is open at the top. Its padded hem crosses the outward face.
-  panels(20,5,(i,a)=>pocketPoint(i/5,a),0xa77848,false);
-  const sleeveHem=Array.from({length:25},(_,i)=>pocketPoint(1,TAU*i/24,.001).toArray());
-  cord(sleeveHem,.009,0x796446,[0,1,0],28);
-
-  // An expandable bellows pocket and a recessed curved zipper across its lid.
-  softShell([[.104,-.322,.010,.093],[.11,-.332,.029,.124],[.133,-.341,.043,.144],
-    [.175,-.345,.052,.150],[.235,-.344,.050,.148],[.266,-.341,.040,.143],
-    [.283,-.331,.022,.127]], (j, a) => Math.abs(Math.sin(a)) > .86 ? 0x976740 : (j < 2 ? 0xaa7948 : 0xc18b50), { fold: .003 });
-  const zipper = [[-.356,.242,-.144],[-.375,.264,-.124],[-.387,.270,-.067],
-    [-.389,.271,.012],[-.383,.264,.099],[-.370,.254,.127],[-.354,.240,.144]];
-  stroke(zipper, .014, .009, binding, [0,1,0], 17);
-  cord(zipper.map(([x,y,z]) => [x-.004,y+.001,z]), .0035, 0xc29b64, [1,0,0], 14);
-  stroke([[-.378,.26,.117],[-.381,.25,.118],[-.387,.232,.123]], .010, .005, brass, [0,0,1], 5);
-  stroke([[-.387,.235,.123],[-.389,.223,.126],[-.391,.211,.131]], .011, .005, leather, [0,0,1], 4);
-
-  // Woven trail label, with a small embroidered mountain visible in rear view.
-  stroke([[-.397,.168,-.055],[-.398,.183,-.055],[-.397,.201,-.055]], .055,.005,0xe0bd83);
-  cord([[-.401,.177,-.075],[-.401,.191,-.063],[-.401,.183,-.055],[-.401,.193,-.049],
-    [-.401,.177,-.036]], .0034, 0x426661, [1,0,0], 8);
-
-  // The top is rolled across the width of the bag. A compressed end exposes
-  // the spiral of the cloth and its diagonal fold from both side views.
-  const rollRows = [[-.201,.57],[-.199,.78],[-.19,.92],[-.154,1.01],[-.108,.94],[-.054,1.04],
-    [0,1.06],[.066,1.03],[.108,.93],[.158,1.02],[.192,.91],[.199,.77],[.201,.58]];
-  function rollCenter(z) { return [-.242 + .006 * Math.sin(z * 13), .519 + .009 * Math.cos(z * 11)]; }
-  panels(20, rollRows.length - 1, (j,a) => {
-    const [z, size] = rollRows[j], [x,y] = rollCenter(z);
-    return point(x + .088 * size * signedPower(Math.cos(a),.81), y + .039 * size * Math.sin(a), z);
-  }, (_, a) => Math.sin(a) < -.45 ? 0x94663f : 0xc79960);
-  cord(rollRows.slice(1,-1).map(([z,s]) => {
-    const [x,y] = rollCenter(z), a = Math.PI - (.20 + .85 * (z + .20));
-    return [x+.09*s*signedPower(Math.cos(a),.81),y+.041*s*Math.sin(a),z];
-  }), .0058, 0xe3ae67, [0,1,0], 17);
-  for (const side of [-1, 1]) {
-    const z = side*.2014, [x,y] = rollCenter(z), spiral = [];
-    for (let i = 0; i <= 18; i++) {
-      const t = i/18, a = t*TAU*1.22+.18, r=(1-t)*.84+.1;
-      spiral.push([x+.061*r*Math.cos(a),y+.028*r*Math.sin(a),z]);
-    }
-    cord(spiral,.0039,0x946637,[0,0,1],20);
-  }
-
-  // Two leather closures keep the roll compressed. Each buckle has an open
-  // center around the strap and a keeper below it.
-  for (const side of [-1,1]) {
-    const z = side*.109, [rx,ry] = rollCenter(z);
-    const closure = Array.from({length:9}, (_, i) => {
-      const a = i*Math.PI/8;
-      return [rx+.092*signedPower(Math.cos(a),.81),ry+.042*Math.sin(a),z];
+  function line(zA,zB,angle,lift,sections=20) {
+    return Array.from({length:sections+1},(_,i)=>{
+      const t=i/sections;
+      return shellPoint(THREE.MathUtils.lerp(zA,zB,t),angle(t),lift).toArray();
     });
-    closure.push([rx-.087,.492,z],[-.326,.464,z],[-.331,.433,z],[-.338,.407,z],[-.341,.381,z]);
-    stroke(closure,.033,.009,leather,[0,0,1],18);
-    const buckleX=-.339, buckleY=.406;
-    const frame=[[-.019,-.014],[-.019,.012],[-.016,.016],[.016,.016],[.019,.012],
-      [.019,-.013],[.015,-.016],[-.015,-.016],[-.019,-.014]];
-    cord(frame.map(([dz,dy])=>[buckleX,buckleY+dy,z+dz]), .0062,brass,[1,0,0],12);
-    cord([[buckleX-.003,buckleY-.001,z-.016],[buckleX-.004,buckleY,z],[buckleX-.003,buckleY+.001,z+.016]],.0036,brass,[1,0,0],3);
-    stroke([[-.342,.377,z],[-.343,.369,z],[-.343,.362,z]],.035,.009,binding,[0,0,1],4);
   }
 
-  // The short carry handle rises in an arch above the roll. Each padded strap
-  // emerges from the harness, curves over the shoulder, then tapers into webbing.
-  stroke([[-.175,.516,-.071],[-.179,.570,-.065],[-.187,.603,-.044],[-.19,.613,0],
-    [-.187,.603,.044],[-.179,.570,.065],[-.175,.516,.071]],.014,.010,binding,[1,0,0],16);
-  for (const side of [-1,1]) {
-    const mirrored = pts => pts.map(([x,y,z])=>[x,y,side*z]);
-    const padding=mirrored([[-.17,.469,.121],[-.138,.526,.146],[-.096,.568,.165],[-.047,.582,.174],
-      [.003,.583,.174],[.050,.575,.171],[.087,.566,.170],[.120,.541,.167],
-      [.151,.502,.163],[.160,.460,.158],[.155,.394,.148],[.156,.334,.147]]);
-    // The outer edge curves down over the shoulder and back around the ribs.
-    const shoulderSlope = tangent => point(.59*side*tangent.y, -.59*side*tangent.x, 1);
-    stroke(padding,.053,.018,webbing,shoulderSlope,23);
-    const shoulderCurve=new THREE.CatmullRomCurve3(padding.map(p=>point(...p)));
-    for(const offset of [-.020,.020]) {
-      const seam=Array.from({length:15},(_,i)=>{
-        const [p,across,normal]=frameAt(shoulderCurve,shoulderSlope,.07+.90*i/14);
-        return p.addScaledVector(across,offset).addScaledVector(normal,-.0088).toArray();
-      });
-      cord(seam,.0028,0xc59965,[0,0,1],17);
-    }
-    stroke(mirrored([[.154,.35,.147],[.152,.309,.150],[.145,.257,.158],
-      [.113,.204,.180],[.067,.158,.194],[-.010,.123,.200],[-.103,.11,.194],[-.197,.115,.17]]),
-      .031,.009,0x796148,shoulderSlope,15);
-    // A slide buckle has an open middle with the narrow webbing visible through it.
-    const adjuster = [[-.024,.017],[.024,.017],[.025,-.014],[.021,-.018],
-      [-.023,-.018],[-.026,-.013],[-.024,.017]];
-    const hardware = (dz,dy)=>[.160-.43*dz,.334+dy,side*(.147+dz)];
-    cord(adjuster.map(([dz,dy])=>hardware(dz,dy)),.0058,0x73573f,[1,0,0],12);
-    cord([hardware(-.022,-.002),hardware(0,-.002),hardware(.022,-.002)],.0048,brass,[1,0,0],4);
+  // The main zipper follows the crown of the bag. A second concealed welt
+  // runs across the face; their profiles remain visible in three-quarter view.
+  const upper=t=>-1.18+.07*Math.cos(t*TAU);
+  stroke(line(-.165,.165,upper,.0018),.012,.0047,binding,[0,1,0],25);
+  cord(line(-.161,.162,upper,.0040),.0033,zipper,[1,0,0],25);
+  const welt=t=>.13+.32*Math.sin((t-.35)*2.5);
+  stroke(line(-.147,.146,welt,.0022),.010,.0042,0x24292e,[0,1,0],22);
+  cord(line(-.145,.144,t=>welt(t)-.082,.0032),.0025,seam,[1,0,0],23);
+  cord(line(-.151,.153,t=>.97+.035*Math.cos(TAU*t),.0020),.003,0x353b40,[1,0,0],24);
+
+  function pull(z,a,drop) {
+    const p=shellPoint(z,a,.005);
+    const at=(x,y,dz)=>[p.x+x,p.y+y,p.z+dz];
+    stroke([at(.001,0,-.006),at(-.002,0,0),at(.001,-.002,.006)],
+      .012,.005,metal,[0,1,0],4);
+    cord([at(-.002,-.001,0),at(-.006,-.008,-.002),at(-.006,-.011,.002),at(-.003,-.006,.005)],
+      .0025,zipper,[1,0,0],6);
+    stroke([at(-.005,-.009,.001),at(-.006,-drop*.67,-.002),at(-.005,-drop,-.005)],
+      .007,.0036,leather,[0,0,1],6);
   }
+  pull(.142,upper(.93),.027);
+  pull(-.126,welt(.07),.022);
+
+  // One strap passes over the left shoulder, crosses the chest and returns
+  // around the opposite flank. It sits above the jacket even at the zipper.
+  const harness=[
+    [-.147,.376,.143],[-.150,.461,.144],[-.126,.498,.152],[-.105,.536,.160],[-.083,.552,.166],
+    [-.055,.558,.171],[-.027,.558,.174],[.001,.558,.174],[.027,.562,.166],[.060,.582,.153],[.090,.572,.147],[.118,.559,.138],
+    [.159,.515,.110],[.187,.462,.075],[.190,.417,.037],[.186,.382,.002],
+    [.170,.344,-.039],[.151,.305,-.087],[.124,.271,-.138],[.087,.242,-.173],
+    [.022,.224,-.200],[-.033,.218,-.200],[-.089,.231,-.184],[-.134,.253,-.166],
+    [-.146,.282,-.165],
+  ];
+  // Split the shoulder and the crossing so the cut edge follows the jacket
+  // through the turn, independent of Catmull-Rom's local frame.
+  const shoulder=harness.slice(0,14), crossing=harness.slice(13);
+  const shoulderAxis=tangent=>point(.52*tangent.y,-.52*tangent.x,1);
+  const frontAxis=tangent=>point(0,-tangent.z,tangent.y);
+  stroke(shoulder,.036,.008,webbing,shoulderAxis,25);
+  stroke(crossing,.036,.007,webbing,frontAxis,28);
+
+  const chestCurve=new THREE.CatmullRomCurve3(crossing.map(p=>point(...p)));
+  for(const offset of [-.0142,.0142]) {
+    const edge=Array.from({length:14},(_,i)=>{
+      const [p,across,normal]=frameAt(chestCurve,frontAxis,.02+.79*i/13);
+      // normal points out or in depending on the curve, so pick the face
+      // directed towards the chest camera.
+      return p.addScaledVector(across,offset).addScaledVector(normal,normal.x>0?.0039:-.0039).toArray();
+    });
+    cord(edge,.0016,0x565b5f,[1,0,0],19);
+  }
+  // A small rectangular adjuster sits flat on the diagonal webbing.
+  const [buckle,across,normal]=frameAt(chestCurve,frontAxis,.49);
+  const tangent=chestCurve.getTangent(.49);
+  const corner=(w,h,lift)=>buckle.clone().addScaledVector(across,w).addScaledVector(tangent,h)
+    .addScaledVector(normal,normal.x>0?lift:-lift).toArray();
+  const corners=[[-.022,-.010],[-.022,.009],[-.019,.012],[.019,.012],
+    [.022,.009],[.022,-.009],[.019,-.012],[-.019,-.012],[-.022,-.010]];
+  cord(corners.map(([w,h])=>corner(w,h,.0065)),.0042,zipper,[1,0,0],14);
+  cord([corner(-.020,0,.006),corner(0,0,.006),corner(.020,0,.006)],.0037,metal,[1,0,0],4);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
@@ -254,6 +188,7 @@ export function createHeroPack() {
   packGeometry ??= sewPack();
   packMaterial ??= new THREE.MeshStandardMaterial({vertexColors:true, roughness:.84});
   const mesh = new THREE.Mesh(packGeometry,packMaterial);
+  // The seated and sleeping rigs use this stable key to put the bag away.
   mesh.name='Roll-top canvas and leather harness';
   mesh.castShadow = mesh.receiveShadow = true;
   const pack = new THREE.Group();

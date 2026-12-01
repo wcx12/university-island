@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
 import { createHeroGait } from './hero-gait.js';
+import { createHeroRig } from './hero-rig.js';
 import { createTravelModels } from './travel-models.js';
+import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
 
 function trace(fps, velocity) {
   const gait=createHeroGait();
@@ -54,11 +56,36 @@ test('side steps keep their order through reversals, and cadence follows speed',
     const slow=trace(fps,()=>[.25,0,0]), fast=trace(fps,()=>[2.05,0,0]);
     assert.ok(fast.strikes.length>=slow.strikes.length+3);
     const {gait}=fast;
-    for (let i=0;i<2*fps;i++) gait.advance(1/fps,0,0,0);
+    for (let i=0;i<2*fps;i++) {
+      const heights=gait.feet.map(foot=>foot.y);
+      gait.advance(1/fps,0,0,0);
+      assert.ok(gait.feet.every((foot,j)=>foot.y<=heights[j]+1e-7),'stopping must not start a new swing');
+      if(i/fps>.24) assert.ok(gait.feet.every(foot=>foot.y<1e-8));
+    }
     assert.ok(gait.activity<.0001);
-    assert.ok(gait.feet.every(foot=>foot.y<1e-8 && Math.abs(foot.x)<.075));
+    assert.ok(gait.feet.every(foot=>Math.abs(foot.x)<.45),'both feet remain within a comfortable staggered stance');
     gait.reset();
     assert.ok(gait.feet.every(foot=>foot.y===0 && foot.pitch===0));
+  }
+});
+
+test('normal walking keeps a longer, lower step than a quick march; shuffling barely lifts the shoe',()=>{
+  const dt=1/120;
+  for(const [speed,minCadence,maxCadence,maxLift] of [[.30,65,96,.047],[1.55,104,139,.095]]) {
+    const gait=createHeroGait(),strikes=[];
+    let highest=0;
+    for(let frame=0;frame<7/dt;frame++) {
+      const last=gait.feet.map(f=>f.y);
+      gait.advance(dt,speed*dt/1.14,0,0);
+      if(frame*dt<1) continue;
+      for(const [i,f] of gait.feet.entries()) {
+        highest=Math.max(highest,f.y*1.14);
+        if(f.y<1e-8 && last[i]>1e-8) strikes.push(frame*dt);
+      }
+    }
+    const cadence=60*(strikes.length-1)/(strikes.at(-1)-strikes[0]);
+    assert.ok(cadence>=minCadence && cadence<=maxCadence);
+    assert.ok(highest<maxLift && highest>.015);
   }
 });
 
@@ -72,6 +99,59 @@ function treadHeight(shoe) {
   }
   return low;
 }
+
+test('the weight-bearing knee straightens in midstance and the swinging knee can flex', () => {
+  const rig=createHeroRig(), gait=createHeroGait(), dt=1/60;
+  const hip=new Vector3(), knee=new Vector3(), ankle=new Vector3();
+  function flex({thigh,shin,shoe}) {
+    thigh.getWorldPosition(hip); shin.getWorldPosition(knee); shoe.getWorldPosition(ankle);
+    return hip.sub(knee).angleTo(knee.sub(ankle))*180/Math.PI;
+  }
+  rig.poseWalk(gait,0,0,0);
+  assert.ok(rig.legs.every(leg=>flex(leg)>4 && flex(leg)<13));
+  const supporting=[], swinging=[];
+  for(let i=0;i<240;i++) {
+    gait.advance(dt,walkingSpeed*dt/1.14,0,0);
+    rig.poseWalk(gait,0,0,i*dt);
+    if(i>=60) rig.legs.forEach((leg,j)=>{
+      (gait.feet[j].y<.001 ? supporting : swinging).push(flex(leg));
+    });
+  }
+  supporting.sort((a,b)=>a-b);
+  assert.ok(supporting[Math.floor(supporting.length/2)]<22);
+  assert.ok(Math.min(...supporting)>4);
+  assert.ok(Math.max(...swinging)>48 && Math.max(...swinging)<69);
+});
+
+test('looking across a side step keeps a walking stance and releasing the key leaves planted shoes at rest', () => {
+  const models=createTravelModels(), shoes=[], dt=1/60;
+  models.walk.traverse(node=>{if (node.name==='海岛步行鞋') shoes.push(node);});
+  for (const side of [-1,1]) {
+    models.reset('walk');
+    let speed=0;
+    const walk=()=>models.animate('walk',dt,speed,0,0,{dx:0,dz:side*speed*dt,yaw:0});
+    for(let frame=0;frame<180;frame++) {
+      speed=Math.min(walkingSpeed*.72,speed+walkingAcceleration*dt);
+      walk();
+      const delta=shoes[1].getWorldPosition(new Vector3()).sub(shoes[0].getWorldPosition(new Vector3()));
+      const yaw=models.walk.rotation.y;
+      const width=Math.sin(yaw)*delta.x+Math.cos(yaw)*delta.z;
+      assert.ok(width>.10 && width<(frame<60 ? .58 : .43));
+    }
+    while(speed>0) {
+      speed=Math.max(0,speed-walkingDeceleration*dt);
+      walk();
+    }
+    const stoppedHeading=models.walk.rotation.y, heights=shoes.map(treadHeight);
+    for(let n=0;n<40;n++) {
+      walk();
+      assert.equal(models.walk.rotation.y,stoppedHeading);
+      assert.ok(shoes.every((shoe,i)=>treadHeight(shoe)<heights[i]+.002));
+    }
+    models.sit(.50,dt);
+    assert.equal(models.walk.rotation.y,0);
+  }
+});
 
 test('each sole stands on its own world-space surface on reset and through a step', () => {
   const models=createTravelModels(), shoes=[];

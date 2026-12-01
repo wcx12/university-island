@@ -33,7 +33,7 @@ const campusStyles = ['coast', 'exhibits', 'university', 'university-exhibits', 
   'after-class'];
 const styles = await Promise.all(campusStyles.map(name => readFile(path.join(assets,name+'.css'),'utf8')));
 await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
-const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'wolf-turntable.webp', 'eleven-portrait.webp',
+const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'hero-portrait.webp', 'wolf-turntable.webp', 'eleven-portrait.webp',
   'university-view.webp', 'north-lake.webp', 'hillside-terrace.webp', 'hillside-living.webp',
   'hillside-dining.webp', 'hillside-suite.webp', 'hillside-suite-open.webp', 'hillside-cinema.webp', 'hillside-clustering.mp4',
   'hillside-arrival.webp', 'hillside-probe-day.webp', 'hillside-probe-dusk.webp', 'hillside-probe-deck.webp', 'hillside-probe-facade.webp',

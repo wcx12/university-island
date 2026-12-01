@@ -3,7 +3,7 @@ import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { skinSwatch, eyeSwatch } from './hero-complexion-swatches.js';
 
 // UVs follow the sculpted surface, including the cheek turning into the ear.
-// Both cheeks use the unobscured half of the original character painting.
+// The complexion follows the clear cheek in the original character painting.
 // At the temple the projection unwinds into a strip of neutral skin. It
 // remains there for the entire back of the head when the player turns around.
 export function heroFaceUV(y, z, anterior) {
@@ -40,5 +40,5 @@ export function getHeroFaceTexture() {
 }
 
 export function getHeroEyeTexture() {
-  return eyes ??= unpackTexture('Hero · painted lashes and iris', 128, 48, eyeSwatch);
+  return eyes ??= unpackTexture('Hero · brown iris and lid margin', 160, 64, eyeSwatch);
 }

@@ -86,7 +86,8 @@ export function createMouseDriver(car, obstacles = []) {
     const length = distances[distances.length - 1];
     const remaining = Math.max(gap,length-along);
     const speed = Math.abs(car.speed);
-    if (remaining < .55) {
+    const arrivalRadius=car.mode==='walk' ? .18 : .55;
+    if (remaining < arrivalRadius) {
       if (speed < .08) status = 'arrived';
       return {brake:true};
     }
@@ -108,7 +109,8 @@ export function createMouseDriver(car, obstacles = []) {
       // Keep the same route when changing transport, without the car's parking manoeuvre.
       chosenGear = false;
       parkingMove = null;
-      return {travelHeading:desired, travelSpeed:Math.min(car.maxSpeed, Math.sqrt(10*remaining))};
+      const stoppingDistance=car.mode==='walk' ? remaining-arrivalRadius*.65 : remaining;
+      return {travelHeading:desired, travelSpeed:Math.min(car.maxSpeed,Math.sqrt(10*stoppingDistance))};
     }
     if (!chosenGear) {
       // Reverse into nearby points behind the car. Longer trips use the

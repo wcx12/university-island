@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createHeroHead, getHeroEyePosition, poseHeroHead } from './hero-head.js';
 import { createHeroTorso } from './hero-torso.js';
-import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach } from './hero-limbs.js';
+import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach, HERO_HIP_SEAT_DEPTH } from './hero-limbs.js';
 
 const sides = [-1, 1];
 const clamp = THREE.MathUtils.clamp;
@@ -66,7 +66,7 @@ export function createHeroRig(mode = 'walk') {
   head.name = 'Hero head';
   chest.add(createHeroTorso({backpack:mode!=='drive'}),head);
   head.position.set(.012,.694,0);
-  head.scale.setScalar(.75);
+  head.scale.setScalar(.69);
   const arms = sides.map(side=>createHeroArm(side,mode)), legs = sides.map(createHeroLeg);
   if (mode==='walk') measureSole(legs[0].shoe);
   chest.add(...arms.map(arm=>arm.shoulder));
@@ -113,7 +113,7 @@ export function createHeroRig(mode = 'walk') {
     const midZ=clamp((feet[0].z+feet[1].z)*.52,-.23,.23);
     const ground=THREE.MathUtils.lerp(floor[0],floor[1],.5+.45*load);
     root.position.set(.006*rest+.024*reach+midX,
-      ground+heroLegReach+.078-.035*activity-.018*(1-Math.abs(load))*activity-.050*reach,
+      ground+heroLegReach+.093-.018*activity-.018*(1-Math.abs(load))*activity-.050*reach,
       midZ+load*.034*motion+.010*rest+.012*lateral*activity);
     for (let i=0;i<2;i++) {
       const foot=feet[i], pitch=foot.pitch;
@@ -128,21 +128,21 @@ export function createHeroRig(mode = 'walk') {
       root.position.y=Math.min(root.position.y,hipLimit);
     }
     chest.position.set(0,.0036*breath,0);
-    chest.rotation.set(.077*load*motion+.017*rest+.025*lateral,
-      -.153*counter*motion+.058*rest+.085*reach, .013*rest-.043*forward*activity-.185*reach+.005*breath);
+    chest.rotation.set(.049*load*motion+.012*rest+.018*lateral,
+      -.115*counter*motion+.035*rest+.085*reach, .010*rest-.033*forward*activity-.185*reach+.005*breath);
     head.rotation.set(-.035*load*motion-.017*rest,-chest.rotation.y-root.rotation.y+.13*turn+.10*steering+.105*glance,
       -.08*reach+.039*forward*activity+.007*rest-.006*breath);
-    poseHeroHead(head,blink(elapsed,quiet));
+    poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
 
     for (let i=0;i<2;i++) {
       const side = sides[i], foot = feet[i], ankle = ankles[i];
       placeFoot(i,ankle.x,ankle.y,ankle.z,foot.pitch,foot.yaw);
-      const swing = Math.tanh((foot.x-side*.022)/.32);
+      const swing = Math.tanh((foot.x-midX)/.30)*activity;
       const {shoulder,forearm,hand} = arms[i];
-      shoulder.rotation.set(-side*(.106+.035*activity+.12*Math.abs(lateral)*activity)+.032*lateral*load,
-        -side*.035+.048*lateral*activity,-.084-.63*swing);
-      forearm.rotation.set(0,side*(.055+.055*swing),.235-.19*swing+.065*Math.abs(lateral)*activity);
-      hand.rotation.set(-side*.028,side*.023*swing,-.072-.066*swing);
+      shoulder.rotation.set(-side*(.075+.03*activity+.085*Math.abs(lateral)*activity)+.018*lateral*load,
+        -side*.021+.038*lateral*activity,-.035-.40*swing);
+      forearm.rotation.set(0,side*(.04+.035*swing),.167-.13*swing+.048*Math.abs(lateral)*activity);
+      hand.rotation.set(-side*.021,side*.018*swing,-.049-.045*swing);
       const pocket = side===-1 ? rest*(1-reach) : 0;
       const handCurl=.28+.20*activity+.16*swing+.26*pocket;
       hand.morphTargetInfluences[0]=side===1 ? handCurl*(1-reach) : handCurl;
@@ -155,8 +155,8 @@ export function createHeroRig(mode = 'walk') {
           pole.set(-.2,-1,.45);
         } else {
           // Rest the far hand at the welt of the jacket's left pocket.
-          target.set(.132,.211,-.173);
-          orientation.setFromAxisAngle(zAxis,-.23);
+          target.set(.102,.192,-.143);
+          orientation.setFromEuler(boneEuler.set(-.57,.055,-.34,'ZXY'));
           pole.set(-.65,-1,-.50);
         }
         solveLimb(shoulder,forearm,hand,target,pole,orientation);
@@ -169,14 +169,14 @@ export function createHeroRig(mode = 'walk') {
   const contact = new THREE.Vector3(), contactRotation = new THREE.Quaternion();
   function poseSeated(height,elapsed,floorOffset,scale) {
     const quiet=reduced?.matches, breath=quiet ? 0 : Math.sin(elapsed*1.8);
-    // The waistband has .094 units of fabric below the hip joint.
+    // Align the bottom of the trouser seat with the chair cushion.
     root.rotation.set(0,0,0);
     pelvisInverse.identity();
-    root.position.set(0,height+.094,0);
+    root.position.set(0,height+HERO_HIP_SEAT_DEPTH,0);
     chest.position.set(.012,.002*breath,0);
     chest.rotation.set(.012,-.035,-.094+.005*breath);
     head.rotation.set(-.010,.047,-.062);
-    poseHeroHead(head,blink(elapsed,quiet));
+    poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
       const side=sides[i], x=.379+.035*side, z=side*.156;
       const floor=floorOffset ? floorOffset(x*scale,z*scale)/scale : 0;
@@ -200,7 +200,7 @@ export function createHeroRig(mode = 'walk') {
     chest.rotation.set(-sway*.030-.065*rest,-.031*turn-.019*sway,
       -.350-.047*effort+.185*rest);
     head.rotation.set(sway*.015+.038*rest,.22*turn+.015*sway,.272+.026*effort-.158*rest-.004*breath);
-    poseHeroHead(head,blink(elapsed,quiet));
+    poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
       const anchor = cycle.grips[i];
       contact.copy(anchor.position).applyQuaternion(cycle.fork.quaternion).add(cycle.fork.position);
@@ -233,7 +233,7 @@ export function createHeroRig(mode = 'walk') {
     chest.position.set(.026+.008*reverse,.002*breath,0);
     chest.rotation.set(-turn*(.018+.011*cruise),turn*.032+.050*reverse,.018+.012*cruise);
     head.rotation.set(.017*turn,.21*turn+.24*reverse,-.035-.011*cruise-.003*breath);
-    poseHeroHead(head,blink(elapsed,quiet));
+    poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
       const side = sides[i];
       contact.set(-.002,.020,side*.192).applyAxisAngle(xAxis,wheelAngle);

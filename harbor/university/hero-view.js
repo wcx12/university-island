@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createCar } from '../car.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createTravelModels } from './travel-models.js';
+import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
 
 // The island lends this view its canvas. The parked car, the player's position
 // and the island camera all stay where the visitor left them.
@@ -32,8 +33,8 @@ export function createHeroView({getRenderer, onOpen}) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#d9e1da');
     scene.fog = new THREE.Fog(scene.background,8.5,22);
-    scene.add(new THREE.HemisphereLight(0xfffaf4,0xc7cfd4,1.52));
-    const key = new THREE.DirectionalLight(0xffeee1,1.9);
+    scene.add(new THREE.HemisphereLight(0xf3f6fa,0xc4b9ad,1.15));
+    const key = new THREE.DirectionalLight(0xffeee1,2.10);
     key.position.set(4.2,4.5,3.3); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
@@ -84,9 +85,9 @@ export function createHeroView({getRenderer, onOpen}) {
       return;
     }
     // Show a push-off, a few strides at island speed, and the full stop.
-    const pace=mode==='walk' ? 2.35 : 3.1;
-    const accel=mode==='walk' ? 17 : 3.8;
-    const braking=mode==='walk' ? 17 : 2.2;
+    const pace=mode==='walk' ? walkingSpeed : 3.1;
+    const accel=mode==='walk' ? walkingAcceleration : 3.8;
+    const braking=mode==='walk' ? walkingDeceleration : 2.2;
     const speed=Math.max(0,Math.min(pace,(clipTime-.22)*accel,(4.10-clipTime)*braking));
     models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:clipTime<2.7});
   }
@@ -119,7 +120,7 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer.render(scene,camera);
   }
   function staticView() {
-    still.src=still.dataset.src; still.hidden=false;
+    still.src=detail?still.dataset.portraitSrc:still.dataset.src; still.hidden=false;
     controls.hidden=true; stage.removeAttribute('tabindex');
   }
   function release() {
@@ -130,8 +131,9 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer=null; owner=null; pointer=null; previous=0;
   }
   function open(portrait=false) {
+    detail=portrait; details.setAttribute('aria-pressed',String(detail));
     if (dialog.open) {
-      detail=portrait; details.setAttribute('aria-pressed',String(detail));
+      if (!renderer) staticView();
       return;
     }
     onOpen();
@@ -142,7 +144,6 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer.getSize(originalSize);
     try {
       if (!scene) studio();
-      detail=portrait; details.setAttribute('aria-pressed',String(detail));
       setPlaying(!reduced.matches);
       select('walk');
       controls.hidden=false; still.hidden=true; stage.tabIndex=0;

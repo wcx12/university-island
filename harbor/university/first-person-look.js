@@ -2,9 +2,10 @@ const pitchLimit = Math.PI * 65 / 180;
 
 export function createFirstPersonLook(mount, isActive) {
   const angles = { yaw:0, pitch:0 };
-  let drag = null, suppressClick = false;
+  let drag = null, suppressClick = false, changed=false;
 
   function turn(yawDelta, pitchDelta=0) {
+    changed=true;
     const yaw = angles.yaw + yawDelta;
     angles.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     angles.pitch = Math.max(-pitchLimit, Math.min(pitchLimit, angles.pitch + pitchDelta));
@@ -16,7 +17,7 @@ export function createFirstPersonLook(mount, isActive) {
   }
   function reset() {
     cancel();
-    suppressClick = false;
+    suppressClick = changed = false;
     angles.yaw = angles.pitch = 0;
   }
   function down(e) {
@@ -74,6 +75,7 @@ export function createFirstPersonLook(mount, isActive) {
   ];
   for (const [name,handler] of listeners) mount.addEventListener(name, handler, true);
   return { angles, turn, reset, cancel,
+    consumeMovement() { const moved=changed; changed=false; return moved; },
     dispose() {
       cancel();
       for (const [name,handler] of listeners) mount.removeEventListener(name, handler, true);

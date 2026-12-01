@@ -3,6 +3,7 @@ import test from 'node:test';
 import { BoxGeometry, Group, Mesh, Scene, Vector3 } from 'three';
 import { createCampusGround } from './ground.js';
 import { createCampusTraveler } from './mobility.js';
+import { createMouseDriver } from './mouse-driver.js';
 import { canDriveOnLand, isLand, residenceSite } from './geography.js';
 
 test('the overhanging terrace extends travel only as far as its constructed edge', () => {
@@ -32,7 +33,7 @@ test('only registered upward faces support the traveler, including a rotated ram
   assert.equal(ground.heightAt(-8,42),0);
 });
 
-test('the first-person movement controller plants its support foot through a turn', t => {
+function makeWalker(t) {
   const oldDocument = globalThis.document;
   const ctx = {beginPath(){}, ellipse(){}, fill(){}, fillText(){}, fillRect(){},
     createRadialGradient:() => ({addColorStop(){}})};
@@ -40,10 +41,15 @@ test('the first-person movement controller plants its support foot through a tur
   t.after(() => { if (oldDocument) globalThis.document=oldDocument; else delete globalThis.document; });
   const traveler = createCampusTraveler(new Scene(), [], () => true, {parkX:0,parkZ:0}, () => .36);
   assert.equal(traveler.setMode('walk'),true);
+  traveler.reset(20,20,0);
+  return traveler;
+}
+
+test('the first-person movement controller plants its support foot through a turn', t => {
+  const traveler=makeWalker(t);
   const shoes = traveler.root.getObjectByName('Student on foot').getObjectsByProperty('name','海岛步行鞋');
   const feet = () => shoes.map(shoe => shoe.getWorldPosition(new Vector3()));
   assert.equal(shoes.length,2);
-  traveler.reset(20,20,0);
   assert.equal(traveler.root.position.y,.36);
   let previous=feet();
   for (let i=1;i<=5;i++) {
@@ -53,14 +59,59 @@ test('the first-person movement controller plants its support foot through a tur
     assert.ok(Math.min(...drift)<.001);
     previous=next;
   }
-  for (const [input,pace] of [[{forward:true},2.35],[{back:true},1.974],
-    [{right:true},1.692],[{forward:true,right:true},2.021]]) {
+  for (const [input,pace] of [[{forward:true},1.55],[{back:true},1.302],
+    [{right:true},1.116],[{forward:true,right:true},1.333]]) {
     traveler.reset(20,20,0);
     for (let i=0;i<30;i++) traveler.update(1/60,{firstPersonHeading:0,...input});
     assert.ok(Math.abs(Math.abs(traveler.speed)-pace)<.001);
   }
   assert.equal(traveler.setMode('car'),true);
   assert.equal(traveler.root.position.y,.13);
+});
+
+test('walking eases into and out of pace and unloads before reversing',t=>{
+  const traveler=makeWalker(t), dt=1/60;
+  for(let tick=0;tick<12;tick++) traveler.update(dt,{screenForward:0,forward:true});
+  assert.ok(traveler.speed>.65 && traveler.speed<.8);
+  for(let tick=0;tick<24;tick++) traveler.update(dt,{screenForward:0,forward:true});
+  const cruise=traveler.speed;
+  assert.ok(cruise>=1.5 && cruise<=1.6);
+  // Opening first-person view mid-stride preserves the current velocity.
+  traveler.update(dt,{firstPersonHeading:0,forward:true});
+  assert.ok(Math.abs(traveler.speed-cruise)<.001);
+  let previous=0, minSpeed=cruise, elapsed=0;
+  while(previous<Math.PI-.01 && elapsed<2) {
+    traveler.update(dt,{screenForward:0,back:true});
+    const yaw=traveler.root.rotation.y;
+    assert.ok(yaw-previous<=4*dt && yaw>=previous);
+    previous=yaw; elapsed+=dt;
+    minSpeed=Math.min(minSpeed,Math.abs(traveler.speed));
+  }
+  assert.ok(elapsed>.72 && elapsed<1.2);
+  assert.ok(minSpeed<.1);
+  for(let tick=0;tick<30;tick++) traveler.update(dt,{screenForward:0,back:true});
+  const release=traveler.root.position.clone();
+  let braking=0;
+  while(traveler.speed>.001 && braking<1) { traveler.update(dt,{}); braking+=dt; }
+  assert.ok(braking>.25 && braking<.4);
+  const stoppingDistance=release.distanceTo(traveler.root.position);
+  assert.ok(stoppingDistance>.17 && stoppingDistance<.3);
+});
+
+test('looking around holds the planted body and right-click walking stops near its destination',t=>{
+  const traveler=makeWalker(t), dt=1/60;
+  const p=traveler.root.position, start=p.clone();
+  for(let tick=0;tick<60;tick++) traveler.update(dt,{firstPersonHeading:.35});
+  assert.equal(traveler.root.rotation.y,0);
+  for(let tick=0;tick<100;tick++) traveler.update(dt,{firstPersonHeading:1.65});
+  assert.ok(traveler.root.rotation.y>.7 && traveler.root.rotation.y<1.1);
+  assert.equal(start.distanceTo(p),0);
+  const route=createMouseDriver(traveler);
+  route.setRoute([[20,20],[22,20],[22,23],[24,23]]);
+  for(let tick=0;tick<700 && route.active;tick++) traveler.update(dt,route.update(dt));
+  assert.equal(route.status,'arrived');
+  assert.ok(Math.hypot(p.x-24,p.z-23)<.18);
+  assert.ok(Math.abs(traveler.speed)<.08);
 });
 
 test('the rally car keeps four wheels on a sloping road when driven or parked', t => {

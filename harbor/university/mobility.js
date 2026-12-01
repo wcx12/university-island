@@ -1,13 +1,16 @@
 import { createCar } from '../car.js';
 import { createTravelModels } from './travel-models.js';
 import { createHeroCockpit } from './hero-cockpit.js';
+import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
 import { Group } from 'three';
 
 const footprints = {
   walk: {offsets:[0], radius:.27},
   bike: {offsets:[-.52,.52], radius:.29},
 };
-const topSpeed = { walk:2.35, bike:5.6 };
+const topSpeed = {walk:walkingSpeed, bike:5.6};
+const walkingTurnRate=3.9, walkingTurnAcceleration=19;
+const freeLookAngle=Math.PI*.23;
 
 function approach(current, target, amount) {
   return current + Math.max(-amount, Math.min(amount, target-current));
@@ -29,7 +32,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   root.name = 'Campus traveller';
   let models;
   let mode = 'car', speed = 0, steering = 0;
-  let forwardStride = 0, sideStride = 0;
+  let footVelocityX=0, footVelocityZ=0, turnVelocity=0;
   let reach = null;
   let seat = null;
   let groundCos = 1, groundSin = 0;
@@ -61,7 +64,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
 
   function stop() {
     reach = null;
-    speed = steering = forwardStride = sideStride = 0;
+    speed=steering=footVelocityX=footVelocityZ=turnVelocity=0;
     car.stop();
     if (seat) poseAtRest(0);
     else if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
@@ -142,7 +145,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       root.rotation.y = yaw;
       return true;
     }
-    reach = {yaw, elapsed:0, turnTime:Math.abs(turnAngle(root.rotation.y,yaw))/11};
+    reach = {yaw, elapsed:0};
     return true;
   }
   function besideCar(x,z,yaw,footprint) {
@@ -214,39 +217,66 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     reset(x,z,yaw);
     return true;
   }
+  function walkingHeading(goal,dt) {
+    const yaw=root.rotation.y, delta=turnAngle(yaw,goal);
+    if (Math.abs(delta)<1e-5) { turnVelocity=0; return yaw+delta; }
+    const rate=Math.min(walkingTurnRate,Math.sqrt(2*walkingTurnAcceleration*Math.abs(delta)));
+    turnVelocity=approach(turnVelocity,Math.sign(delta)*rate,walkingTurnAcceleration*dt);
+    const turn=turnVelocity*dt;
+    if (Math.sign(turn)===Math.sign(delta) && Math.abs(turn)>=Math.abs(delta)) {
+      turnVelocity=0;
+      return yaw+delta;
+    }
+    return yaw+turn;
+  }
   function walkFromEyes(dt,input) {
-    const yaw=input.firstPersonHeading, position=root.position;
+    const view=input.firstPersonHeading;
     const forward=Number(Boolean(input.forward))-Number(Boolean(input.back));
     const right=Number(Boolean(input.right))-Number(Boolean(input.left));
     const magnitude=Math.max(1,Math.hypot(forward,right));
     const unitForward=forward/magnitude, unitSide=right/magnitude;
+    const glance=turnAngle(root.rotation.y,view);
+    // A stationary glance turns the head. Only a wider sweep or taking a
+    // step asks the hips and feet to turn towards the direction of travel.
+    const goal=forward || right ? view : view-Math.max(-freeLookAngle,Math.min(freeLookAngle,glance));
+    const yaw=walkingHeading(goal,dt);
     const directionPace=1-.28*unitSide**2-.16*Math.max(-unitForward,0)**2;
-    const pace=input.brake ? 0 : topSpeed.walk*directionPace/magnitude;
-    forwardStride=approach(forwardStride,forward*pace,17*dt);
-    sideStride=approach(sideStride,right*pace,17*dt);
-    const c=Math.cos(yaw), s=Math.sin(yaw);
+    const alignment=Math.max(0,Math.cos(turnAngle(yaw,view)));
+    const pace=input.brake ? 0 : topSpeed.walk*directionPace*alignment;
+    const c=Math.cos(view),s=Math.sin(view);
+    const desiredX=(c*unitForward+s*unitSide)*pace, desiredZ=(-s*unitForward+c*unitSide)*pace;
+    moveFeet(dt,yaw,desiredX,desiredZ);
+    steering=0;
+  }
+  function moveFeet(dt,yaw,desiredX,desiredZ) {
+    // Accelerate the velocity on the ground, so a rapid sideways look cannot
+    // suddenly rotate last frame's entire stride into the new direction.
+    const position=root.position;
+    const difference=Math.hypot(desiredX-footVelocityX,desiredZ-footVelocityZ);
+    const braking=footVelocityX*(desiredX-footVelocityX)+footVelocityZ*(desiredZ-footVelocityZ)<0;
+    const step=Math.min(1,(braking?walkingDeceleration:walkingAcceleration)*dt/(difference||1));
+    footVelocityX+=(desiredX-footVelocityX)*step;
+    footVelocityZ+=(desiredZ-footVelocityZ)*step;
     const x=position.x, z=position.z;
-    const dx=(c*forwardStride+s*sideStride)*dt, dz=(-s*forwardStride+c*sideStride)*dt;
+    const dx=footVelocityX*dt,dz=footVelocityZ*dt;
     root.rotation.y=yaw;
-    // Walk along a wall when the diagonal step runs into it. The camera
-    // remains free to turn even where neither movement axis is clear.
     if (!blocked(x+dx,z+dz,yaw,footprints.walk)) {
       position.x+=dx; position.z+=dz;
     } else if (dx && !blocked(x+dx,z,yaw,footprints.walk)) {
-      position.x+=dx;
+      position.x+=dx; footVelocityZ=0;
     } else if (dz && !blocked(x,z+dz,yaw,footprints.walk)) {
-      position.z+=dz;
+      position.z+=dz; footVelocityX=0;
+    } else {
+      footVelocityX=footVelocityZ=0;
     }
-    speed=Math.hypot(position.x-x,position.z-z)/dt;
-    if (forwardStride<0) speed=-speed;
-    steering=0;
+    speed=Math.hypot(footVelocityX,footVelocityZ);
+    if (footVelocityX*Math.cos(yaw)-footVelocityZ*Math.sin(yaw)<-.02) speed=-speed;
   }
   function step(dt, input) {
     if (mode==='walk' && Number.isFinite(input.firstPersonHeading) && input.travelHeading===undefined) {
       walkFromEyes(dt,input);
       return;
     }
-    forwardStride=sideStride=0;
     const throttle = Number(Boolean(input.forward)) - Number(Boolean(input.back));
     const turn = Number(Boolean(input.left)) - Number(Boolean(input.right));
     const yaw = root.rotation.y;
@@ -256,11 +286,10 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       if (input.travelHeading !== undefined || throttle || turn) {
         const goal = input.travelHeading ?? (input.screenForward ?? Math.PI/2) + Math.atan2(turn, throttle);
         const delta = turnAngle(yaw, goal);
-        const maxTurn = dt * (mode === 'walk' ? 9 : 3.1);
-        heading = yaw + Math.max(-maxTurn, Math.min(maxTurn, delta));
-        target = (input.travelSpeed ?? topSpeed[mode]) * Math.max(0, Math.cos(goal-heading));
+        heading = mode==='walk' ? walkingHeading(goal,dt) : yaw+Math.max(-3.1*dt, Math.min(3.1*dt,delta));
+        target = Math.min(input.travelSpeed ?? topSpeed[mode], topSpeed[mode]) * Math.max(0,Math.cos(goal-heading));
         steering = Math.max(-1, Math.min(1, delta*1.5));
-      } else steering = 0;
+      } else { steering=turnVelocity=0; }
     } else {
       // A bicycle coasts when the rider stops pedalling and turns as it rolls.
       steering = approach(steering, turn, 6*dt);
@@ -268,8 +297,12 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       heading += steering * 2.65 * Math.tanh(speed/2) * dt;
     }
     if (input.brake) target = 0;
+    if (mode==='walk') {
+      moveFeet(dt,heading,Math.cos(heading)*target,-Math.sin(heading)*target);
+      return;
+    }
     const slowing = input.brake || target*speed < 0 || (input.travelHeading !== undefined && target < speed);
-    const accel = mode === 'walk' ? 17 : slowing ? 10 : target ? 3.8 : 2.2;
+    const accel=slowing?10:target?3.8:2.2;
     speed = approach(speed, target, accel*dt);
     const nx = root.position.x + Math.cos(heading)*speed*dt;
     const nz = root.position.z - Math.sin(heading)*speed*dt;
@@ -298,9 +331,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       } else {
         const time = Math.min(.15,Math.max(0,dt));
         const oldYaw=root.rotation.y;
-        root.rotation.y += approach(0,turnAngle(root.rotation.y,reach.yaw),11*time);
-        reach.elapsed += time;
-        const phase = Math.max(0,reach.elapsed-reach.turnTime);
+        root.rotation.y=walkingHeading(reach.yaw,time);
+        if (Math.abs(turnAngle(root.rotation.y,reach.yaw))<.08) reach.elapsed+=time;
+        const phase=reach.elapsed;
         const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
           Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
         followGround();
@@ -323,6 +356,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       dx:c*dx-s*dz, dz:s*dx+c*dz, yaw:turnAngle(oldYaw,yaw), floorOffset,
       pedaling:!input.brake && (input.forward || input.back || input.travelHeading!==undefined),
     });
+    if(mode==='walk' && input.firstPersonHeading!==undefined && input.travelHeading===undefined) return turnAngle(oldYaw,yaw);
   }
   followGround();
   return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, reclineAt, lieDownAt, wakeInBed, standUp,
