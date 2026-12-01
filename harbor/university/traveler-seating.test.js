@@ -102,3 +102,43 @@ test('a solid chair admits the seated pose and has a walkable exit when the appr
   assert.equal(traveler.root.position.x,13);
   assert.equal(traveler.root.position.z,15);
 });
+
+test('a lift keeps the eyes, walking feet and seats on the selected storey until exit or reset',t=>{
+  const wall={x:12,z:11,halfX:.5,halfZ:.3,enabled:false};
+  const traveler=makeTraveler(t,()=>.37,[wall]);
+  assert.equal(traveler.setStorey(4.6),false);
+  traveler.setMode('walk');
+  traveler.reset(10,11);
+  const eye=()=>traveler.getEyePosition(new Vector3()).y;
+  const standingEye=eye();
+  assert.equal(traveler.canWalkAt(wall.x,wall.z),true);
+  assert.equal(traveler.setStorey(4.6),true);
+  wall.enabled=true;
+  assert.equal(traveler.canWalkAt(wall.x,wall.z),false);
+  assert.ok(Math.abs(eye()-standingEye-(4.78-.37))<.001);
+  assert.equal(traveler.setMode('car'),false);
+  assert.equal(traveler.setMode('bike'),false);
+  traveler.update(.1,{firstPersonHeading:0,forward:true});
+  assert.ok(traveler.root.position.x>10);
+  assert.ok(Math.abs(traveler.root.position.y-4.78)<.001);
+  assert.ok(traveler.sitAt(9,12,.4,.50));
+  assert.equal(traveler.setStorey(-3.1),false);
+  for(const shoe of traveler.root.getObjectByName('Campus traveller / walk').getObjectsByProperty('name','海岛步行鞋')) {
+    assert.ok(Math.abs(lowestVertex(shoe)-4.78)<.001);
+  }
+  assert.ok(traveler.standUp());
+  assert.equal(traveler.setStorey(-3.1,.2),true);
+  assert.ok(Math.abs(traveler.root.position.y+2.9)<.001);
+  assert.equal(traveler.setStorey(Infinity),false);
+  assert.equal(traveler.setStorey(3,null),false);
+  assert.ok(traveler.setStorey(0));
+  assert.equal(traveler.walkingStoreyHeight,.18);
+  assert.equal(traveler.setMode('bike'),false);
+  assert.ok(traveler.setStorey(null));
+  assert.equal(traveler.walkingStoreyHeight,null);
+  assert.equal(traveler.root.position.y,.37);
+  assert.ok(traveler.setStorey(4.6));
+  traveler.reset(17,19);
+  assert.equal(traveler.root.position.y,.37);
+  assert.ok(traveler.setMode('bike'));
+});

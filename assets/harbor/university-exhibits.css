@@ -3,7 +3,12 @@
   padding: .8rem;
 }
 .lake-view { margin: 1rem 0 1.25rem; }
-.uni-home-photo { display:block; width:100%; height:auto; border-radius:.3rem; margin-top:1rem; }
+.uni-home-gallery { margin:1.1rem 0 1.35rem; }
+.uni-home-gallery figure { margin:.65rem 0 0; }
+.uni-home-photo { display:block; width:100%; height:auto; border-radius:.3rem; }
+.uni-home-gallery figcaption { display:flex; gap:.3rem 1rem; flex-wrap:wrap; align-items:baseline; margin:.45rem 0; color:var(--quiet); font:12px/1.5 var(--sans); }
+.uni-home-sources { margin:.35rem 0 0; }
+.uni-home-sources a { display:inline-block; margin:0 1rem .3rem 0; }
 .lake-view img { display: block; width: 100%; height: auto; border-radius: .3rem; }
 .lake-view figcaption { color: var(--quiet); font: 12px/1.5 var(--sans); margin-top: .35rem; }
 .uni-exhibit .ex-title {

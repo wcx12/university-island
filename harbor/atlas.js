@@ -136,6 +136,15 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     setDriving(true);
     stage.scrollIntoView({block:'center',behavior:'instant'});
   }
+  function visitHillsideRoom(id) {
+    startAt(stops.find(stop=>stop.id==='home'));
+    if (!field || !car) return;
+    changeTransport('walk');
+    if (field.visitHillsideRoom(id)) {
+      field.chooseStation(id);
+      selectCamera('first',true);
+    }
+  }
   function startBumperRide() {
     if (!car || !bumperRide) { resident?.open(); return; }
     if (panel.open) panel.close();
@@ -157,6 +166,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     changeTransport('walk');
     const desk=field.station('teaching-evening-draft');
     const point=saved.checkpoint;
+    if (point && field.restoreHomeCheckpoint(point,saved.homeFloor)) return;
     if (point && car.canWalkAt(point[0],point[1])) car.reset(...point);
     else if (desk && car.canWalkAt(desk.x,desk.z)) {
       car.reset(desk.x,desk.z,Math.PI/2);
@@ -247,6 +257,10 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   });
   function readHash() {
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
+    if (campus && /^#hillside-(sundeck|living|dining|primary-suite|cinema)$/.test(location.hash)) {
+      visitHillsideRoom(location.hash.slice(1));
+      return;
+    }
     if (location.hash==='#after-class' && journal) {
       if (!evening.get().active && evening.get().deskItem) journal.open();
       else startAfterClass();

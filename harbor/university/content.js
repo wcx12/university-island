@@ -1,4 +1,4 @@
-import { northLake } from './geography.js';
+import { northLake, residenceSite } from './geography.js';
 
 const github = 'https://github.com/';
 const coursework = github + 'wcx12/BIT-The-mathematical-foundation-of-big-Data';
@@ -170,18 +170,18 @@ export const worksById = {
 // Pins mark destinations. Coursework and research share their building's entrance.
 const places = [
   {
-    id: 'home', district: 'life', x: -99, z: 43, y: 9.5,
-    parkedView: { x: -99.35, y: 3.90, z: 42.5, minWidth: 21, height: 15.8 },
+    id: 'home', district: 'life', x: residenceSite.x, z: residenceSite.z, y: 8.7,
+    parkedView: { x: residenceSite.x+1.7, y: 3.65, z: residenceSite.z-15, minWidth: 63, height: 37 },
     zh: {
-      name: '校外的小窝', short: '小窝', category: '校外生活',
-      artifact: '天上宫阙 · 书房与东廊',
-      intro: '读北理的时候，我在校外给自己租了个小窝，大学几年基本都是一个人住。在大学岛上，这个家叫「天上宫阙」。推门是我的书房，东廊的电脑上还留着两版旧主页。',
+      name: '校外的家 · Hillside', short: '校外的家', category: '校外生活',
+      artifact: '山麓私宅 · 泳池露台与三层起居空间',
+      intro: '读北理时我在校外租房，大学几年基本都是一个人住。岛上的家照着洛杉矶的 Hillside 住宅重建。客厅和餐厅沿着树庭展开，穿过落地玻璃就是泳池露台。',
       items: [],
     },
     en: {
-      name: 'My place off campus', short: 'Home', category: 'Off-campus life',
-      artifact: 'Celestial Palace · study and east gallery',
-      intro: 'I rented a place off campus at BIT and spent most of those years living on my own. Here on the island, it gets to be a Celestial Palace. My study is just inside the door, and the computer in the east gallery holds two of my old GitHub profiles.',
+      name: 'Home off campus · Hillside', short: 'Home', category: 'Off-campus life',
+      artifact: 'A pool terrace and three floors of living space',
+      intro: 'I rented a place off campus at BIT and lived alone for most of my degree. For my home on the island, I chose Hillside in Los Angeles. The living and dining rooms look onto a planted courtyard and open out to the pool terrace.',
       items: [],
     },
   },

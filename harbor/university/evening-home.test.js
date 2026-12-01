@@ -1,120 +1,265 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Box3,Scene,Vector3} from 'three';
+import {Box3, OrthographicCamera, Scene, Vector3} from 'three';
 import {buildLandmarks} from '../landmarks.js';
-import {stops} from './content.js';
+import {profileEditions, stops} from './content.js';
 import {addNeighborhood} from './neighborhood.js';
+import {canDriveOnLand} from './geography.js';
 import {createCampusGround} from './ground.js';
 import {createCampusTraveler} from './mobility.js';
 import {createEveningHome} from './evening-home.js';
 import {createEveningState} from './evening-state.js';
 import {createFootNavigator} from './navigation.js';
-import {palaceRoom} from './palace-layout.js';
+import {getHomeStorey, hillsideHome, hillsideLot} from './hillside-layout.js';
+import {createWorldKeepsakes, keepsakeObstacles} from './world-keepsakes.js';
 
-test('walk through the actual door, sit, keep the annotated page and pack it on a return visit',t=>{
-  // Only canvas painting is stubbed. The room, thresholds, visitor and chair
-  // are the production geometry and collision map.
-  const original=globalThis.document;
-  const gradient=()=>({addColorStop(){}});
-  const brush=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient},{
-    get:(target,key)=>target[key]??(()=>{}),
-  });
-  globalThis.document={body:{dataset:{base:'./'}},createElement:()=>({getContext:()=>brush}),
-    createElementNS:()=>({addEventListener(){},removeEventListener(){}})};
-  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
-  const scene=new Scene(), ground=createCampusGround();
-  const {obstacles}=buildLandmarks(scene,stops,[addNeighborhood],48,ground);
-  const home=stops.find(s=>s.id==='home');
-  const state=createEveningState({});
-  state.start();state.set({draft:'annotated',draftPath:'DCBA'});
-  const traveler=createCampusTraveler(scene,obstacles,()=>true,{parkX:home.x,parkZ:home.z+7},ground.heightAt);
-  assert.ok(traveler.setMode('walk'));
-  const doorX=home.x-2.42,doorZ=home.z+1.12;
-  const activities={walkTo:()=>true};
-  const stage={dataset:{cameraView:'third'}};
-  const ctx={scene,world:{obstacles},stops,lang:'zh',traveler,activities,evening:state,stage};
-  const chairX=home.x+palaceRoom.chair.x,chairZ=home.z+palaceRoom.chair.z;
-  state.set({checkpoint:[chairX,chairZ,.33]});
-  let room=createEveningHome(ctx);
-  function stand(x,z) {
-    traveler.reset(x,z);
-    room.update(0,1/30,{active:true,mode:'walk',x,z,reduced:true});
+function installCanvas() {
+  const gradient = () => ({addColorStop() {}});
+  const noop = () => {};
+  const context = new Proxy({
+    createRadialGradient:gradient, createLinearGradient:gradient,
+    measureText:text => ({width:text.length*12}),
+  }, {get:(target, key) => target[key] ?? noop});
+  const canvas = () => ({getContext:() => context});
+  const image = () => ({addEventListener:noop, removeEventListener:noop});
+  const restore=[];
+  for (const [name, value] of Object.entries({
+    document:{body:{dataset:{base:'./'}}, createElement:canvas, createElementNS:image},
+    window:{addEventListener:noop, removeEventListener:noop},
+  })) {
+    const original = globalThis[name];
+    globalThis[name] = value;
+    restore.push(() => {
+      if (original === undefined) delete globalThis[name];
+      else globalThis[name] = original;
+    });
   }
-  function site(id) {return room.interactions().find(s=>s.id===id);}
-  stand(doorX,home.z+2.13);
-  assert.equal(traveler.canWalkAt(doorX,doorZ),false);
-  const cover=scene.getObjectByName('Home · exterior cutaway');
-  assert.ok(cover.visible);
-  site('home-evening-door').act();
-  assert.equal(traveler.canWalkAt(doorX,doorZ),false,'the opening leaf still blocks the threshold until it moves');
-  const door=scene.getObjectByName('Opening front door');
-  const position={active:true,mode:'walk',x:doorX,z:home.z+2.13,reduced:false};
-  room.update(0,.045,position);
-  assert.ok(door.rotation.y>0 && door.rotation.y<Math.PI/2);
-  assert.equal(traveler.canWalkAt(home.x+palaceRoom.hinge+.94*Math.cos(door.rotation.y),
-    home.z+palaceRoom.hingeZ-.94*Math.sin(door.rotation.y)),false,'the angled leaf remains solid');
-  room.update(0,1/60,{...position,reduced:true});
-  assert.equal(traveler.canWalkAt(doorX,doorZ),true);
-  assert.equal(traveler.canDriveAt(doorX,doorZ,Math.PI/2),false);
-  assert.equal(traveler.canWalkAt(home.x+palaceRoom.hinge+1.34*Math.cos(door.rotation.y),
-    home.z+palaceRoom.hingeZ-1.34*Math.sin(door.rotation.y)),false,'the fully open leaf is solid too');
-  assert.equal(cover.visible,false,'cut away the roof before the approaching player is underneath it');
-  stand(doorX,home.z+1.30);
-  site('home-evening-door').choices.find(c=>c.id==='close-front-door').act();
-  assert.equal(state.get().door,true,'the door cannot close on someone crossing the threshold');
-  const paths=createFootNavigator({walkingSpine:()=>null},traveler.canWalkAt);
-  const entry=[doorX,home.z+2.13],writing=[home.x+palaceRoom.deskApproach.x,home.z+palaceRoom.deskApproach.z];
-  const suitcaseSpot=[home.x+palaceRoom.caseApproach.x,home.z+palaceRoom.caseApproach.z];
-  assert.deepEqual(state.get().checkpoint,[...writing,.33],'a seated save resumes on open floor');
-  assert.ok(paths.plan(entry,writing),'front door to the desk');
-  assert.ok(paths.plan(writing,suitcaseSpot),'desk to the case');
-  assert.ok(paths.plan(suitcaseSpot,entry),'case back to the street');
-  assert.equal(traveler.canWalkAt(chairX,chairZ),false,'cannot walk through the chair');
-  assert.equal(traveler.canWalkAt(home.x-1.55,home.z-1.5),false,'cannot walk through the desk');
-  assert.equal(traveler.canWalkAt(home.x-2.45,home.z-3.03),false,'cannot walk through the case');
-  stand(...writing);
-  assert.equal(cover.visible,false);
-  stage.dataset.cameraView='first';
-  stand(...writing);
-  assert.ok(cover.visible,'first person stays inside the enclosed room');
-  stage.dataset.cameraView='third';
-  let desk=()=>site('home-evening-desk');
-  desk().act(); desk().act();
-  assert.ok(state.get().lamp && traveler.isSeated);
-  const rig=traveler.root.getObjectByName('Campus traveller / walk');
+  return () => restore.forEach(revert => revert());
+}
+
+function assertChairFits(traveler, home) {
+  const rig = traveler.root.getObjectByName('Campus traveller / walk');
   rig.updateWorldMatrix(true,true);
-  const pack=new Box3().setFromObject(rig.getObjectByName('Campus daypack'),true);
-  // The chair back splat lies 0.52 units behind the seat centre, and the
-  // desktop's near lip is at local X=-2.00. Keep the occupied volume free.
-  assert.ok(pack.min.x>chairX-.52,'backpack clears the chair back');
-  assert.ok(traveler.getEyePosition(new Vector3()).x<home.x-2,'eyes stay behind the desktop');
-  const hips=new Box3().setFromObject(rig.children[0].children[0],true);
-  assert.ok(Math.abs(hips.min.y-.73)<.002,`the seated rig at ${hips.min.y} rests on the .73 cushion, floor ${ground.heightAt(chairX,chairZ)}`);
-  const desktop=new Box3(new Vector3(home.x-2,.964,home.z-2.395),new Vector3(home.x-1.10,1.084,home.z-.605));
-  const vertex=new Vector3();
-  rig.traverse(part=>{
+  const pack = new Box3().setFromObject(rig.getObjectByName('Campus daypack'),true);
+  assert.ok(pack.min.x > home.x+hillsideHome.chair.x-.51, 'backpack clears the chair back');
+  const hips = new Box3().setFromObject(rig.children[0].children[0],true);
+  assert.ok(Math.abs(hips.min.y-.73)<.002, 'the seated rig rests on the seat cushion');
+  const desk = new Box3(new Vector3(home.x-4.51,1.020,home.z-3.12),
+    new Vector3(home.x-3.54,1.083,home.z-.48));
+  assert.ok(traveler.getEyePosition(new Vector3()).x < desk.min.x);
+  const vertex = new Vector3();
+  rig.traverse(part => {
     if (!part.isMesh || !part.visible) return;
-    for (let i=0;i<part.geometry.attributes.position.count;i++) {
+    for (let i=0; i<part.geometry.attributes.position.count; i++) {
       part.getVertexPosition(i,vertex).applyMatrix4(part.matrixWorld);
-      assert.ok(!desktop.containsPoint(vertex),'the desk top stays clear of the seated body');
+      assert.ok(!desk.containsPoint(vertex), 'the desktop stays clear of the seated body');
     }
   });
-  assert.equal(site('home-evening-case'),undefined);
-  desk().choices.find(c=>c.id==='stash-annotated').act();
+}
+
+test('walk through the furnished Hillside house, use the lift and return to a saved university evening', t => {
+  const restoreCanvas=installCanvas();
+  let room,archive,state;
+  t.after(() => {
+    try {room?.dispose(); archive?.dispose(); state?.dispose();}
+    finally {restoreCanvas();}
+  });
+  const scene = new Scene(), ground = createCampusGround();
+  const world = buildLandmarks(scene,stops,[addNeighborhood],48,ground);
+  world.obstacles.push(...keepsakeObstacles(stops));
+  const home = stops.find(s => s.id==='home');
+  const local = (x,z) => [home.x+x,home.z+z];
+  const traveler = createCampusTraveler(scene,world.obstacles,canDriveOnLand,
+    {parkX:home.x,parkZ:home.z+7},ground.heightAt);
+  assert.ok(traveler.setMode('walk'));
+  state = createEveningState({});
+  state.start();
+  const oldChair = [-99-2.52,43-1.65,.33];
+  state.set({draft:'annotated',draftPath:'DCBA',checkpoint:oldChair});
+  const stage = {dataset:{cameraView:'third'}};
+  const mapCamera=new OrthographicCamera(-130,130,95,-95,.1,700);
+  mapCamera.position.set(home.x+30,100,home.z+50);mapCamera.lookAt(home.x,0,home.z-12);
+  mapCamera.updateMatrixWorld();
+  const ctx = {scene,world,stops,lang:'zh',traveler,activities:{walkTo:() => true},evening:state,stage,getCamera:()=>mapCamera};
+  room = createEveningHome(ctx);
+  const overview={active:false,mode:'car',x:0,z:0,reduced:true};
+  room.update(0,1/60,overview);
+  assert.equal(scene.getObjectByName('Hillside · social').visible,false,'distant overview culls small furniture');
+  assert.equal(scene.getObjectByName('Hillside · roof').visible,true,'distant overview keeps the exterior');
+  mapCamera.zoom=5;mapCamera.updateProjectionMatrix();
+  room.update(0,1/60,overview);
+  assert.equal(scene.getObjectByName('Hillside · social').visible,true,'map zoom over the estate restores the rooms');
+  archive = createWorldKeepsakes(ctx);
+  const navigator = createFootNavigator({walkingSpine:() => null},traveler.canWalkAt,{
+    west:home.x+hillsideLot.west,east:home.x+hillsideLot.east,
+    back:home.z+hillsideLot.back,front:home.z+hillsideLot.front,
+  });
+  const migrated = state.get().checkpoint;
+  assert.deepEqual(migrated,[...local(-2.42,2.13),.33],
+    'an old in-house checkpoint resumes at the relocated locked door with the saved facing direction');
+  assert.equal(state.get().homeLayout,'hillside');
+
+  function spot(id) {
+    return [...room.interactions(),...archive.interactions()].find(s => s.id===id);
+  }
+  function arrive(x,z) {
+    // reset() means a new street spawn. Follow the computed walking route on
+    // the active floor instead, retaining its elevation and camera state.
+    traveler.root.position.x=x;
+    traveler.root.position.z=z;
+    const player={active:true,mode:'walk',x,z,reduced:true};
+    room.update(0,1/30,player);
+    archive.update(0,1/30,player);
+  }
+  function walk(from,to,label) {
+    const route=navigator.plan(from,to);
+    assert.ok(route, label+' must have a continuous route between '+JSON.stringify(from)+' and '+JSON.stringify(to));
+    for (const p of route.points) {
+      assert.ok(traveler.canWalkAt(...p),label+' crosses solid geometry at '+JSON.stringify(p));
+    }
+    arrive(...to);
+  }
+  function go(id) {
+    const site=spot(id);
+    assert.ok(site,id+' must be available on this floor');
+    const {x,z}=traveler.root.position;
+    walk([x,z],[site.x,site.z],id);
+    return spot(id);
+  }
+  function choose(id,choice) {
+    const option=spot(id)?.choices?.find(c => c.id===choice);
+    assert.ok(option,choice+' must be available at '+id);
+    return option.act();
+  }
+  function takeLift(destination) {
+    go('home-lift');
+    choose('home-lift','home-level-'+destination);
+    const {x,z}=traveler.root.position;
+    arrive(x,z);
+    assert.equal(getHomeStorey(scene),destination);
+    assert.equal(state.get().homeFloor,destination);
+  }
+
+  const entry=local(-2.42,2.13), threshold=local(-2.42,1.12);
+  traveler.reset(...entry);
+  arrive(...entry);
+  assert.equal(traveler.canWalkAt(...threshold),false);
+  const roof=scene.getObjectByName('Hillside · roof'), fixed=scene.getObjectByName('Hillside · ground fixed');
+  assert.ok(roof.visible && fixed.visible);
+  spot('home-evening-door').act();
+  assert.equal(traveler.canWalkAt(...threshold),false,'the leaf still occupies the doorway while it opens');
+  const door=scene.getObjectByName('Opening front door');
+  room.update(0,.045,{active:true,mode:'walk',x:entry[0],z:entry[1],reduced:false});
+  assert.ok(door.rotation.y>0 && door.rotation.y<hillsideHome.openAngle);
+  function leafAt(distance) {
+    return local(hillsideHome.hinge+distance*Math.cos(door.rotation.y),
+      hillsideHome.hingeZ-distance*Math.sin(door.rotation.y));
+  }
+  assert.equal(traveler.canWalkAt(...leafAt(.94)),false,'the moving leaf remains solid');
+  arrive(...entry);
+  assert.equal(traveler.canWalkAt(...threshold),true);
+  assert.equal(traveler.canDriveAt(...threshold,Math.PI/2),false);
+  assert.equal(traveler.canWalkAt(...leafAt(1.34)),false,'the folded leaf stays solid');
+  assert.equal(roof.visible,false,'the street observer can see the open threshold');
+  arrive(...local(-2.42,1.30));
+  choose('home-evening-door','close-front-door');
+  assert.ok(state.get().door,'the door cannot close on the visitor in its sweep');
+
+  const writing=local(hillsideHome.deskApproach.x,hillsideHome.deskApproach.z);
+  walk(entry,writing,'door to the office chair');
+  assert.ok(traveler.canWalkAt(...migrated.slice(0,2)),'a migrated checkpoint is on open floor');
+  for (const [x,z] of [[hillsideHome.chair.x,hillsideHome.chair.z],[-4.04,-1.8],[-5.18,-3.4]]) {
+    assert.equal(traveler.canWalkAt(...local(x,z)),false,'office furniture blocks walking');
+  }
+  assert.equal(roof.visible,false);
+  stage.dataset.cameraView='first';
+  arrive(...writing);
+  assert.equal(roof.visible,true,'the first-person visitor looks up to an enclosed house');
+  stage.dataset.cameraView='third';
+  arrive(...writing);
+  spot('home-evening-desk').act();
+  spot('home-evening-desk').act();
+  assert.ok(state.get().lamp && traveler.isSeated);
+  assertChairFits(traveler,home);
+  assert.equal(spot('home-evening-case'),undefined);
+  choose('home-evening-desk','stash-annotated');
   assert.equal(state.get().deskItem,'annotated');
   assert.equal(state.get().deskPath,'DCBA');
   assert.deepEqual(state.get().shelf,['annotated']);
   assert.equal(state.get().active,false);
-  desk().act();
+  spot('home-evening-desk').act();
   assert.equal(traveler.isSeated,false);
-  assert.ok(traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z));
+
+  go('home-desk').act();
+  for(const edition of profileEditions) choose('home-desk','home-'+edition.date);
+  choose('home-desk','home-postcard');
+  assert.match(spot('home-desk').hint,/0\s*\/\s*2/);
+  for(const [id,action] of [
+    ['hillside-living','house-hearth'],['hillside-dining','house-pendants'],
+    ['hillside-kitchen','house-kitchen'],['hillside-firepit','house-firepit'],
+  ]) {
+    const before=go(id).choices.find(c => c.id===action).label;
+    choose(id,action);
+    assert.notEqual(spot(id).choices.find(c => c.id===action).label,before);
+  }
+  go('hillside-sundeck');
+
+  takeLift('upper');
+  assert.ok(Math.abs(traveler.root.position.y-4.38)<.002,'upper-level feet rest on the raised slab');
+  assert.equal(traveler.setMode('bike'),false);
+  {
+    const {x,z}=traveler.root.position;
+    room.update(0,1/30,{active:false,mode:'walk',x,z,reduced:true});
+    assert.ok(roof.visible,'the overview shows the exterior');
+    arrive(x,z);
+    assert.equal(getHomeStorey(scene),'upper','closing the overview returns to the same floor');
+    assert.ok(Math.abs(traveler.root.position.y-4.38)<.002);
+  }
+  assert.equal(spot('home-desk'),undefined);
+  assert.equal(spot('hillside-cinema'),undefined);
+  assert.equal(traveler.canWalkAt(...local(-12.25,-9.35)),false,'the master bed is solid');
+  const bedside=spot('hillside-primary-suite');
+  assert.ok(room.homePinVisible({x:bedside.x+.5,z:bedside.z},bedside),'a visitor can see the nearby bedside marker');
+  assert.equal(room.homePinVisible(bedside,spot('hillside-bath')),false,'the headboard wall hides the bathroom marker');
+  assert.equal(room.homePinVisible(bedside,spot('hillside-dressing')),false,'the adjoining wardrobe does not show through the suite wall');
+  for(const id of ['hillside-primary-suite','hillside-bath','hillside-dressing','hillside-guest']) {
+    go(id).act();
+    assert.ok(spot(id).view.y>hillsideHome.upperRise,'the inspector camera targets the elevated room');
+  }
+  const upperSave=[traveler.root.position.x,traveler.root.position.z,1.12];
   room.dispose();
   room=createEveningHome(ctx);
-  stand(home.x-2.71,home.z-2.25);
-  const suitcase=()=>site('home-evening-case');
-  suitcase().act();
-  assert.deepEqual(suitcase().choices.map(option=>option.id),['pack-annotated','pack-key']);
-  suitcase().choices[0].act();
+  assert.ok(room.restoreHomeCheckpoint(upperSave,'upper'));
+  assert.equal(getHomeStorey(scene),'upper');
+  assert.deepEqual([traveler.root.position.x,traveler.root.position.z,traveler.root.rotation.y],upperSave);
+  assert.ok(Math.abs(traveler.root.position.y-4.38)<.002,'resuming upstairs restores physical elevation');
+
+  takeLift('lower');
+  assert.ok(Math.abs(traveler.root.position.y-.18)<.002,'the basement cutaway has a stable floor');
+  assert.equal(fixed.visible,false,'the main-floor slab clears the basement view');
+  assert.equal(spot('hillside-primary-suite'),undefined);
+  assert.equal(spot('home-evening-desk'),undefined);
+  assert.equal(traveler.canWalkAt(...local(-.65,-18.5)),false,'the cinema seats are solid');
+  for(const id of ['hillside-garage','hillside-wine','hillside-cinema','hillside-wellness']) go(id);
+
+  takeLift('main');
+  assert.ok(fixed.visible);
+  assert.equal(spot('hillside-wellness'),undefined);
+  const saved=state.get().checkpoint;
+  room.dispose();
+  room=createEveningHome(ctx);
+  assert.deepEqual(state.get().checkpoint,saved,'remounting does not relocate a migrated checkpoint again');
+  arrive(...local(hillsideHome.lift.x,hillsideHome.lift.z));
+  go('home-evening-case').act();
+  assert.deepEqual(spot('home-evening-case').choices.map(c => c.id),['pack-annotated','pack-key']);
+  choose('home-evening-case','pack-annotated');
   assert.equal(state.get().packed,'annotated');
-  room.dispose();state.dispose();
+  const {x,z}=traveler.root.position;
+  walk([x,z],entry,'graduation case back to the campus street');
+
+  assert.ok(room.visitHillsideRoom('hillside-cinema'));
+  assert.equal(getHomeStorey(scene),'lower','the public room link selects its own floor');
+  const cinema=spot('hillside-cinema');
+  assert.deepEqual([traveler.root.position.x,traveler.root.position.z],[cinema.x,cinema.z]);
+  assert.ok(cinema.choices.some(c => c.id==='house-projector'));
 });

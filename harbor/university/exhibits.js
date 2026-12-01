@@ -71,12 +71,12 @@ function exhibit(title) {
   return section;
 }
 
-function options(labels, change) {
+function options(labels, change, initial=0) {
   const row = element('div', 'ex-choices uni-choices');
   const buttons = labels.map((label, i) => {
     const button = element('button', 'ex-option', label);
     button.type = 'button';
-    button.setAttribute('aria-pressed', String(i === 0));
+    button.setAttribute('aria-pressed', String(i === initial));
     button.onclick = () => {
       buttons.forEach((item, index) => item.setAttribute('aria-pressed', String(index === i)));
       change(i);
@@ -125,6 +125,52 @@ function homeKey(t) {
   return section;
 }
 
+function houseTour(t) {
+  const brochure='https://www.massbeverly.com/static/pdf/Hillside.pdf#page=';
+  const views=[
+    ['terrace',t('Pool terrace','泳池露台'),t('The two wings, timber-lined overhangs and curving pool edge.','两翼之间的庭院、木饰面挑檐和沿露台弯转的泳池。'),48],
+    ['living',t('Formal living room','会客厅'),t('Brass pendants hang above the sofas, with the linear fireplace behind them.','折线铜灯下的沙发围坐区，背后是沿木格栅展开的壁炉。'),30],
+    ['dining',t('Dining room','长桌餐厅'),t('Fourteen chairs surround a single veined stone table beside the pool terrace.','十四把餐椅沿一张带连续石纹的长桌排开，落地窗外就是泳池。'),24],
+    ['suite',t('Owner’s suite','主卧层'),t('The furnished upper floor, with the owner’s sleeping and sitting areas.','上层主卧及其独立起居空间。'),40],
+    ['cinema',t('Screening room','私人影院'),t('The lower-level screening room with tiered seating.','影音层的私人放映室与分排座席。'),56],
+  ];
+  const stations=['hillside-sundeck','hillside-living','hillside-dining','hillside-primary-suite','hillside-cinema'];
+  const gallery=element('section','uni-home-gallery');
+  gallery.setAttribute('aria-label',t('Hillside house tour','Hillside 住宅实景'));
+  const figure=element('figure','');
+  const photo=element('img','uni-home-photo');
+  photo.width=960; photo.height=540;
+  const caption=element('figcaption','');
+  const description=element('span','');
+  const enter=element('a','uni-archive-link',t('Stand here in first person','第一人称到这里'));
+  enter.hidden=Boolean(document.querySelector('.stage.static-mode'));
+  const compare=element('a','uni-archive-link',t('Compare the designer’s book ↗','对照室内团队原画册 ↗'));
+  compare.target='_blank'; compare.rel='noopener noreferrer';
+  caption.append(description,enter,compare); figure.append(photo,caption);
+  function select(i) {
+    const [id,,text,page]=views[i];
+    photo.src=document.body.dataset.base+'assets/harbor/hillside-'+id+'.webp'+(document.body.dataset.assetRevision || '');
+    photo.alt=text; description.textContent=text; enter.href='#'+stations[i]; compare.href=brochure+page;
+  }
+  const selected=Math.max(0,stations.indexOf(location.hash.slice(1)));
+  const galleryButtons=options(views.map(v=>v[1]),select,selected);
+  select(selected);
+  const references=element('details','uni-key uni-home-sources');
+  references.append(element('summary','',t('Drawings and scale','原作图纸与复刻尺度')));
+  references.append(element('p','',t('SAOTA completed Hillside in Los Angeles in 2019. The island model uses the metric scale on its floor plans. The approach connects to the island road. Concealed finishes and bespoke furniture dimensions are interpreted from photographs.',
+    '原作是 SAOTA 于 2019 年在洛杉矶建成的 Hillside。岛上按平面图的米制标尺定位主要房间和家具，入口接大学岛的街道。图纸未标注的定制家具尺寸与材料细节依据实景照片补全。')));
+  for(const [label,url] of [
+    [t('Architect’s project','建筑师项目页'),'https://www.saota.com/hillside/'],
+    [t('Scaled main floor plan','带比例尺的主层平面图'),'https://www.archdaily.com/938650/hillside-house-saota/5eaa19afb357650484000066-hillside-house-saota-first-floor-plan'],
+    [t('Henge interiors','Henge 家具实景'),'https://www.henge07.com/project/hillside/'],
+  ]) {
+    const link=element('a','uni-archive-link',label+' ↗');
+    link.href=url; link.target='_blank'; link.rel='noopener noreferrer'; references.append(link);
+  }
+  gallery.append(galleryButtons,figure,references);
+  return gallery;
+}
+
 function home(t, lang) {
   const archive = exhibit(t('My GitHub profiles', '书桌上的两版 GitHub 主页'));
   const page = element('article', 'uni-profile-page');
@@ -149,12 +195,7 @@ function home(t, lang) {
   open(0);
   archive.append(options(choices, open),page);
   const desk = element('div', 'uni-desk');
-  const photo = element('img', 'uni-home-photo');
-  photo.alt = t('The island palace with its two jade roofs and the east gallery.', '岛上小窝的双层碧瓦和东廊书案。');
-  photo.width = 960;
-  photo.height = 540;
-  photo.src = document.body.dataset.base + 'assets/harbor/palace-veranda.webp' + (document.body.dataset.assetRevision || '');
-  desk.append(photo,archive,postcard(t),homeKey(t));
+  desk.append(houseTour(t),archive,postcard(t),homeKey(t));
   return desk;
 }
 

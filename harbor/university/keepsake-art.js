@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const ink = '#254b49', cream = '#fff1cc', teal = '#47796c', wood = '#9a6846', brass = '#d6a45a';
 const font = '"Microsoft YaHei","PingFang SC",Arial,sans-serif';
 export const furniturePlots = [
-  {site:'home',x:3.60,z:2.22,halfX:1.43,halfZ:.60},
+  {site:'home',x:-11.65,z:-3.48,halfX:1.625,halfZ:.235},
   {site:'library',x:6.72,z:2.74,halfX:1.55,halfZ:.53},
 ];
 
@@ -89,80 +89,71 @@ function postcardPrint(ctx,w,h,t,stamps) {
 
 export function createDesk(scene,stop,t) {
   const plot=furniturePlots[0];
-  const {group,plank,build}=furniture(scene,stop.x+plot.x,stop.z+plot.z,'Home · profile desk');
-  const lacquer='#843d34', rosewood='#542f2d', gilt='#dcb778', jade='#3e756a', ivory='#dddbbb';
-  // Bracket feet, a recessed jade top and a carved apron face the open veranda.
-  for(const x of [-1.18,1.18]) for(const z of [-.41,.41]) {
-    plank(x,.66,z,.145,.79,.145,lacquer);
-    plank(x,.32,z,.18,.20,.18,rosewood);
-    plank(x,.283,z,.20,.036,.20,gilt);
-    plank(x,.213,z,.23,.067,.21,rosewood);
-    plank(x,.88,z,.195,.15,.18,rosewood);
-    plank(x,.90,z,.20,.036,.19,gilt);
+  const {group,plank,build}=furniture(scene,stop.x+plot.x,stop.z+plot.z,'Home · media wall');
+  const walnut='#544338', charcoal='#2b2928', basalt='#47423f', bronze='#827263';
+  // The office photograph in MASS Beverly's Hillside book (pp. 54–55) has
+  // a display let into full-height dark timber panels. Its island counterpart
+  // carries the old profiles, with the stamped postcard resting on the ledge.
+  plank(0,1.69,-.194,3.25,3.02,.082,walnut);
+  const veneer=print(group,3.248,3.014,0,1.69,-.148);
+  veneer.paint((ctx,w,h)=>{
+    const boards=6;
+    for(let i=0;i<boards;i++) {
+      const left=i*w/boards, width=w/boards;
+      ctx.fillStyle=['#665143','#604b3e','#584638'][i%3];
+      ctx.fillRect(left,0,width+1,h);
+      ctx.save();ctx.beginPath();ctx.rect(left,0,width,h);ctx.clip();
+      for(let j=-7;j<width+7;j+=2) {
+        ctx.beginPath();
+        const seed=i*19+j*.29;
+        for(let y=0;y<=h+8;y+=8) {
+          const x=left+j+2.9*Math.sin(y*.009+seed*.13)+1.15*Math.sin(y*.024+seed);
+          if(y===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        }
+        ctx.lineWidth=.6+(Math.cos(seed*2.32)+1)*.42;
+        ctx.strokeStyle=j%3?'rgba(48,35,28,.35)':'rgba(187,148,109,.28)';
+        ctx.stroke();
+      }
+      ctx.restore();ctx.fillStyle='#332c27';ctx.fillRect(left,0,1.7,h);
+    }
+  });
+  const woodMap=veneer.face.material.map;
+  veneer.face.material.dispose();
+  veneer.face.material=new THREE.MeshStandardMaterial({map:woodMap,roughness:.65});
+  veneer.face.receiveShadow=true;
+  // The thin reveal around the glass stays visible even at a grazing angle.
+  plank(0,1.91,-.119,2.325,1.33,.05,charcoal);
+  plank(0,1.91,-.087,2.288,1.29,.018,'#171a19');
+  const screen=print(group,2.25,1.255,0,1.91,-.074);
+  plank(0,.27,-.08,3.08,.18,.28,charcoal);
+  plank(0,.576,-.005,3.22,.455,.43,walnut);
+  for(let i=0;i<4;i++) {
+    plank(-1.205+i*.803,.571,.21,.788,.422,.026,['#615044','#58493f'][i%2]);
   }
-  for(const side of [-1,1]) {
-    plank(side*1.18,.40,0,.075,.09,.86,rosewood);
-    plank(side*1.18,.425,0,.081,.023,.86,gilt);
+  plank(0,.821,0,3.25,.036,.47,basalt);
+  for(const [i,color] of ['#796b5c','#d3cab9','#363a38'].entries()) {
+    plank(-.99,.858+i*.029,.038,.49-i*.034,.028,.247,color);
   }
-  plank(0,.95,-.41,2.47,.205,.10,rosewood);
-  plank(0,1.044,0,2.75,.12,1.105,rosewood);
-  plank(0,1.094,0,2.84,.037,1.17,gilt);
-  plank(0,1.136,0,2.86,.055,1.20,lacquer);
-  plank(0,1.166,0,2.70,.018,1.05,ivory);
-  plank(0,1.179,-.005,2.54,.013,.91,'#719b88');
-  const apron=new THREE.Shape();
-  apron.moveTo(-1.27,1.022); apron.lineTo(1.27,1.022); apron.lineTo(1.27,.704);
-  apron.quadraticCurveTo(1.10,.68,1.04,.821); apron.bezierCurveTo(.98,.907,.82,.90,.68,.876);
-  apron.quadraticCurveTo(.39,.834,.33,.895); apron.quadraticCurveTo(.11,.942,0,.861);
-  apron.quadraticCurveTo(-.11,.942,-.33,.895); apron.quadraticCurveTo(-.39,.834,-.68,.876);
-  apron.bezierCurveTo(-.82,.90,-.98,.907,-1.04,.821); apron.quadraticCurveTo(-1.10,.68,-1.27,.704);
-  apron.closePath();
-  const apronMesh=new THREE.Mesh(new THREE.ExtrudeGeometry(apron,{depth:.085,bevelThickness:.012,bevelSize:.012,bevelSegments:1,curveSegments:5}),
-    new THREE.MeshStandardMaterial({color:lacquer,roughness:.53}));
-  apronMesh.position.z=.387; apronMesh.castShadow=apronMesh.receiveShadow=true; group.add(apronMesh);
-  for(const x of [-.99,-.70,0,.70,.99]) plank(x,.958,.49,.081,.047,.014,gilt);
-  plank(0,1.007,.49,2.46,.018,.015,gilt);
-  plank(-.20,1.218,-.22,.76,.067,.39,rosewood);
-  plank(-.20,1.254,-.22,.65,.026,.31,gilt);
-  plank(-.20,1.42,-.255,.19,.34,.14,jade);
-
-  // The printed face and all bezel layers share the display's local axes.
-  // Offsetting the glass along its normal keeps it in front of the entire tilted panel.
-  const display=new THREE.Group();
-  display.position.set(-.20,2.05,-.20); display.rotation.x=-.255; group.add(display);
-  const tilt=display.rotation.x, sin=Math.sin(tilt), cos=Math.cos(tilt);
-  function bezel(depth,width,height,thickness,color) {
-    plank(display.position.x,display.position.y-depth*sin,display.position.z+depth*cos,width,height,thickness,color,tilt);
-  }
-  bezel(0,2.22,1.22,.14,rosewood);
-  bezel(.077,2.19,1.19,.020,gilt);
-  bezel(.091,2.12,1.12,.012,'#1d4440');
-  const screen=print(display,2.03,1.035,0,0,.109);
-  plank(-.24,1.210,.243,1.29,.046,.40,rosewood);
-  plank(-.24,1.236,.243,1.24,.016,.35,'#46665c');
-  for(let j=0;j<3;j++) for(let i=0;i<9;i++) {
-    plank(-.77+i*.132,1.253,.135+j*.099,.103,.018,.057,ivory);
-  }
-  plank(.995,1.210,.257,.58,.039,.49,gilt);
-  const postcard=print(group,.53,.43,.995,1.239,.257,-Math.PI/2);
+  plank(.76,.849,.089,.34,.016,.234,bronze);
+  const postcard=print(group,.30,.19,.76,.859,.089,-Math.PI/2);
   build(.55);
   function showEdition(edition,lang) {
-    const info=edition[lang], accent=edition.date.startsWith('2024') ? teal : '#995b42';
+    const info=edition[lang], accent=edition.date.startsWith('2024') ? '#9dbcb5' : '#d1ae8c';
     screen.paint((ctx,w,h)=> {
-      ctx.fillStyle='#fff0d2';ctx.fillRect(0,0,w,h);
-      ctx.fillStyle=accent;ctx.fillRect(0,0,w,54);
-      type(ctx,'wcx12 / README.md',25,38,27,cream,w-50);
-      type(ctx,edition.date+'    '+info.term,25,108,34,accent,w-50);
-      type(ctx,info.title,25,175,48,ink,w-50,700);
-      const words=edition.quote.split(' '); let line='', y=225;
-      ctx.font='500 21px '+font; ctx.fillStyle='#52655a';
+      ctx.fillStyle='#192020';ctx.fillRect(0,0,w,h);
+      type(ctx,'wcx12 / README.md',32,42,23,'#e4e2da',w-64);
+      ctx.fillStyle='#485654';ctx.fillRect(32,64,w-64,2);
+      type(ctx,edition.date+'    '+info.term,32,113,29,accent,w-64);
+      type(ctx,info.title,32,173,43,'#f1eee4',w-64,600);
+      const words=edition.quote.split(' '); let line='', y=226;
+      ctx.font='400 22px '+font; ctx.fillStyle='#cfcec6';
       for(const word of words) {
-        if (line && ctx.measureText(line+' '+word).width>w-52) {
-          ctx.fillText(line,25,y); y+=29; line='';
+        if (line && ctx.measureText(line+' '+word).width>w-64) {
+          ctx.fillText(line,32,y); y+=30; line='';
         }
         line+=(line?' ':'')+word;
       }
-      if(line) ctx.fillText(line,25,y);
+      if(line) ctx.fillText(line,32,y);
     });
   }
   function paintCard(stamps) {postcard.paint((ctx,w,h)=>postcardPrint(ctx,w,h,t,stamps));}

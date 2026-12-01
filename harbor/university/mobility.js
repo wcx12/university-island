@@ -33,9 +33,13 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   let reach = null;
   let seat = null;
   let groundCos = 1, groundSin = 0;
+  // A lift can place a walker on a flat slab above or below the outdoor terrain
+  // at the same X/Z. The walking body and both feet sample the same surface.
+  let storeyHeight = null;
 
   function floorOffset(localX,localZ) {
     const {x,y,z} = root.position;
+    if (storeyHeight!==null) return storeyHeight - y;
     return heightAt(x + groundCos*localX + groundSin*localZ, z - groundSin*localX + groundCos*localZ) - y;
   }
   function followGround() {
@@ -44,7 +48,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     groundSin = Math.sin(root.rotation.y);
     const p = root.position;
     if (mode === 'walk') {
-      p.y = heightAt(p.x,p.z);
+      p.y = storeyHeight ?? heightAt(p.x,p.z);
       return;
     }
     const [rear,front] = models.bikeAxles;
@@ -63,7 +67,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     else if (mode !== 'car') models.animate(mode, 0, 0, 0, 0, {dx:0,dz:0,yaw:0,floorOffset});
   }
   function touchesParkedCar(x,z,yaw,footprint) {
-    if (bodywork.parent !== parkedCar) return false;
+    if (bodywork.parent !== parkedCar || storeyHeight!==null) return false;
     const c = Math.cos(parkedCar.rotation.y), s = Math.sin(parkedCar.rotation.y);
     for (const offset of footprint.offsets) {
       const dx = x + Math.cos(yaw)*offset - parkedCar.position.x;
@@ -135,6 +139,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   }
   function reset(x = start.parkX, z = start.parkZ, yaw = 0) {
     seat=null;
+    storeyHeight=null;
     if (mode !== 'car' && touchesParkedCar(x,z,yaw,footprints[mode])) {
       const side = besideCar(parkedCar.position.x,parkedCar.position.z,parkedCar.rotation.y,footprints[mode]);
       if (side) [x,z] = side;
@@ -144,8 +149,21 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     stop();
     models?.reset(mode,{dx:0,dz:0,yaw:0,floorOffset});
   }
+  function setStorey(offset=null,baseHeight=.18) {
+    if (mode!=='walk' || seat) return false;
+    if (offset!==null && (!Number.isFinite(offset) || !Number.isFinite(baseHeight))) return false;
+    const next=offset===null ? null : baseHeight+offset;
+    if (next!==null && !Number.isFinite(next)) return false;
+    if (next===storeyHeight) return true;
+    storeyHeight=next;
+    followGround();
+    stop();
+    models.reset('walk',{floorOffset});
+    return true;
+  }
   function setMode(next) {
     if (mode === next) return true;
+    if (storeyHeight!==null) return false;
     if (next !== 'car' && !Object.hasOwn(footprints, next)) return false;
     let {x,z}=seat?.approach ?? root.position;
     let yaw=seat?.approach.yaw ?? root.rotation.y;
@@ -287,7 +305,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     });
   }
   followGround();
-  return {root, setMode, update, reset, stop, canWalkAt, reachToward, sitAt, standUp,
+  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, standUp,
+    get walkingStoreyHeight() { return storeyHeight; },
     get isSeated() { return seat!==null; },
     updateDetail(camera,height) {
       if (mode==='car') car.updateDetail(camera,height);

@@ -5,6 +5,7 @@ import { createGuidanceUI } from './guidance.js';
 import { createRouteArrow } from './route-arrow.js';
 import { createPhotoHunt } from './photo-hunt.js';
 import { createPocketTicket } from './grill-ticket.js';
+import { hillsideLot } from './hillside-footprint.js';
 
 export function createDriveActivities({
   stage, mount, lang, stops, geography, car, world, scene, camera, renderer,
@@ -12,7 +13,11 @@ export function createDriveActivities({
   radar, miniPoint, startDriving, clearInput, guideToFieldStation,
 }) {
   const roads = createRoadNavigator(geography, world.obstacles);
-  const footpaths = createFootNavigator(roads,car.canWalkAt);
+  const home=stops.find(stop=>stop.id==='home');
+  const footpaths = createFootNavigator(roads,car.canWalkAt,{
+    west:home.x+hillsideLot.west,east:home.x+hillsideLot.east,
+    back:home.z+hillsideLot.back,front:home.z+hillsideLot.front,
+  });
   const mouse = createMouseDriver(car, world.obstacles);
   const position = () => [car.root.position.x, car.root.position.z];
   const parking = stop => [stop.parkX, stop.parkZ];
@@ -165,6 +170,7 @@ export function createDriveActivities({
     const rect = mount.getBoundingClientRect();
     screen.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
     ray.setFromCamera(screen,getCamera());
+    ground.constant=-(car.walkingStoreyHeight ?? .075);
     return ray.ray.intersectPlane(ground,hit) ? [hit.x,hit.z] : null;
   }
   function miniAt(event) {
@@ -204,7 +210,7 @@ export function createDriveActivities({
     }
     mouse.setRoute(path.points);
     mousePoint = point;
-    marker.position.set(point[0],.13,point[1]);
+    marker.position.set(point[0],(car.walkingStoreyHeight ?? .075)+.055,point[1]);
     marker.visible = true;
     lastMouseStatus = mouse.status;
     guide.setMouseState(mouse.status);

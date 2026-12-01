@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
-import { nearNorthLake, routes } from './geography.js';
+import { nearNorthLake, nearResidenceSite, residenceSite, routes } from './geography.js';
+import { residencePlatformOutline } from './hillside-terrace-plan.js';
 import { addNorthLake } from './lake.js';
 import { elevenPlacesReserve } from './eleven-places.js';
 import { createCampusTrees } from './campus-trees.js';
@@ -51,6 +52,51 @@ function inscription(parent, text, sub, width, height, x, y, z, back, front) {
   parent.add(mesh);
 }
 
+function buildCoastalPlatform(kit) {
+  const outline=residencePlatformOutline.map(([x,z])=>[residenceSite.x+x,residenceSite.z+z]);
+  // The finished terrace and the pool basin supply the visible upper surfaces.
+  // The sampled support gives the walker one level across their joinery and
+  // the section cantilevered over the inlet. Pool walls govern water access.
+  const support=kit.groundPolygon(kit.root,outline,.18,'#978e80');
+  support.removeFromParent();
+  support.geometry.dispose();
+
+  // Tuck the structural concrete behind the coping. The deeper substructure
+  // only shows where the shore falls away, under the stone face of the weir.
+  const insideX=residenceSite.x, insideZ=residenceSite.z-12;
+  const face=[],colors=[];
+  const limestone=new THREE.Color('#bdbaaa'), shadowLine=new THREE.Color('#696c65');
+  const concrete=new THREE.Color('#958f80');
+  function inset(pt,dist,y) {
+    const dx=insideX-pt[0],dz=insideZ-pt[1],scale=dist/Math.hypot(dx,dz);
+    return [pt[0]+dx*scale,y,pt[1]+dz*scale];
+  }
+  function band(a,b,top,topInset,bottom,baseInset,tint) {
+    const p=inset(a,topInset,top),q=inset(b,topInset,top);
+    const r=inset(a,baseInset,bottom),s=inset(b,baseInset,bottom);
+    for(const point of [p,r,s,p,s,q]) {
+      face.push(...point);colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  for(let i=0;i<outline.length;i++) {
+    const a=outline[i],b=outline[(i+1)%outline.length];
+    band(a,b,-.055,.03,-.37,.03,limestone);
+    band(a,b,-.37,.03,-.48,.55,shadowLine);
+    band(a,b,-.48,.55,-1.7,.55,concrete);
+    band(a,b,-1.7,.55,-2.9,.88,concrete);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(face,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const skirt=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness:.94,side:THREE.DoubleSide,
+  }));
+  skirt.name='Coastal residence · cantilever foundation';
+  skirt.receiveShadow=true;
+  kit.root.add(skirt);
+}
+
 export function addScenery(kit) {
   const { root, group, box, cylinder, beam, stone, shadow, polygon,
     random, isClear, isLand, roadDistance, hills, landContours, obstacles } = kit;
@@ -62,10 +108,11 @@ export function addScenery(kit) {
   const roofGeometry = pitchedRoof();
   const roofMaterials = new Map();
   const finishes=streetFinishes();
+  buildCoastalPlatform(kit);
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
+    return !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
@@ -266,7 +313,7 @@ export function addScenery(kit) {
       box(g,0,.026,d,width*.93,.011,.034,'#b0997c');
     }
   }
-  doorstep(-101.42,45.12,1.81,1.62);
+  doorstep(residenceSite.x-2.42,residenceSite.z+2.53,2.82,2.22);
   doorstep(-38.48,-57.93,1.05,3.85);
   doorstep(-117.83,84.79,2.0,1.90);
   doorstep(5.42,81.81,2.04,1.70);
@@ -290,7 +337,7 @@ export function addScenery(kit) {
     const {points,width}=routes[routeIndex],i=nearest(points,at);
     const p=roadside(points[i],i,points,side), offset=width/2+1.16;
     const x=p.x+p.nx*offset,z=p.z+p.nz*offset;
-    if(!isLand(x,z)||roadDistance(x,z)<3.40||occupied.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.18)) return;
+    if(nearResidenceSite(x,z,.31)||!isLand(x,z)||roadDistance(x,z)<3.40||occupied.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.18)) return;
     cylinder(root,x,.24,z,.25,.31,.48,'#8f8c77',6);
     cylinder(root,x,1.54,z,.080,.108,2.72,colors.ink,8);
     const tx=x-p.nx*.57,tz=z-p.nz*.57;
@@ -301,7 +348,7 @@ export function addScenery(kit) {
     box(root,tx,2.566,tz,.20,.07,.20,colors.ink);
     block(x,z,.25,.25);occupy(x,z,.44);
   }
-  for(const p of [[0,[-115,49],1],[0,[-105,49],-1],[0,[-94,49],1],
+  for(const p of [[0,[-115,49],1],[0,[-124,50],-1],[0,[-94,49],1],
     [0,[-84,48],-1],[0,[-70,35],1],[1,[-54,15],1],
     [2,[-48,-55],-1],[2,[-30,-55],1],[13,[-128,88],-1],
     [13,[-111,88],1],[14,[-7,85],1],[14,[12,85],-1]]) lamp(...p);
@@ -325,7 +372,7 @@ export function addScenery(kit) {
       width*Math.abs(Math.sin(angle))+.56*Math.abs(Math.cos(angle)));
   }
   for(const h of [[-104.2,53.57,3.35,0],[-95.1,53.52,4.14,0],
-    [-106.25,44.79,2.30,0],[-32.30,-58.17,3.35,.04],[-125.35,80.15,2.65,Math.PI/2],
+    [-32.30,-58.17,3.35,.04],[-125.35,80.15,2.65,Math.PI/2],
     [.72,81.5,2.37,0]]) hedge(...h);
 
   function bench(x,z,angle) {

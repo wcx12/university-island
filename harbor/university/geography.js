@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
+import { withinResidencePlatform } from './hillside-terrace-plan.js';
 
 // A single shoreline in X/Z. The long eastern inlet, southern creek and
 // western narrows all open to the sea; the inland ends can be driven around.
@@ -79,9 +80,17 @@ export function isLand(x,z) {
   return insideRing(x,z,landContours[0]);
 }
 
+// Keep the approach on the residential street. The rear terrace extends out
+// over the western inlet; the coastline and water underneath it stay intact.
+export const residenceSite = {x:-110,z:43};
+export function nearResidenceSite(x,z,margin=0) {
+  const dx=x-residenceSite.x,dz=z-residenceSite.z;
+  return dx>=-24-margin && dx<=27.3+margin && dz>=-35.6-margin && dz<=1.85+margin;
+}
+
 // Named junctions are shared between routes. Forecourts have short straight
 // approaches on both sides so a car can pull up or carry on around the loop.
-const home = [-99,49], gate = [-73,40], gateFork = [-64,27], westLane = [-125,50];
+const home = [residenceSite.x,residenceSite.z+6], gate = [-73,40], gateFork = [-64,27], westLane = [-125,50];
 const center = [-34,7], quadWest = [-50,9], quadEast = [-15,10], readingFork = [-68,-33];
 const library = [-37,-55], libraryWest = [-57,-53], libraryEast = [-21,-55];
 const comb = [9,-39], mathWest = [-4,-39], mathEast = [23,-39], quadNorth = [3,-23];
@@ -151,7 +160,7 @@ export const hills = [
   {x:145,z:-72,rx:5,rz:8,h:6.1}, {x:160,z:-47,rx:7,rz:6,h:5.8},
   {x:115,z:-58,rx:8,rz:8,h:7.4}, {x:72,z:-56,rx:9,rz:8,h:7.8},
   {x:-36,z:-24,rx:9,rz:10,h:5}, {x:10,z:-12,rx:6,rz:7,h:3.8},
-  {x:-118,z:37,rx:6,rz:4,h:3.4}, {x:-125,z:65,rx:6,rz:7,h:4.7},
+  {x:-141,z:36,rx:6,rz:4,h:3.4}, {x:-125,z:65,rx:6,rz:7,h:4.7},
   {x:-93,z:73,rx:10,rz:9,h:6.5}, {x:-84,z:106,rx:6,rz:5,h:4.3},
   {x:-73,z:64,rx:6.4,rz:8,h:7.6}, {x:-34,z:61,rx:6,rz:9,h:5.3},
   {x:2,z:65,rx:4.8,rz:6,h:4}, {x:37,z:61,rx:11,rz:7,h:6.7},
@@ -211,6 +220,7 @@ for (const {points,width} of routes) {
 }
 export function canDriveOnLand(x,z) {
   if (isLand(x,z)) return !hills.some(h => ((x-h.x)/h.rx)**2 + ((z-h.z)/h.rz)**2 < 1);
+  if (nearResidenceSite(x,z) && withinResidencePlatform(x-residenceSite.x,z-residenceSite.z)) return true;
   return bridges.some(({points,width}) => points.some((b,i) =>
     i>0 && squaredDistance(x,z,points[i-1],b) < (width/2-.13)**2));
 }

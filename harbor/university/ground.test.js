@@ -3,6 +3,16 @@ import test from 'node:test';
 import { BoxGeometry, Group, Mesh, Scene, Vector3 } from 'three';
 import { createCampusGround } from './ground.js';
 import { createCampusTraveler } from './mobility.js';
+import { canDriveOnLand, isLand, residenceSite } from './geography.js';
+
+test('the overhanging terrace extends travel only as far as its constructed edge', () => {
+  const deck = [residenceSite.x+12,residenceSite.z-30];
+  const inlet = [residenceSite.x+16,residenceSite.z-33];
+  assert.equal(isLand(...deck),false);
+  assert.equal(isLand(...inlet),false);
+  assert.equal(canDriveOnLand(...deck),true);
+  assert.equal(canDriveOnLand(...inlet),false);
+});
 
 test('only registered upward faces support the traveler, including a rotated ramp', () => {
   const ground = createCampusGround(), plot = new Group();

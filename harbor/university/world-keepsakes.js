@@ -1,5 +1,5 @@
 import { profileEditions } from './content.js';
-import { insidePalaceStudy } from './palace-layout.js';
+import { getHomeStorey, insideHome } from './hillside-layout.js';
 import { hasStamp, stampPrefix } from './dining-state.js';
 import { createDesk, createCatalogue, createStudioCamera, disposeKeepsake, furniturePlots } from './keepsake-art.js';
 
@@ -8,7 +8,9 @@ import { createDesk, createCatalogue, createStudioCamera, disposeKeepsake, furni
 export function keepsakeObstacles(stops) {
   return furniturePlots.map(plot => {
     const stop=stops.find(item=>item.id===plot.site);
-    return {x:stop.x+plot.x,z:stop.z+plot.z,halfX:plot.halfX,halfZ:plot.halfZ};
+    const bounds={x:stop.x+plot.x,z:stop.z+plot.z,halfX:plot.halfX,halfZ:plot.halfZ};
+    if(plot.site==='home') bounds.homeStorey='main';
+    return bounds;
   });
 }
 
@@ -22,9 +24,9 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   const catalogue=createCatalogue(scene,library,t,topics);
   const camera=createStudioCamera(scene,studio);
   const deskSpot={
-    id:'home-desk',site:'home',mode:'walk',x:desk.group.position.x,z:desk.group.position.z+1.47,radius:1.25,
-    pinX:desk.group.position.x-.24,pinY:2.70,pinZ:desk.group.position.z-.09,mesh:desk.screen,
-    title:t('East gallery desk','东廊书案'),
+    id:'home-desk',site:'home',mode:'walk',x:desk.group.position.x,z:desk.group.position.z+1.23,radius:1.08,
+    pinX:desk.group.position.x,pinY:2.65,pinZ:desk.group.position.z-.07,mesh:desk.screen,
+    title:t('Office gallery · profile archive','书房内廊 · 主页档案'),
   };
   const cabinetSpot={
     id:'library-catalogue',site:'library',mode:'walk',x:catalogue.group.position.x,z:catalogue.group.position.z+1.55,radius:1.74,
@@ -38,7 +40,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
     hint:t('Find the place in the photograph from another angle.','带着照片上路，从另一个角度找回照片里的地方。'),
     act() { activities.openHunt(); },
   };
-  const deskView={x:deskSpot.pinX,y:1.65,z:desk.group.position.z+.24,width:5.90,height:4.25};
+  const deskView={x:deskSpot.pinX,y:1.54,z:desk.group.position.z+.12,width:5.4,height:3.80};
   const catalogueView={x:cabinetSpot.pinX,y:1.48,z:catalogue.group.position.z+.40,width:6.65,height:4.85};
   const cardView={x:cabinetSpot.pinX,y:2.00,z:catalogue.group.position.z-.1,width:4.15,height:3.4};
   const memory=library[lang];
@@ -46,7 +48,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   let reading='',editionIndex=0,cardOpen=false,topicIndex=0,raise=0,slipStarted=false;
   let memoryUp=false;
   let stamps=[hasStamp('grill'),hasStamp('fish')];
-  let available=[], indoorSites=[];
+  let available=[], awayFromArchive=[], atArchiveStorey=false;
 
   function updateDesk() {
     if (cardOpen) desk.showCard(stamps);
@@ -110,9 +112,9 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
       id:'library-return',label:t('Return the card','放回荐读卡'),act:returnSlip,
     });
     available=[
-      {...deskSpot,label:atHome?t('Step away','离开书桌'):t('Browse the desk','翻看书桌'),
+      {...deskSpot,label:atHome?t('Close the archive','收起档案'):t('Browse old profiles','翻看旧主页'),
         hint:atHome ? (cardOpen?t('Restaurant stamps · ','餐馆印章 · ')+stampHint:edition.date+' · '+edition[lang].title) :
-          t('Two old profiles and the postcard are on the desk.','桌上留着两版旧主页和那张餐馆明信片。'),
+          t('The wall display holds two old profiles. Your postcard rests on the credenza.','墙面的屏幕里存着两版旧主页，屏幕下方的矮柜上放着餐馆明信片。'),
         view:atHome?deskView:undefined,choices:homeChoices,act:toggleDesk},
       {...cabinetSpot,pinY:atLibrary ? 3.05 : cabinetSpot.pinY,title:atLibrary && memoryUp?memory.category:cabinetSpot.title,
         label:!atLibrary ? t('Draw a reading card','抽一张荐读卡') : topicIndex!==0 ? t('Return the card','放回荐读卡')
@@ -122,7 +124,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
         view:atLibrary?(memoryUp?cardView:catalogueView):undefined,choices:libraryChoices,act:useCatalogue},
       cameraSpot,
     ];
-    indoorSites=available.filter(site=>site.id!==deskSpot.id);
+    awayFromArchive=available.filter(site=>site.id!==deskSpot.id);
   }
   function readStamps(event) {
     if (event.type==='storage' && event.key && !event.key.startsWith(stampPrefix)) return;
@@ -136,12 +138,14 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   window.addEventListener('islanddiningchange',readStamps);
   desk.paintCard(stamps); updateDesk(); catalogue.show(topics[0],results[0]); refresh();
   return {
-    interactions() { return desk.group.visible ? available : indoorSites; },
+    interactions() { return atArchiveStorey ? available : awayFromArchive; },
     update(elapsed,dt,player) {
-      desk.group.visible=!(player.active && player.mode==='walk' && insidePalaceStudy(player.x-home.x,player.z-home.z));
+      desk.group.visible=getHomeStorey(scene)==='main';
+      atArchiveStorey=desk.group.visible && player.active && player.mode==='walk' && insideHome(player.x-home.x,player.z-home.z);
       if(reading) {
         const spot=reading==='home'?deskSpot:cabinetSpot;
-        if(!player.active || player.mode!=='walk' || Math.hypot(player.x-spot.x,player.z-spot.z)>spot.radius+.08) {
+        if(!player.active || player.mode!=='walk' || (reading==='home' && !atArchiveStorey) ||
+          Math.hypot(player.x-spot.x,player.z-spot.z)>spot.radius+.08) {
           reading=''; memoryUp=false; refresh();
         }
       }

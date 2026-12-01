@@ -76,6 +76,10 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
       ground?.add(mesh);
       return mesh;
     },
+    groundSurface(mesh) {
+      ground?.add(mesh);
+      return mesh;
+    },
     beam(parent, a, b, radius, color) {
       const direction = new THREE.Vector3(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
       const mesh = cyl(parent, (a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2, radius, radius, direction.length(), color, 8);

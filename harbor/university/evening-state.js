@@ -14,6 +14,8 @@ const words = {
   souvenir:['','ticket','leaf'],
   deskItem:['',...items],
   packed:['',...items],
+  homeFloor:['main','upper','lower'],
+  homeLayout:['','hillside'],
 };
 const flags = ['active','door','lamp','mealEaten'];
 const noteFields = ['turn','meal','object','graduation'];
@@ -81,7 +83,7 @@ export function createEveningState(host = window) {
     get:() => state,
     set:patch => change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}})),
     start:() => change(s => s.active ? s : {
-      active:true, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,
+      active:true, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
     }),
     finish:item => change(s => !s.active || !homeMementos(s).includes(item) ? s : {
       ...s, active:false, deskItem:item, deskPath:item==='annotated' ? s.draftPath : s.deskPath, shelf:[...s.shelf,item],

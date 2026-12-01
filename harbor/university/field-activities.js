@@ -7,6 +7,7 @@ import { createWorldTeaching } from './world-teaching.js';
 import { createSunTable, sunTablePlot } from './sun-table.js';
 import { createElevenScene } from './eleven-scene.js';
 import { createEveningHome } from './evening-home.js';
+import { getHomeStorey } from './hillside-layout.js';
 import { createEveningStudies } from './evening-studies.js';
 import { createEveningLane } from './evening-lane.js';
 import { createEveningLibrary } from './evening-library.js';
@@ -29,6 +30,7 @@ export function createFieldActivities(ctx) {
   systems.push(sunTable,eleven,...[createEveningHome,createEveningStudies,createEveningLane,
     createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
   const layer = element('div','field-pins',stage);
+  const house=systems.find(system=>system.homePinVisible);
   const dock = element('div','field-dock',stage);
   const card = element('section','field-card',dock);
   card.hidden = true;
@@ -117,7 +119,7 @@ export function createFieldActivities(ctx) {
     announce(action());
     if (ctx.evening?.get().active) {
       const {x,z}=traveler.root.position;
-      ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y]});
+      ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y],homeFloor:getHomeStorey(ctx.scene)});
     }
     refresh();
     return true;
@@ -218,6 +220,7 @@ export function createFieldActivities(ctx) {
     const visible=new Set();
     if (active) for (const site of sites) {
       if (distance(site)>(site.pinRange??localLimit)) continue;
+      if(site.site==='home' && stage.dataset.cameraView==='first' && !house.homePinVisible(camera.position,site)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
       const x=(projected.x+1)*w/2, y=(1-projected.y)*h/2;
       if (x<18||x>w-18||y<28||y>h-20||Math.abs(projected.z)>1) continue;
@@ -267,6 +270,8 @@ export function createFieldActivities(ctx) {
     for (const pin of pins.values()) pin.hidden=true;
   }
   return {
+    visitHillsideRoom:house.visitHillsideRoom,
+    restoreHomeCheckpoint:house.restoreHomeCheckpoint,
     station(id) { return systems.flatMap(system=>system.interactions()).find(site=>site.id===id); },
     chooseStation(id) { chosenStation=id; },
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),

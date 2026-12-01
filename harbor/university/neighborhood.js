@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {addPalaceExterior} from './palace-exterior.js';
-import {addPalaceObstacles} from './palace-layout.js';
+import {addHillsideExterior} from './hillside-exterior.js';
+import {addHillsideObstacles} from './hillside-obstacles.js';
 
 const cream = '#fff0cf', timber = '#785140', dark = '#294a48';
 const pebble = new THREE.IcosahedronGeometry(1, 0);
@@ -96,8 +96,8 @@ function kitchenEntrance(kit,g,x,z,metal) {
 
 function rental(kit) {
   const plotRoot=kit.plot('home');
-  addPalaceExterior(kit,plotRoot);
-  addPalaceObstacles(kit,plotRoot);
+  addHillsideExterior(kit,plotRoot);
+  addHillsideObstacles(kit,plotRoot);
 }
 
 function barbecue(kit) {

@@ -238,8 +238,9 @@ export function createRoadNavigator(geography, obstacles = []) {
   return { plan, isRoadPoint, walkingSpine, nearestRoad };
 }
 
-export function createFootNavigator(roads, canWalkAt) {
+export function createFootNavigator(roads, canWalkAt, estate) {
   const gridSize = .52;
+  const onEstate=([x,z])=>estate && x>=estate.west && x<=estate.east && z>=estate.back && z<=estate.front;
   function clearLine(a,b) {
     const length = distance(a,b), steps = Math.max(1,Math.ceil(length/.20));
     for (let i=0; i<=steps; i++) {
@@ -250,19 +251,23 @@ export function createFootNavigator(roads, canWalkAt) {
     return true;
   }
   // Search the small part of the pavement around a building, table or parked vehicle.
-  function localPath(from,to) {
+  function localPath(from,to,area) {
     if (!canWalkAt(...from) || !canWalkAt(...to)) return null;
     if (clearLine(from,to)) return [from,to];
     const pad = 5.5;
-    const x0 = Math.min(from[0],to[0])-pad, z0 = Math.min(from[1],to[1])-pad;
-    const cols = Math.ceil((Math.abs(to[0]-from[0])+2*pad)/gridSize)+1;
-    const rows = Math.ceil((Math.abs(to[1]-from[1])+2*pad)/gridSize)+1;
+    const x0 = area?.west ?? Math.min(from[0],to[0])-pad;
+    const z0 = area?.back ?? Math.min(from[1],to[1])-pad;
+    const x1 = area?.east ?? Math.max(from[0],to[0])+pad;
+    const z1 = area?.front ?? Math.max(from[1],to[1])+pad;
+    const fit = area ? Math.floor : Math.ceil;
+    const cols = fit((x1-x0)/gridSize)+1, rows = fit((z1-z0)/gridSize)+1;
     const pointAt = id => [x0+(id%cols)*gridSize, z0+Math.floor(id/cols)*gridSize];
     const costs = new Float64Array(cols*rows).fill(Infinity);
     const parents = new Int32Array(cols*rows).fill(-1);
     const open = new Map();
     const sx = Math.round((from[0]-x0)/gridSize), sz = Math.round((from[1]-z0)/gridSize);
     for (let iz=sz-1; iz<=sz+1; iz++) for (let ix=sx-1; ix<=sx+1; ix++) {
+      if (ix<0 || ix>=cols || iz<0 || iz>=rows) continue;
       const id = iz*cols+ix, point = pointAt(id);
       if (!canWalkAt(...point,.14) || !clearLine(from,point)) continue;
       costs[id] = distance(from,point);
@@ -304,6 +309,12 @@ export function createFootNavigator(roads, canWalkAt) {
   }
   function plan(from,to) {
     if (!valid(from) || !valid(to) || !canWalkAt(...from) || !canWalkAt(...to)) return null;
+    // A long interior corridor can be further from a sitting room than the
+    // normal pavement search range. Find the actual doorway on this storey.
+    if (onEstate(from) && onEstate(to)) {
+      const path=localPath(from,to,estate);
+      return path ? makeRoute(path,[]) : null;
+    }
     if (distance(from,to) <= 32) {
       const path = localPath(from,to);
       if (path) return makeRoute(path,[]);

@@ -133,10 +133,10 @@ export function createTextWalk({host,lang,evening,onChange}) {
           clearLocal();evening.start();go('teaching');
         });
       } else if(!state.door) {
-        say(t('Your key turns in the vermilion door beneath the glazed eaves.','你站在琉璃檐下，把钥匙插进朱门的锁孔。'));
+        say(t('You turn your key under the deep timber canopy. The courtyard comes into view.','你站在深木色的挑檐下转动钥匙。门推开后，可以望见庭院。'));
         button('unlock',t('Open your door','打开房门'),()=>patch({door:true}));
       } else if(!state.lamp) {
-        say(t('Light from the gallery falls across the lacquer desk. A lamp stands at one end.','廊下的光斜照在漆案上，案头有一盏灯。'));
+        say(t('In the study, a lamp stands at the end of a broad executive desk.','书房里摆着一张宽大的办公桌，台灯立在桌子的一端。'));
         button('lamp',t('Turn on the lamp','打开台灯'),()=>patch({lamp:true}));
       } else if(!deskOccupied) {
         say(t('In the pool of light, the chair is waiting at the desk.','灯光落在桌面，桌前留着一把椅子。'));
