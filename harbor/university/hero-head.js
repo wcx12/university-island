@@ -5,10 +5,10 @@ import { getHeroFaceTexture, getHeroEyeTexture, heroFaceUV } from './hero-comple
 
 // Neck socket at the origin. The facial midline looks down +X.
 const skull = [
-  [-.019,.111,.106,.002], [-.015,.139,.071,.040], [-.005,.151,.036,.064],
-  [.010,.158,-.009,.084], [.031,.159,-.059,.110],
-  [.055,.151,-.104,.137], [.079,.151,-.128,.149],
-  [.104,.155,-.147,.156], [.142,.158,-.168,.165], [.18,.159,-.185,.177],
+  [-.017,.116,.105,.003], [-.013,.148,.068,.047], [-.002,.161,.032,.075],
+  [.013,.167,-.014,.091], [.033,.164,-.067,.118],
+  [.056,.154,-.111,.144], [.080,.152,-.135,.154],
+  [.105,.155,-.149,.157], [.142,.158,-.168,.166], [.18,.159,-.185,.177],
   [.225,.153,-.199,.183], [.270,.157,-.205,.188],
   [.32,.151,-.198,.187], [.365,.126,-.178,.167], [.403,.086,-.150,.130],
   [.43,.040,-.108,.076], [.441,-.032,-.046,.016],
@@ -55,15 +55,15 @@ function relief(y,z) {
   // The brow, cheek and mandible form three ledges around the softer orbit
   // and buccal hollow. Keep broad transitions where skin crosses the bone.
   const bone=.016*bump(y,a,malar,.108,.043,.054)
-    -.008*bump(y,a,.121+.23*(a-.112),.104,.041,.049)
-    +.005*bump(y,a,.084,.131,.027,.024)
+    -.0095*bump(y,a,.121+.23*(a-.112),.104,.041,.049)
+    +.006*bump(y,a,.082,.136,.028,.024)
     -.012*bump(y,a,.218,.080,.024,.052)
-    +.013*bump(y,a,.246+.043*(a-.080),.066,.019,.061)
+    +.012*bump(y,a,.246+.043*(a-.080),.066,.019,.061)
     +.003*bump(y,a,.192+.10*(a-.080),.078,.010,.046);
   // A slender nasion widens into paired domes and separate alar wings.
   // The soft steps along the ridge stay legible in side light.
-  const nose=.021*bump(y,z,.215,0,.064,.029)
-    +.023*bump(y,z,.183,0,.046,.025)
+  const nose=.023*bump(y,z,.215,0,.064,.029)
+    +.026*bump(y,z,.183,0,.046,.025)
     +.020*bump(y,z,.158,0,.025,.023)
     +.010*bump(y,a,.154,.011,.017,.014)
     +.018*bump(y,a,.146,.030,.015,.013)
@@ -84,7 +84,7 @@ function surface(y,z) {
   const s=clamp(Math.abs(z)/width,0,1), c=Math.sqrt(1-s*s);
   // Broader jaw corners and a softer transition to the temple, independent
   // of the nose depth. A single oval made the jaw disappear in three quarters.
-  const exponent=2.16+.28*bump(y,z,.079,0,.055,.29);
+  const exponent=2.17+.43*bump(y,z,.079,0,.055,.29);
   return (front+back)/2+(front-back)/2*(1-s**exponent)**(1/exponent)+relief(y,z)*c;
 }
 function makeGrid(parent, cols, rows, sample, reverse=false) {
@@ -144,10 +144,10 @@ function sculptFace(parent, material) {
 }
 function eyeAt(u,side) {
   const z=side*(EYE_CENTER+(u*2-1)*EYE_HALF);
-  const baseline=Y_EYE+.0062*(u-.46)+.00085*side;
+  const baseline=Y_EYE+.0082*(u-.46)+.00085*side;
   const arch=Math.max(0,Math.sin(Math.PI*u));
-  const top=baseline+.0152*arch**.88*(1.09-.20*u)*(1+.014*side);
-  const bottom=baseline-.0101*arch**.94*(1.08-.17*u);
+  const top=baseline+.0170*arch**.93*(1.07-.10*u)*(1+.014*side);
+  const bottom=baseline-.0112*arch**.96*(1.08-.17*u);
   return {z,baseline,top,bottom,arch};
 }
 function eyeDepth(y,z,side) {
@@ -197,7 +197,7 @@ function sculptEye(fixed, eyes, side) {
   // At both corners its height and projection taper into the existing orbit.
   // The outer edge sinks behind the textured face so the two surfaces meet
   // without a second drawn line or a visible material boundary.
-  const lidSkin=pigment(0xe3b49d), lidEdge=pigment(0xa17366);
+  const lidSkin=pigment(0xe3b49d), lidEdge=pigment(0x92675c);
   const closedLid=[];
   const lid=makeGrid(fixed,32,6,(u,v)=>{
     const {z,top,baseline,arch}=eyeAt(u,side);
@@ -208,7 +208,7 @@ function sculptEye(fixed, eyes, side) {
     const edge=eyeDepth(top,z,side)-surface(top,z)+corneaOffset;
     const offset=mix(edge,-.0016,v);
     closedLid.push(surface(closedY,z)+mix(.0007,-.0016,v)+.0013*Math.sin(Math.PI*v)*arch,closedY,z);
-    const tint=lidEdge.clone().lerp(lidSkin,.27+.73*Math.sin(v*Math.PI*.5));
+    const tint=lidEdge.clone().lerp(lidSkin,.20+.80*Math.sin(v*Math.PI*.5));
     return [surface(y,z)+offset,y,z,tint];
   },side<0);
   // The curved rim sits over the cornea. Blend its normals into the orbit
