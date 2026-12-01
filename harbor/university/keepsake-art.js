@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const ink = '#254b49', cream = '#fff1cc', teal = '#47796c', wood = '#9a6846', brass = '#d6a45a';
 const font = '"Microsoft YaHei","PingFang SC",Arial,sans-serif';
 export const furniturePlots = [
-  {site:'home',x:.40,z:1.99,halfX:1.43,halfZ:.60},
+  {site:'home',x:3.60,z:2.22,halfX:1.43,halfZ:.60},
   {site:'library',x:6.72,z:2.74,halfX:1.55,halfZ:.53},
 ];
 
@@ -22,8 +22,8 @@ function furniture(scene, x, z, name) {
   scene.add(group);
   const planks = [];
   const plank = (x,y,z,w,h,d,color,tilt=0) => planks.push({x,y,z,w,h,d,color,tilt});
-  function build() {
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({roughness:.88}), planks.length);
+  function build(roughness=.88) {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({roughness}), planks.length);
     const pose = new THREE.Object3D();
     for (const [i,p] of planks.entries()) {
       pose.position.set(p.x,p.y,p.z); pose.scale.set(p.w,p.h,p.d); pose.rotation.x=p.tilt;
@@ -90,21 +90,62 @@ function postcardPrint(ctx,w,h,t,stamps) {
 export function createDesk(scene,stop,t) {
   const plot=furniturePlots[0];
   const {group,plank,build}=furniture(scene,stop.x+plot.x,stop.z+plot.z,'Home · profile desk');
-  for(const x of [-1.25,1.25]) for(const z of [-.43,.43]) plank(x,.63,z,.11,.85,.12,wood);
-  plank(0,1.10,0,2.85,.14,1.19,'#d49e69'); plank(0,.93,-.47,2.66,.18,.12,wood);
-  plank(-.24,1.22,-.22,.74,.08,.40,ink); plank(-.24,1.51,-.24,.21,.58,.15,ink);
-  plank(-.24,2.03,-.19,2.10,1.16,.15,ink,-.28);
-  plank(-.24,1.20,.26,1.29,.055,.40,'#416058');
-  for(let j=0;j<3;j++) for(let i=0;i<8;i++) plank(-.78+i*.156,1.24,.15+j*.10,.117,.025,.060,'#b6c3aa');
-  plank(1.05,1.19,.18,.53,.035,.49,cream);
-  build();
-  const screen=print(group,1.97,1.02,-.24,2.06,-.101,-.28);
-  const postcard=print(group,.53,.47,1.05,1.213,.18,-Math.PI/2);
-  postcard.paint((ctx,w,h)=> {
-    ctx.fillStyle='#f1d9ad';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#bd7959';ctx.fillRect(445,24,157,156);
-    ctx.fillStyle=teal;ctx.fillRect(45,260,263,14);ctx.fillRect(45,319,215,14);
-  });
+  const lacquer='#843d34', rosewood='#542f2d', gilt='#dcb778', jade='#3e756a', ivory='#dddbbb';
+  // Bracket feet, a recessed jade top and a carved apron face the open veranda.
+  for(const x of [-1.18,1.18]) for(const z of [-.41,.41]) {
+    plank(x,.66,z,.145,.79,.145,lacquer);
+    plank(x,.32,z,.18,.20,.18,rosewood);
+    plank(x,.283,z,.20,.036,.20,gilt);
+    plank(x,.213,z,.23,.067,.21,rosewood);
+    plank(x,.88,z,.195,.15,.18,rosewood);
+    plank(x,.90,z,.20,.036,.19,gilt);
+  }
+  for(const side of [-1,1]) {
+    plank(side*1.18,.40,0,.075,.09,.86,rosewood);
+    plank(side*1.18,.425,0,.081,.023,.86,gilt);
+  }
+  plank(0,.95,-.41,2.47,.205,.10,rosewood);
+  plank(0,1.044,0,2.75,.12,1.105,rosewood);
+  plank(0,1.094,0,2.84,.037,1.17,gilt);
+  plank(0,1.136,0,2.86,.055,1.20,lacquer);
+  plank(0,1.166,0,2.70,.018,1.05,ivory);
+  plank(0,1.179,-.005,2.54,.013,.91,'#719b88');
+  const apron=new THREE.Shape();
+  apron.moveTo(-1.27,1.022); apron.lineTo(1.27,1.022); apron.lineTo(1.27,.704);
+  apron.quadraticCurveTo(1.10,.68,1.04,.821); apron.bezierCurveTo(.98,.907,.82,.90,.68,.876);
+  apron.quadraticCurveTo(.39,.834,.33,.895); apron.quadraticCurveTo(.11,.942,0,.861);
+  apron.quadraticCurveTo(-.11,.942,-.33,.895); apron.quadraticCurveTo(-.39,.834,-.68,.876);
+  apron.bezierCurveTo(-.82,.90,-.98,.907,-1.04,.821); apron.quadraticCurveTo(-1.10,.68,-1.27,.704);
+  apron.closePath();
+  const apronMesh=new THREE.Mesh(new THREE.ExtrudeGeometry(apron,{depth:.085,bevelThickness:.012,bevelSize:.012,bevelSegments:1,curveSegments:5}),
+    new THREE.MeshStandardMaterial({color:lacquer,roughness:.53}));
+  apronMesh.position.z=.387; apronMesh.castShadow=apronMesh.receiveShadow=true; group.add(apronMesh);
+  for(const x of [-.99,-.70,0,.70,.99]) plank(x,.958,.49,.081,.047,.014,gilt);
+  plank(0,1.007,.49,2.46,.018,.015,gilt);
+  plank(-.20,1.218,-.22,.76,.067,.39,rosewood);
+  plank(-.20,1.254,-.22,.65,.026,.31,gilt);
+  plank(-.20,1.42,-.255,.19,.34,.14,jade);
+
+  // The printed face and all bezel layers share the display's local axes.
+  // Offsetting the glass along its normal keeps it in front of the entire tilted panel.
+  const display=new THREE.Group();
+  display.position.set(-.20,2.05,-.20); display.rotation.x=-.255; group.add(display);
+  const tilt=display.rotation.x, sin=Math.sin(tilt), cos=Math.cos(tilt);
+  function bezel(depth,width,height,thickness,color) {
+    plank(display.position.x,display.position.y-depth*sin,display.position.z+depth*cos,width,height,thickness,color,tilt);
+  }
+  bezel(0,2.22,1.22,.14,rosewood);
+  bezel(.077,2.19,1.19,.020,gilt);
+  bezel(.091,2.12,1.12,.012,'#1d4440');
+  const screen=print(display,2.03,1.035,0,0,.109);
+  plank(-.24,1.210,.243,1.29,.046,.40,rosewood);
+  plank(-.24,1.236,.243,1.24,.016,.35,'#46665c');
+  for(let j=0;j<3;j++) for(let i=0;i<9;i++) {
+    plank(-.77+i*.132,1.253,.135+j*.099,.103,.018,.057,ivory);
+  }
+  plank(.995,1.210,.257,.58,.039,.49,gilt);
+  const postcard=print(group,.53,.43,.995,1.239,.257,-Math.PI/2);
+  build(.55);
   function showEdition(edition,lang) {
     const info=edition[lang], accent=edition.date.startsWith('2024') ? teal : '#995b42';
     screen.paint((ctx,w,h)=> {
@@ -124,8 +165,9 @@ export function createDesk(scene,stop,t) {
       if(line) ctx.fillText(line,25,y);
     });
   }
+  function paintCard(stamps) {postcard.paint((ctx,w,h)=>postcardPrint(ctx,w,h,t,stamps));}
   function showCard(stamps) {screen.paint((ctx,w,h)=>postcardPrint(ctx,w,h,t,stamps));}
-  return {group,screen:screen.face,card:postcard.face,showEdition,showCard};
+  return {group,screen:screen.face,card:postcard.face,showEdition,showCard,paintCard};
 }
 
 export function createCatalogue(scene,stop,t,topics) {

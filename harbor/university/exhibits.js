@@ -149,7 +149,12 @@ function home(t, lang) {
   open(0);
   archive.append(options(choices, open),page);
   const desk = element('div', 'uni-desk');
-  desk.append(archive,postcard(t),homeKey(t));
+  const photo = element('img', 'uni-home-photo');
+  photo.alt = t('The island palace with its two jade roofs and the east gallery.', '岛上小窝的双层碧瓦和东廊书案。');
+  photo.width = 960;
+  photo.height = 540;
+  photo.src = document.body.dataset.base + 'assets/harbor/palace-veranda.webp' + (document.body.dataset.assetRevision || '');
+  desk.append(photo,archive,postcard(t),homeKey(t));
   return desk;
 }
 

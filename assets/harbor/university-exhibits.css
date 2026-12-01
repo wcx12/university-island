@@ -3,6 +3,7 @@
   padding: .8rem;
 }
 .lake-view { margin: 1rem 0 1.25rem; }
+.uni-home-photo { display:block; width:100%; height:auto; border-radius:.3rem; margin-top:1rem; }
 .lake-view img { display: block; width: 100%; height: auto; border-radius: .3rem; }
 .lake-view figcaption { color: var(--quiet); font: 12px/1.5 var(--sans); margin-top: .35rem; }
 .uni-exhibit .ex-title {

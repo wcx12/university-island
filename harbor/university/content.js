@@ -170,17 +170,18 @@ export const worksById = {
 // Pins mark destinations. Coursework and research share their building's entrance.
 const places = [
   {
-    id: 'home', district: 'life', x: -99, z: 43, y: 7.2,
+    id: 'home', district: 'life', x: -99, z: 43, y: 9.5,
+    parkedView: { x: -99.35, y: 3.90, z: 42.5, minWidth: 21, height: 15.8 },
     zh: {
       name: '校外的小窝', short: '小窝', category: '校外生活',
-      artifact: '两版旧主页和一张明信片',
-      intro: '读北理的时候，我在校外给自己租了个小窝。大学这几年，我基本都是一个人住。把车停在这里，算是回家了。',
+      artifact: '天上宫阙 · 书房与东廊',
+      intro: '读北理的时候，我在校外给自己租了个小窝，大学几年基本都是一个人住。在大学岛上，这个家叫「天上宫阙」。推门是我的书房，东廊的电脑上还留着两版旧主页。',
       items: [],
     },
     en: {
       name: 'My place off campus', short: 'Home', category: 'Off-campus life',
-      artifact: 'Two old profiles and a postcard',
-      intro: 'While I was at BIT, I rented a little place off campus. I lived on my own for most of those years. Parking here on the island feels like coming home.',
+      artifact: 'Celestial Palace · study and east gallery',
+      intro: 'I rented a place off campus at BIT and spent most of those years living on my own. Here on the island, it gets to be a Celestial Palace. My study is just inside the door, and the computer in the east gallery holds two of my old GitHub profiles.',
       items: [],
     },
   },

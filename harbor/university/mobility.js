@@ -81,10 +81,11 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const foot = footprints.walk;
     return !blocked(x,z,0,margin ? {offsets:foot.offsets,radius:foot.radius+margin} : foot);
   }
-  function sitAt(x,z,yaw=0,height=.48) {
-    if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 || !canWalkAt(x,z)) return false;
+  function sitAt(x,z,yaw=0,height=.48,{support,exit}={}) {
+    if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 ||
+      blocked(x,z,yaw,support ? {...footprints.walk,support} : footprints.walk)) return false;
     const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
-    seat={height,approach};
+    seat={height,approach,exit};
     root.position.set(x,root.position.y,z);
     root.rotation.y=yaw;
     followGround();
@@ -93,9 +94,15 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   }
   function standUp() {
     if (!seat) return false;
-    const previous=seat.approach;
+    let previous=seat.approach;
+    if (!canWalkAt(previous.x,previous.z)) {
+      const safe=seat.exit;
+      if (safe && canWalkAt(safe.x,safe.z)) previous={...safe,yaw:previous.yaw};
+      else if (!canWalkAt(root.position.x,root.position.z)) return false;
+      else previous={x:root.position.x,z:root.position.z,yaw:previous.yaw};
+    }
     seat=null;
-    if (canWalkAt(previous.x,previous.z)) root.position.set(previous.x,root.position.y,previous.z);
+    root.position.set(previous.x,root.position.y,previous.z);
     root.rotation.y=previous.yaw;
     followGround();
     models.reset('walk',{floorOffset});
@@ -241,8 +248,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   function update(dt, input = {}) {
     if (mode === 'car') { car.update(dt,input); followGround(); return; }
     if (seat) {
-      if (input.travelHeading!==undefined || input.forward || input.back || input.left || input.right) standUp();
-      else {
+      const moving=input.travelHeading!==undefined || input.forward || input.back || input.left || input.right;
+      if (!moving || !standUp()) {
         models.sit(seat.height,dt,floorOffset);
         return;
       }

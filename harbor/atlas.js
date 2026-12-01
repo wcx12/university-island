@@ -769,7 +769,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
         else if (parked && car.mode!=='walk') {
           look.x = parkedView?.x ?? THREE.MathUtils.lerp(look.x,nearStop.x,.30);
           look.z = parkedView?.z ?? THREE.MathUtils.lerp(look.z,nearStop.z,.36);
-          look.y = 1.4;
+          look.y = parkedView?.y ?? 1.4;
         }
       }
       center.lerp(look,blend);

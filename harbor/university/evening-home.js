@@ -1,5 +1,7 @@
 import {createEveningRoomArt} from './evening-room-art.js';
 import {homeMementos, packingMementos} from './evening-home-items.js';
+import {insidePalaceStudy,palaceRoom} from './palace-layout.js';
+import {createPalaceClouds} from './palace-clouds.js';
 
 export function createEveningHome({scene,world,stops,lang,traveler,activities,evening,stage}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
@@ -9,36 +11,56 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     ticket:t('paper slip','票根'),leaf:t('fallen leaf','落叶'),key:t('house key','小窝钥匙'),
   };
   const art=createEveningRoomArt(scene,home,lang);
+  const clouds=createPalaceClouds(scene,home);
   const exterior=scene.getObjectByName('Home · exterior cutaway');
   const threshold=world.obstacles.find(box=>box.name==='Home · doorway');
-  const chair={x:home.x-2.52,z:home.z-1.65};
-  const roomView={x:home.x-2.43,y:.95,z:home.z-1.26,width:6.7,height:5.2};
+  const support=world.obstacles.find(box=>box.name==='Home · study chair');
+  const chair={x:home.x+palaceRoom.chair.x,z:home.z+palaceRoom.chair.z};
+  const roomView={x:home.x-2.56,y:1.22,z:home.z-1.78,width:8.3,height:6.20};
   const door={id:'home-evening-door',site:'home',x:home.x-2.42,z:home.z+2.13,radius:1.02,
     pinX:home.x-2.42,pinY:2.67,pinZ:home.z+1.25,mesh:art.door,
     title:t('The front door','小窝的门')};
-  const desk={id:'home-evening-desk',site:'home',x:home.x-2.53,z:home.z-.99,radius:1.12,pinRange:9,
+  const desk={id:'home-evening-desk',site:'home',x:home.x+palaceRoom.deskApproach.x,z:home.z+palaceRoom.deskApproach.z,radius:1.23,pinRange:9,
     pinX:home.x-1.61,pinY:1.94,pinZ:home.z-1.17,
     title:t('The writing corner','屋里的写字桌')};
-  const luggage={id:'home-evening-case',site:'home',x:home.x-2.71,z:home.z-2.25,radius:.67,pinRange:8,
+  const luggage={id:'home-evening-case',site:'home',x:home.x+palaceRoom.caseApproach.x,z:home.z+palaceRoom.caseApproach.z,radius:1.01,pinRange:8,
     pinX:home.x-2.45,pinY:1.39,pinZ:home.z-3.03,mesh:art.luggage,
     title:t('Packing for graduation','毕业行李箱')};
-  let inRoom=false, atDesk=false, packingOpen=false;
-  const paint=(dt=0,reduced=true)=>{
+  // Earlier saves can resume with the character centred on the chair. Until
+  // they sit again, restore them to clear floor beside it.
+  const saved=evening.get().checkpoint;
+  if (saved && Math.hypot(Math.max(0,Math.abs(saved[0]-support.x)-support.halfX),
+    Math.max(0,Math.abs(saved[1]-support.z)-support.halfZ))<.27) {
+    evening.set({checkpoint:[desk.x,desk.z,saved[2]]});
+  }
+  let inRoom=false, atDesk=false, packingOpen=false, entering=false;
+  const paint=(dt=0,reduced=true,player)=>{
     const state=evening.get();
-    threshold.openToPedestrians=state.door;
+    const before=art.door.rotation.y;
     art.update({...state,packingOpen},dt,reduced);
+    if (before!==art.door.rotation.y && player?.active && player.mode==='walk' &&
+      !threshold.blocksCircle(player.x,player.z,.27) &&
+      threshold.inSwing(player.x,player.z,.27,before,art.door.rotation.y)) {
+      art.door.rotation.y=before;
+    }
+    threshold.setAngle(art.door.rotation.y);
   };
   paint();
   function useDoor() {
     if (evening.get().door) {
-      activities.walkTo([desk.x,desk.z]);
+      if (art.door.rotation.y<1.40) entering=true;
+      else activities.walkTo([desk.x,desk.z]);
       return t('Walk in and turn towards the writing desk.','走进屋里，右手边就是写字桌。');
     }
     const state=evening.get();
     // A first free-roam visit can begin at home as well as outside the classroom.
     evening.set({door:true,...(!state.active && !state.shelf.length?{active:true}:{})});
-    threshold.openToPedestrians=true;
     return t('The latch clicks. Push the door and come inside.','门锁咔哒一声。推开门，就可以进屋了。');
+  }
+  function closeDoor() {
+    const {x,z}=traveler.root.position;
+    if (threshold.inSwing(x,z,.33)) return t('Step back from the door before closing it.','往门外退一步，就能合上门。');
+    entering=false;evening.set({door:false});
   }
   function deskLight() {
     const on=!evening.get().lamp;
@@ -47,13 +69,12 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
       t('The lamp goes out.','台灯熄了。');
   }
   function sit() {
-    atDesk=traveler.sitAt(chair.x,chair.z,0,.55);
+    atDesk=traveler.sitAt(chair.x,chair.z,0,palaceRoom.chair.height,{support,exit:desk});
     if (!atDesk) return t('Approach the chair from the foot of the rug.','从地毯这边走到椅子旁。');
     return t('You pull the chair up to the writing desk.','你在台灯旁坐下了。');
   }
   function stand() {
-    if (atDesk) traveler.standUp();
-    atDesk=false;
+    if (atDesk && traveler.standUp()) atDesk=false;
   }
   function leaveItem(id) {
     const state=evening.get();
@@ -108,27 +129,33 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
       const state=evening.get();
       const spots=[{...door,act:useDoor,label:state.door?t('Walk inside','走进屋里'):t('Unlock the front door','用钥匙开门'),
         hint:t('Chenxu rented his own place off campus at university.','在北理上学时，晨旭在校外租了一间自己住的小窝。'),
-        choices:state.door && !inRoom?[{id:'close-front-door',label:t('Close the door','关门'),
-          act(){evening.set({door:false});threshold.openToPedestrians=false;}}]:[]}];
+        choices:state.door && !inRoom?[{id:'close-front-door',label:t('Close the door','关门'),act:closeDoor}]:[]}];
       if(state.door && inRoom) {
         spots.push(deskSpot(state));
         if(!atDesk) spots.push(caseSpot(state));
       }
       return spots;
     },
-    update(_elapsed,dt,player) {
+    update(elapsed,dt,player) {
       const x=player.x-home.x,z=player.z-home.z;
-      inRoom=Boolean(player.active && player.mode==='walk' && x>-3.96 && x<-.86 && z<1.22 && z>-3.57);
+      const walking=player.active && player.mode==='walk';
+      inRoom=Boolean(walking && insidePalaceStudy(x,z));
       // Keep an open exit while the player is behind the threshold (a new
       // evening or another tab can have reset the persisted door state).
       if(inRoom && !evening.get().door) evening.set({door:true});
       // Only the outside observer needs a cutaway. From the seated student's
       // own eyes the walls and the ceiling enclose the writing corner.
-      exterior.visible=!inRoom || stage?.dataset.cameraView==='first';
+      const atThreshold=walking && evening.get().door && Math.abs(x+2.42)<1.1 && z>=palaceRoom.front && z<2.45;
+      exterior.visible=stage?.dataset.cameraView==='first' || !(inRoom || atThreshold);
+      clouds.update(elapsed,player.reduced,!inRoom && exterior.visible);
       if (atDesk && (!inRoom || !traveler.isSeated)) atDesk=false;
       if (packingOpen && (!inRoom || Math.hypot(x+2.71,z+2.25)>luggage.radius+.15)) packingOpen=false;
-      paint(dt,player.reduced);
+      paint(dt,player.reduced,player);
+      if (entering) {
+        if (!walking || player.paused || Math.hypot(player.x-door.x,player.z-door.z)>door.radius+.1) entering=false;
+        else if (art.door.rotation.y>=1.40) {entering=false;activities.walkTo([desk.x,desk.z]);}
+      }
     },
-    dispose() { exterior.visible=true; threshold.openToPedestrians=false; stand(); art.dispose(); },
+    dispose() { exterior.visible=true; threshold.setAngle(0); stand(); art.dispose(); clouds.dispose(); },
   };
 }

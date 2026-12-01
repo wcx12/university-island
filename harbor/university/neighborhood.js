@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {parkBicycle} from './parked-bicycle.js';
+import {addPalaceExterior} from './palace-exterior.js';
+import {addPalaceObstacles} from './palace-layout.js';
 
 const cream = '#fff0cf', timber = '#785140', dark = '#294a48';
 const pebble = new THREE.IcosahedronGeometry(1, 0);
@@ -94,116 +95,9 @@ function kitchenEntrance(kit,g,x,z,metal) {
 }
 
 function rental(kit) {
-  const { plot, box, beam, cyl, block } = kit;
-  const plotRoot = plot('home');
-  const g = kit.cutaway(plotRoot,'Home · exterior cutaway');
-  const sage = '#729589', tile = '#416563', mortar = '#e8c99d', brick = '#c58262';
-  const courtyard=kit.groundBox(plotRoot,0,.09,-.8,13.9,.18,7.3,'#c8b496');
-  parkBicycle(kit,courtyard,2.73,2.03,-.11,'#b36148');
-  parkBicycle(kit,courtyard,3.68,2.38,-.31,'#619584');
-  // The occupied ground-floor bay is open from the threshold to the rear wall.
-  // Its two far walls remain visible in the close overhead view.
-  box(plotRoot,-3.99,1.30,-1.24,.12,2.24,4.70,mortar);
-  box(plotRoot,-2.47,1.30,-3.54,3.16,2.24,.12,'#d6b98f');
-  box(g,.425,1.30,-1.25,2.65,2.24,4.70,mortar);
-  box(g,-1.15,3.50,-1.25,5.80,2.23,4.70,mortar);
-  for (const [x,width] of [[-3.625,.85],[.055,3.39]]) {
-    box(g,x,1.32,1.04,width,2.28,.12,mortar);
-    box(g,x,.47,1.095,width,.58,.11,brick);
-  }
-  box(g,-3.995,.47,-1.25,.11,.58,4.7,brick);
-  box(g,-1.15,2.42,-1.24,5.98,.16,4.85,'#d9af80');
-
-  // A tiled gable facing the lane, its ridge running back from the facade.
-  relief(kit,g,[[-2.9,0],[0,1.72],[2.9,0]],4.70,mortar,-1.15,4.58,1.10);
-  const pitch = Math.atan2(1.93,3.38);
-  for (const side of [-1,1]) {
-    const panel = box(g,-1.15+side*1.67,5.45,-1.23,3.91,.22,5.67,tile);
-    panel.rotation.z = -side*pitch;
-    for (let i=0; i<11; i++) {
-      const z=-3.93+i*.54;
-      beam(g,[-1.15,6.53,z],[-1.15+side*3.42,4.57,z],.058,i%3===0?'#719187':'#598079');
-    }
-    box(g,-1.15+side*3.34,4.57,-1.22,.14,.22,5.72,'#385752');
-  }
-  box(g,-1.15,6.53,-1.22,.23,.18,5.78,sage);
-  box(g,-.02,5.95,-2.84,.69,1.44,.72,brick);
-  box(g,-.02,6.68,-2.84,.81,.14,.85,'#e6bf96');
-  frontWindow(kit,g,-1.15,5.19,1.15,.73,.71,cream,'#839f9a');
-
-  const front=1.14;
-  frontWindow(kit,g,-2.52,3.50,front,1.44,1.32,cream,'#efb66c');
-  frontWindow(kit,g,.17,3.50,front,1.39,1.32,cream,'#648e90');
-  // A projecting study window has a real desk, curtains and angled cheeks.
-  const bay=group(g,.22,0,front+.04);
-  box(bay,0,1.47,.01,1.90,1.48,.06,'#986f53');
-  for(const side of [-1,1]) {
-    box(bay,side*.89,1.4,.30,.07,1.34,.64,'#bcc5ac').rotation.y=side*.15;
-    box(bay,side*.75,1.57,.16,.15,1.04,.11,'#d9b284').rotation.z=-side*.07;
-    box(bay,side*.82,1.43,.59,.09,1.38,.10,cream);
-  }
-  box(bay,0,.75,.30,2.03,.15,.74,'#a27b5a');
-  box(bay,0,2.13,.28,2.04,.16,.79,tile);
-  box(bay,0,.97,.30,1.72,.08,.49,'#b18a62');
-  for(const [x,w,h,color] of [[-.59,.11,.27,sage],[-.47,.09,.25,'#aa664e'],[-.34,.13,.23,'#e5c487']]) {
-    box(bay,x,1.02+h/2,.24,w,h,.21,color);
-  }
-  beam(bay,[.40,1.02,.24],[.40,1.37,.24],.027,dark);
-  cyl(bay,.40,1.42,.24,.12,.22,.19,'#e0b65d',10);
-  box(bay,0,1.89,.59,1.74,.065,.09,cream);
-  for (const x of [-3.255,-1.585]) box(g,x,1.38,front,.11,2.22,.20,timber);
-  box(g,-2.42,2.48,front,1.78,.12,.20,timber);
-  const awning=box(g,-2.42,2.56,1.43,1.83,.14,1.06,'#bd7756');
-  awning.rotation.x=.13;
-  kit.groundBox(plotRoot,-2.42,.19,1.57,1.74,.22,.86,'#b59a83');
-
-  // A lower adjoining brick volume, a side window and the little walled yard.
-  box(g,2.59,1.24,-1.12,1.72,2.15,3.16,'#d59a77');
-  box(g,2.58,2.37,-1.12,2.04,.19,3.53,tile);
-  // The flat side roof doubles as a small drying terrace.
-  for(const z of [-2.62,-1.14,.38]) box(g,3.45,2.80,z,.055,.76,.055,'#607873');
-  for(const x of [1.90,2.68]) box(g,x,2.80,.38,.055,.76,.055,'#607873');
-  for (const y of [2.71,3.14]) {
-    box(g,3.45,y,-1.12,.067,.055,3.07,sage);
-    box(g,2.67,y,.38,1.62,.055,.067,sage);
-  }
-  for(const x of [2.11,2.54]) {
-    cyl(g,x,2.60,.08,.14,.095,.25,'#ac7860',8);
-    leaf(kit,g,x,2.84,.08,.18,.22,.15,'#7c955d');
-  }
-  frontWindow(kit,g,2.57,1.4,.49,1.11,.92,cream,'#769899');
-  const sideWindow=group(g,3.45,0,-1.17,Math.PI/2);
-  frontWindow(kit,sideWindow,0,1.36,0,1.53,1.11,cream,'#688b8c');
-  const upstairs=group(g,1.78,0,-1.25,Math.PI/2);
-  frontWindow(kit,upstairs,0,3.51,0,1.60,1.22,cream,'#91aca0');
-  const gardenWall=group(g,-1.15,0,-3.63,Math.PI);
-  for (const x of [-1.30,1.25]) frontWindow(kit,gardenWall,x,3.47,.025,1.37,1.22,mortar,'#829b91');
-  frontWindow(kit,gardenWall,1.24,1.44,.025,1.34,1.20,mortar,'#adb6a2');
-  for(const x of [-2.57,2.55]) {
-    beam(gardenWall,[x,4.55,.18],[x,.54,.18],.058,'#759286');
-    beam(gardenWall,[x,.54,.18],[x,.35,.36],.058,'#759286');
-  }
-  for (const z of [-2.85,.39]) box(g,5.88,.91,z,.20,1.49,.22,'#b18462');
-  for (const y of [.44,1.03]) box(g,5.88,y,-1.22,.13,.15,3.34,'#cd9e73');
-  planter(kit,plotRoot,-3.74,1.69,.95);
-  planter(kit,g,3.44,1.12,.77);
-  beam(g,[3.75,2.21,-1.45],[5.74,2.03,-1.45],.027,'#755c49');
-  box(g,5.74,1.19,-1.45,.10,2.12,.10,'#9c7859');
-  box(g,4.37,1.87,-1.45,.52,.50,.045,'#e6bc79');
-  box(g,5.07,1.79,-1.45,.42,.61,.045,'#e5ddbb');
-  block(plotRoot,-3.99,-1.24,.07,2.35);
-  block(plotRoot,-2.46,-3.54,1.58,.07);
-  block(plotRoot,-3.625,1.04,.425,.08);
-  block(plotRoot,-1.27,1.04,.37,.08);
-  block(plotRoot,1.29,-1.19,2.19,2.30);
-  block(plotRoot,-1.50,-1.50,.42,.80);
-  block(plotRoot,-2.46,-3.05,.70,.33);
-  // A bicycle or a summoned car stays outside even when the door is open.
-  const indoorFloor=block(plotRoot,-2.46,-1.20,1.58,2.35);
-  indoorFloor.openToPedestrians=true;
-  const threshold=block(plotRoot,-2.42,1.12,.78,.07);
-  threshold.name='Home · doorway';
-  block(plotRoot,5.85,-1.23,.12,1.75);
+  const plotRoot=kit.plot('home');
+  addPalaceExterior(kit,plotRoot);
+  addPalaceObstacles(kit,plotRoot);
 }
 
 function barbecue(kit) {

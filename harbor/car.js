@@ -217,7 +217,11 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
       const neighbors = cells.get(cellKey(Math.floor(px/cellSize),Math.floor(pz/cellSize)));
       if (!neighbors) continue;
       for (const rect of neighbors) {
-        if (rect.openToPedestrians && footprint.offsets.length===1) continue;
+        if (rect===footprint.support || (rect.openToPedestrians && footprint.offsets.length===1)) continue;
+        if (rect.blocksCircle) {
+          if (rect.blocksCircle(px,pz,footprint.radius)) return true;
+          continue;
+        }
         const dx = Math.max(0, Math.abs(px - rect.x) - rect.halfX);
         const dz = Math.max(0, Math.abs(pz - rect.z) - rect.halfZ);
         if (dx * dx + dz * dz < footprint.radius * footprint.radius) return true;

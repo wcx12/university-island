@@ -87,3 +87,18 @@ test('blocked seats are rejected and leaving a seat resumes movement from the cl
   assert.equal(traveler.isSeated,false);
   assert.equal(traveler.root.position.z,21);
 });
+
+test('a solid chair admits the seated pose and has a walkable exit when the approach closes',t=>{
+  const chair={x:12,z:15,halfX:.32,halfZ:.35};
+  const door={x:12,z:16.1,halfX:.45,halfZ:.09,openToPedestrians:true};
+  const traveler=makeTraveler(t,()=>.18,[chair,door]);
+  traveler.setMode('walk');
+  traveler.reset(door.x,door.z,.31);
+  assert.equal(traveler.canWalkAt(chair.x,chair.z),false);
+  assert.ok(traveler.sitAt(chair.x,chair.z,0,.55,{support:chair,exit:{x:13,z:15}}));
+  assert.equal(traveler.canWalkAt(chair.x,chair.z),false,'the seat stays solid to everyone else');
+  door.openToPedestrians=false;
+  assert.ok(traveler.standUp());
+  assert.equal(traveler.root.position.x,13);
+  assert.equal(traveler.root.position.z,15);
+});

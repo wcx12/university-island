@@ -192,7 +192,7 @@ export function addScenery(kit) {
   // Offset lanes of terraced buildings; the intersections stay open even if
   // the road controls move during a later map revision.
   const houses=[
-    [-110,32,.12],[-100,32,-.05],[-86,40,-.37],[-110,56,3.02],
+    [-110,32,.12],[-119,31,-.05],[-86,40,-.37],[-110,56,3.02],
     [-100,56,3.12],[-90,56,3.22],[-126,42,.24],
     [-140,88,-.65],[-130,96,3.14],[-120,96,3.21],[-110,96,3.22],
     [-106,80,-.18],[-100,96,3.38],
