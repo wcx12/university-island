@@ -612,9 +612,10 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };
     $('.map-tag').textContent = t('Illustrated map','海岛地图');
     if (campus) {
+      if (buildWorld) document.body.dataset.campusRecovery = 'failed';
       if (document.body.dataset.campusState === 'map') {
         document.body.dataset.campusState = 'read';
-        document.body.dataset.campusRecovery = 'failed';
+        if (panel.open) exhibitLinks.update(location.hash, false);
       }
       mount.setAttribute('role','img');
       mount.setAttribute('aria-label',t('University Island panorama. Explore the places in the directory below.', '大学岛全景图，地点详见下方目录。'));
