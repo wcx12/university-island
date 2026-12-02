@@ -31,7 +31,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     `<button type="button" data-travel-mode="${id}" aria-pressed="${i===0}" aria-keyshortcuts="${i+1}" title="${label} (${i+1})"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shape}</svg><span>${label}</span></button>`).join('');
   const ticket = stop => {
     const info = stop[lang];
-    return `<button type="button" class="ticket d-${stop.district}" data-stop="${stop.id}"><span class="station-number">${stop.number}</span><span class="ticket-info"><small>${info.category}</small><b>${info.name}</b><span class="artifact">${info.artifact}</span></span><span class="ticket-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
+    return `<a href="#visit-${stop.id}" aria-haspopup="dialog" class="ticket d-${stop.district}" data-stop="${stop.id}"><span class="station-number">${stop.number}</span><span class="ticket-info"><small>${info.category}</small><b>${info.name}</b><span class="artifact">${info.artifact}</span></span><span class="ticket-arrow" aria-hidden="true">${icon('arrow')}</span></a>`;
   };
   const rooms = stops.filter(stop => stop.workIds.length);
   const workGroup = stop => `<div class="work-group"><dt>${stop[lang].name}</dt><dd>${stop.workIds.map(id =>

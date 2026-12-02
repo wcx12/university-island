@@ -65,13 +65,16 @@
   .university .stage.driving .uni-driving-rail {
     position: absolute; z-index: 3; display: grid; align-content: start; justify-items: start;
     top: max(49px, calc(env(safe-area-inset-top) + 39px)); left: max(10px, env(safe-area-inset-left));
-    width: min(224px, calc(60vw - 15px)); gap: 6px; pointer-events: none;
+    width: min(224px, calc(100% - max(10px, env(safe-area-inset-left)) - max(10px, env(safe-area-inset-right)) - clamp(104px, 25vw, 146px) - 3px));
+    gap: 6px; pointer-events: none;
   }
   .university .stage.driving .uni-route-stack { position: static; width: 100%; gap: 5px }
   .university .stage.driving .uni-route-stack:not(:has(.uni-route-card:not([hidden]), .uni-mouse-status:not([hidden]), .bumper-practice:not([hidden]))) {
     width: 0; height: 0; overflow: hidden;
   }
-  .university .stage.driving .uni-driving-rail .scene-tools { position: static; gap: 4px; pointer-events: auto }
+  .university .stage.driving .uni-driving-rail .scene-tools { position: static; gap: 4px; pointer-events: none }
+  .university .stage.driving .uni-driving-rail .scene-tools button { pointer-events: auto }
+  .university #travel-notice:empty { display: none }
   .uni-route-card { padding: 0 2px 5px 7px }
   .uni-route-name { font-size: 12px }
   .uni-route-header { gap: 5px }

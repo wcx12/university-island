@@ -20,7 +20,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   const touchKeys = new Set();
   const modes = { ArrowUp:'forward', KeyW:'forward', ArrowDown:'back', KeyS:'back',
     ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'brake' };
-  let driving = false;
+  let driving = false, mapOnScreen = true;
   let nearStop = null;
   let district = 'all';
   let explorer, requestedView = 'landing', activePreset = 'landing';
@@ -75,8 +75,18 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     else link.textContent = label + '  →';
     return link;
   }
+  let exhibitOrigin = null, returningFromExhibit = false;
+  function visitStop(stop, workId) {
+    if (!stop) return;
+    const hash = workId ? '#work-' + workId : '#visit-' + stop.id;
+    if (campus && location.hash !== hash) {
+      history.pushState({...history.state, islandExhibitFrom:location.href}, '', hash);
+    }
+    openStop(stop, workId);
+  }
   function openStop(stop, workId) {
     if (!stop) return;
+    exhibitOrigin = history.state?.islandExhibitFrom ?? null;
     clearInput();
     activities?.stopMouse();
     const info = stop[lang];
@@ -103,7 +113,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const park = el('button','park-link', campus ? t('Explore this place on the map','到地图里亲自逛逛') : t('Drive from this stop','从这一站出发'));
       park.id = 'park-here';
       park.onclick = () => {
-        startAt(stop);
+        if (campus && location.hash !== '#play-' + stop.id) location.hash = '#play-' + stop.id;
+        else startAt(stop);
       };
       if (campus) exhibit.before(park); else body.append(park);
       activities?.addPanelActions(stop,body);
@@ -125,8 +136,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     (selectedTab || $('#close')).focus({ preventScroll: true });
   }
   function openWork(workId) {
-    const stop = stops.find(s => s.workIds?.includes(workId));
-    if (stop) openStop(stop, workId);
+    openStop(stops.find(s => s.workIds?.includes(workId)), workId);
   }
   function startAt(stop) {
     if (!stop) return;
@@ -265,9 +275,24 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (view==='third' && !driving) setDriving(true);
     selectCamera(view===cameraPreference?'third':view);
   });
+  function openStaticDestination(hash) {
+    const id = hash === '#walk-campus' ? 'teaching'
+      : hash === '#photo-hunt' ? 'vpr'
+      : hash.startsWith('#to-') ? hash.slice(4) : null;
+    const place = id && stops.find(stop => stop.id === id || stop.workIds.includes(id));
+    if (!place) return false;
+    const workId = place.id === id ? undefined : id;
+    history.replaceState(history.state, '', workId ? '#work-' + workId : '#visit-' + place.id);
+    openStop(place, workId);
+    const note = hash === '#photo-hunt'
+      ? t('The photo hunt uses the 3D map. You can read the TF-VPR paper here.', '实地看图找地点需要 3D 地图。你可以在这里阅读 TF-VPR 论文。')
+      : t('This browser is showing the illustrated tour. You can explore this place here.', '当前浏览器使用图文导览，你可以在这里探索这个地点。');
+    $('#panel-title').after(el('p', '', note));
+    return true;
+  }
   function readHash() {
+    if (campus && !car && openStaticDestination(location.hash)) return;
     if(campus && location.hash==='#walk-campus') {
-      if(!car) {heroView?.open();return;}
       startAt(stops.find(stop=>stop.id==='teaching'));
       changeTransport('walk');selectCamera('third');
       return;
@@ -314,20 +339,26 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   }
   if (createRoom) {
     panel.addEventListener('close', () => {
-      if (!panel.open && (location.hash.startsWith('#work-') || (campus && location.hash.startsWith('#visit-')))) {
-        history.replaceState(history.state, '', location.pathname + location.search);
+      if (panel.open || !(location.hash.startsWith('#work-') || (campus && location.hash.startsWith('#visit-')))) return;
+      if (history.state?.islandExhibitFrom) {
+        // A rapid Back/Forward/Escape can queue two close events for the same dialog.
+        if (returningFromExhibit) return;
+        returningFromExhibit = true;
+        history.back();
       }
+      else history.replaceState(history.state, '', location.pathname + location.search);
     });
     // Let real links handle history, copying, and opening a work in a new tab.
     document.querySelectorAll('[data-campus-work]').forEach(link => {
       link.addEventListener('click', event => {
-        if (link.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-          event.preventDefault();
-          openWork(link.dataset.campusWork);
-        }
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const workId = link.dataset.campusWork;
+        visitStop(stops.find(s => s.workIds?.includes(workId)), workId);
       });
     });
     window.addEventListener('hashchange', event => {
+      returningFromExhibit = false;
       if (journal?.isOpen() && !['#evening-journal','#after-class'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
@@ -338,18 +369,30 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       // campus links can open activities while preserving the selected eyes.
       if (['#first-person','#second-person'].includes(previousHash) && !location.hash) selectCamera('third');
       if (previousHash==='#bumper-ride' && location.hash!=='#bumper-ride') bumperRide?.endPractice();
-      if (panel.open && (previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-')))) panel.close();
+      const leftExhibit = previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-'));
+      if (panel.open && leftExhibit) panel.close();
+      // Dismissing an exhibit restores the scene behind it. Replaying its
+      // gameplay link would restart the activity and move the player.
+      if (leftExhibit && event.newURL === exhibitOrigin) {
+        exhibitOrigin = null;
+        return;
+      }
       readHash();
     });
   }
-  document.querySelectorAll('[data-stop]').forEach(button =>
-    button.addEventListener('click',() => openStop(stops.find(s => s.id === button.dataset.stop))));
+  document.querySelectorAll('[data-stop]').forEach(control => {
+    control.addEventListener('click',event => {
+      if (control.tagName === 'A' && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+      event.preventDefault();
+      visitStop(stops.find(s => s.id === control.dataset.stop));
+    });
+  });
   $('#close').onclick = () => panel.close();
   panel.addEventListener('click',e => {
     const b = panel.getBoundingClientRect();
     if (e.target === panel && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) panel.close();
   });
-  $('#enter-stop').onclick = () => openStop(nearStop);
+  $('#enter-stop').onclick = () => visitStop(nearStop);
   function selectDistrict(value) {
     district = value;
     document.querySelectorAll('[data-district]').forEach(button => {
@@ -447,6 +490,10 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
   window.addEventListener('keydown',e => {
     if (panel.open || talking() || activities?.hasModal() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
+    if (!mapOnScreen || (e.target !== document.body && !stage.contains(e.target) && e.target !== $('#drive'))) return;
+    // A focused overview handles its own arrow keys for panning.
+    // Arrows that reach the page before a trip should scroll it normally.
+    if (!driving && e.key.startsWith('Arrow')) return;
     if ((e.code==='KeyV' && eyeView) || (e.code==='KeyP' && firstView)) {
       e.preventDefault();
       const view=e.code==='KeyV'?'second':'first';
@@ -470,7 +517,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     if (e.code === 'Escape') { setDriving(false); return; }
     if (!car) return;
     if (e.code === 'KeyF' && driving && !e.repeat && field?.act()) { e.preventDefault(); return; }
-    if (e.code === 'KeyE' && driving && !e.repeat) { openStop(nearStop); return; }
+    if (e.code === 'KeyE' && driving && !e.repeat) { visitStop(nearStop); return; }
     if (e.code === 'KeyT' && driving && resident?.nearby() && !e.repeat) {
       e.preventDefault(); resident.open(); return;
     }
@@ -527,7 +574,6 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
     renderer = new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
     const updateScale=createCampusRenderScale?.(renderer);
-    let mapOnScreen=true;
     if (campus && typeof IntersectionObserver!=='undefined') {
       const visibility=new IntersectionObserver(([entry])=>{mapOnScreen=entry.isIntersecting;});
       visibility.observe(stage);
@@ -599,7 +645,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       button.dataset.zone = s.district; button.dataset.stopId = s.id;
       button.title = s[lang].name;
       button.setAttribute('aria-label',s[lang].name + ' · ' + s[lang].category);
-      button.onclick = () => openStop(s); $('#pins').append(button);
+      button.onclick = () => visitStop(s); $('#pins').append(button);
       return {button, stop:s, position:new THREE.Vector3(s.x,s.y,s.z)};
     });
     const radar = $('#mini-map');
