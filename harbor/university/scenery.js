@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addAutumnCampus } from './autumn-campus.js';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, nearResidenceSite, residenceSite, routes } from './geography.js';
 import { residencePlatformOutline } from './hillside-terrace-plan.js';
@@ -118,6 +119,7 @@ export function addScenery(kit) {
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
+  const animateLeaves=addAutumnCampus(kit,occupy);
   function block(x,z,wx,wz) { obstacles.push({ x, z, halfX: wx/2, halfZ: wz/2 }); }
   function pitch(parent,x,y,z,halfW,h,d,color) {
     if (!roofMaterials.has(color)) {
@@ -545,6 +547,7 @@ export function addScenery(kit) {
   trees.finish();
   const animateLake = addNorthLake(kit, inscription);
   return elapsed => {
+    animateLeaves(elapsed);
     animateHills(elapsed);
     animateLake(elapsed);
   };

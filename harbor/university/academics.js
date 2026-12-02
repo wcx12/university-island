@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { teachingPortico } from './teaching-portico.js';
+import { addClockLantern } from './district-landmarks.js';
 import {coatedSurface} from './building-finishes.js';
 import {brickBox, masonry} from './academic-masonry.js';
 import {addStudio} from './academic-workshop.js';
@@ -303,6 +305,8 @@ function addTeaching(kit) {
     }
   }
   stairTower(kit,hall);
+  addClockLantern(kit,hall);
+  teachingPortico(kit,hall);
   for(const x of [-.86,.86]) box(hall,x,1.64,.82,.12,2.48,.16,cream);
   for(const x of [-.43,.43]) {
     box(hall,x,.74,.84,.78,.73,.09,ink);

@@ -312,6 +312,35 @@ function buildJacket() {
   tab.rotation.set(-.09,Math.PI/2,-.12);
   tab.position.copy(clasp);
 
+  // A bias-cut wool scarf crosses the jacket opening. Both hanging ends sit
+  // on the jacket surface so they follow the rider's torso when leaning.
+  const wool=0xb66c43, terracotta=0x935239, gold=0xe5b883;
+  function wrap(t,u) {
+    const a=t*fullTurn,c=Math.cos(a),s=Math.sin(a);
+    const thick=Math.sin(Math.PI*u)*.013+.0025*Math.sin(4*Math.PI*u+1.1*c);
+    return v(.011+(.135+thick)*c,.572+.085*u-.026*Math.max(0,c)+.014*s,
+      (.141+thick)*s);
+  }
+  band(wool,48,9,wrap);
+  for(const u of [.19,.78]) stroke(terracotta,pointList(41,t=>wrap(t,u)),.0018,48);
+  function scarfEnd(t,u,side) {
+    const y=(side===1?.287:.394)+t*(side===1?.299:.184);
+    const z=side*(.069+.024*Math.sin(t*3))+(u-.5)*(.108-.028*t);
+    const p=front(y,z,.022+.009*Math.sin(u*5.8+.4*t)+.006*Math.sin(t*3));
+    p.y+=.008*(u-.5);return p;
+  }
+  for(const side of [-1,1]) {
+    const face=(t,u)=>scarfEnd(t,u,side);
+    band(side===1?wool:terracotta,24,10,face);
+    for(const t of [.09,.14,.23]) {
+      const pts=pointList(12,u=>{const p=face(t,u);p.x+=.0016;return p;});
+      stroke(t===.14?terracotta:gold,pts,.0019,13);
+    }
+    for(let n=0;n<12;n++) {
+      const p=face(0,n/11), q=p.clone().add(v(.002,-.019-.007*Math.sin(n*2)**2,.002*Math.sin(n)));
+      stroke(n%3?wool:gold,[p,p.clone().lerp(q,.45),q],.00165,3);
+    }
+  }
   const jacket = new THREE.Group();
   for (const group of [fabric,hardware]) {
     const pieces = group.children.map(mesh=>mesh.geometry);

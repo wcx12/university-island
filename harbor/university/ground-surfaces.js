@@ -82,7 +82,7 @@ export function createGroundSurfaces() {
     material.name='Campus '+name;
     return material;
   }
-  const lawn=surface('lawn',[160,181,123],4.8,12,15,12);
+  const lawn=surface('lawn',[137,158,106],4.8,12,15,12);
   const sand=surface('sand',[218,196,157],3.5,8,8,11);
   const asphalt=surface('asphalt',[103,113,114],3.2,13,10,15);
   asphalt.map.repeat.set(1,.145);

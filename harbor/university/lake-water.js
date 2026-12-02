@@ -9,7 +9,7 @@ function waterColour(shore, island, bounds) {
     const [nx,nz]=ring[(i+1)%ring.length], dx=nx-x, dz=nz-z;
     segments.push({x,z,dx,dz,reciprocal:1/(dx*dx+dz*dz)});
   });
-  const shallow=[183,193,148], middle=[90,157,143], deep=[45,113,111];
+  const shallow=[188,194,136], middle=[66,155,140], deep=[27,92,98];
   for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
     const x=bounds.x+(i+.5)*bounds.w/width, z=bounds.z+(j+.5)*bounds.h/height;
     let d2=Infinity;

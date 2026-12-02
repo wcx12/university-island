@@ -128,8 +128,22 @@ export function createWovenLinen() {
   return finish('Hillside · pearl-grey woven upholstery',128,128,linenPainter,.94);
 }
 
+// Translucent banding follows the same mineral bed across both slabs.
+function calcite(u,v,out,i) {
+  const fold=.54*u+.82*v+.28*noise(u*2+3,v*3)+.065*noise(u*7,v*8);
+  const seamA=Math.abs(Math.sin(fold*13.4+1.0));
+  const seamB=Math.abs(Math.sin(fold*34+.4*noise(u*12,v*11)));
+  const frost=noise(u*4.5,v*6), grains=noise(u*48,v*47)-.5;
+  const vein=Math.exp(-18*seamA), hair=Math.exp(-27*seamB);
+  const milk=Math.max(0,.54+.46*Math.sin(fold*14)-.5*frost);
+  out[i]=153+79*milk+35*frost-67*vein+23*hair+6*grains;
+  out[i+1]=85+106*milk+39*frost-49*vein+36*hair+7*grains;
+  out[i+2]=41+110*milk+40*frost-28*vein+38*hair+6*grains;
+  out[i+3]=255;
+}
 export function createSocialFinishes() {
   return {
+    calcite:finish('Hillside · golden calcite',256,256,calcite,.34),
     marble:finish('Hillside · silver-veined dining slab',256,512,stonePainter(false),.29),
     stone:createHonedStone(),
     rug:finish('Hillside · ivory and smoke wool rug',384,384,rugPainter,.98),

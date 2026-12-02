@@ -748,8 +748,11 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       const overviewWidth = extent/explorer.view.zoom;
       const parked = driving && car.mode!=='walk' && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
-      const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
-      const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
+      // Gradually reveal the teaching facade as a walker approaches the forecourt.
+      const teachingFrame=campus && driving && cameraPreference==='third' && car.mode==='walk'
+        ? 1-THREE.MathUtils.smoothstep(Math.hypot(car.root.position.x-9,car.root.position.z+39),3.5,11) : 0;
+      const closeWidth = car.mode === 'walk' ? 14+11*teachingFrame : car.mode === 'bike' ? 18 : 22;
+      const closeHeight = car.mode === 'walk' ? 11+8*teachingFrame : car.mode === 'bike' ? 13 : 16;
       const driveWidth = Math.max(parkedView?.minWidth ?? closeWidth,(parkedView?.height ?? (parked ? closeHeight+3 : closeHeight))*ratio);
       const onsiteView=field?.view ?? bumperRide?.view;
       const atTable=driving && Boolean(onsiteView?.table);
@@ -795,6 +798,8 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       look.set(explorer.view.x,0,explorer.view.z);
       if (driving) {
         look.copy(car.root.position);
+        look.y+=2.35*teachingFrame;
+        look.z-=2.5*teachingFrame;
         if (onsiteView) look.set(onsiteView.x,onsiteView.y,onsiteView.z);
         else if (parked && car.mode!=='walk') {
           look.x = parkedView?.x ?? THREE.MathUtils.lerp(look.x,nearStop.x,.30);

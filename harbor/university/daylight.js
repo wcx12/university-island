@@ -3,12 +3,12 @@ import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 import {campusReflection} from './campus-reflection.js';
 
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
-export const sunOffset=new Vector3(-108,140,78);
+export const sunOffset=new Vector3(-131,112,76);
 export const eveningSunOffset=new Vector3(-158,66,54);
 export const nightMoonOffset=new Vector3(-128,97,-69);
 export const dawnSunOffset=new Vector3(135,40,-118);
 const blueHourOffset=new Vector3(-165,36,58);
-const daylight={direction:sunOffset,sun:0xffe7cb,power:2.49,sky:0xd5e9ff,ground:0xbcae9c,fill:1.18};
+const daylight={direction:sunOffset,sun:0xffe1b7,power:2.46,sky:0xcaddf5,ground:0xb2a995,fill:1.18};
 const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
 const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
 const night={direction:nightMoonOffset,sun:0xadc8ee,power:.23,sky:0x899ec3,ground:0x535b71,fill:.36};

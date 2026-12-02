@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addLanternStreet, addFishCurtain, addCarpBanner } from './district-landmarks.js';
 import {coatedSurface,restaurantFloor} from './building-finishes.js';
 import {addHillsideExterior} from './hillside-exterior.js';
 import {addHillsideObstacles} from './hillside-obstacles.js';
@@ -104,6 +105,7 @@ function rental(kit) {
 function barbecue(kit) {
   const { plot, box, cyl, sign, block }=kit;
   const g=plot('grill');
+  addLanternStreet(kit,g);
   const coal='#413e38', oxblood='#a54439', ember='#e97945', honey='#f7c374';
   kit.groundBox(g,0,.11,-.91,14.4,.22,7.2,'#c9aa88');
   shopShell(kit,g,-.45,-1.58,8.50,4.03,3.70,'#913c34','#916c51','#685247','oak');
@@ -191,7 +193,8 @@ function barbecue(kit) {
 function fishHouse(kit) {
   const { plot, box, cyl, beam, sign, block }=kit;
   const g=plot('fish');
-  const sea='#347c80', indigo='#304e69', foam='#f5e7bb', ocher='#d87948';
+  addFishCurtain(kit,g);
+  const sea='#347c80', indigo='#304e69', foam='#f5e7bb';
   kit.groundBox(g,0,.14,-.77,13.30,.28,7.02,'#c5ab8b');
   // The narrow upper story gives the corner a vertical silhouette.
   shopShell(kit,g,-1.04,-1.56,7.37,3.84,3.45,'#d1d8ba','#779790','#b7ad87','ceramic');
@@ -235,9 +238,8 @@ function fishHouse(kit) {
     const stripe=group(g,x,0,.34,-Math.PI/2);
     relief(kit,stripe,[[0,2.98],[.36,2.96],[.81,2.86],[1.18,2.71],[1.48,2.51],
       [1.48,2.44],[1.18,2.64],[.81,2.79],[.36,2.89],[0,2.91]],.82,tone,0,0,.41);
-    relief(kit,g,[[-.41,0],[.41,0],[.41,-.14],[.32,-.25],[.19,-.31],[-.19,-.31],[-.32,-.25],[-.41,-.14]],
-      .055,tone,x,2.50,1.83);
   }
+  // The indigo noren hangs from the low rail below the stripes.
   box(g,-.92,3.13,.55,6.30,.57,.19,indigo);
   sign(g,'麻 辣 渔 夫',-.92,3.13,.66,4.37,.50,foam,indigo);
   for(const x of [-4.54,2.51]) cyl(g,x,1.49,1.56,.075,.075,2.49,timber,8);
@@ -267,15 +269,7 @@ function fishHouse(kit) {
   for (const offset of [0,.088]) {
     beam(meal,[-.83,1.101,.48+offset],[-.20,1.101,.57+offset],.022,timber);
   }
-  // A fish-shaped sign hangs between two brackets, readable in silhouette.
-  beam(g,[.37,3.50,-.89],[.37,5.70,-.89],.11,indigo);
-  beam(g,[.37,5.62,-.89],[2.48,5.62,-.89],.10,indigo);
-  for(const x of [.98,1.76]) beam(g,[x,5.62,-.89],[x,5.16,-.89],.028,timber);
-  relief(kit,g,[[-1.24,.10],[-1.58,.60],[-1.67,-.55],[-1.07,-.16],[-.57,-.53],[.26,-.59],[.96,-.37],[1.42,.06],[.97,.48],[.32,.67],[-.32,.61]],.33,'#e9b16d',1.22,4.6,-.66);
-  for (const [x,color] of [[1.54,foam],[.90,foam],[.34,ocher]]) {
-    beam(g,[x-.10,4.31,-.63],[x+.06,4.92,-.63],.048,color);
-  }
-  cyl(g,2.11,4.78,-.63,.09,.09,.06,indigo,8).rotation.x=Math.PI/2;
+  addCarpBanner(kit,g);
   block(g,-1.05,-1.18,3.75,2.66);
   block(g,4.80,-.81,1.27,1.60);
   block(g,4.76,1.23,1.56,.76);
