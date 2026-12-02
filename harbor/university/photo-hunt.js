@@ -1,4 +1,5 @@
 import { detailInCell, photoCrop } from './photo-landmarks.js';
+import { createExhibitLinks, readPhotoCheckpoint } from './exhibit-links.js';
 
 // The clues are views of the island's actual models. Keep each check anchored
 // to the forecourt in the stop data so a later road edit moves it with the site.
@@ -75,8 +76,27 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   let attempt = null;
   let hintOpen = false;
   let departing = false;
-  let returnFocus = null;
+  const entryURL = new URL(location.href);
+  if (entryURL.hash === '#photo-hunt') {
+    const token = entryURL.searchParams.get('photo') ?? history.state?.islandPhotoCheckpoint;
+    const checkpoint = readPhotoCheckpoint(token);
+    if (checkpoint) {
+      const first = rounds.findIndex(round => round.id === checkpoint.first);
+      order = rounds.slice(first).concat(rounds.slice(0,first));
+      index = checkpoint.round - 1;
+      playing = true;
+      departing = true;
+    }
+    // Keep reload on this entry resumable, but do not carry a transfer token
+    // into unrelated island links or the next game after this one ends.
+    if (entryURL.searchParams.has('photo')) {
+      entryURL.searchParams.delete('photo');
+      history.replaceState({...history.state, islandPhotoCheckpoint:checkpoint ? token : null}, '', entryURL);
+    }
+  }
+  let returnFocus = null, origin = null, leaving = false;
   const dialog = node('dialog', 'hunt-dialog');
+  const exhibitLinks = createExhibitLinks(lang);
   dialog.id = 'photo-hunt-dialog';
   dialog.setAttribute('aria-labelledby', 'photo-hunt-title');
   document.body.append(dialog);
@@ -127,7 +147,14 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   function drive() {
     playing = true;
     departing = false;
-    dialog.close();
+    if (origin && stage.classList.contains('driving') && !document.querySelector('#panel[open]')) {
+      dismiss();
+    } else {
+      // Setting off replaces the introduction with a playable map. Back
+      // still leads to the work (or directory) that introduced the hunt.
+      history.replaceState(null, '', '#drive');
+      close();
+    }
     updateTab();
     startDriving();
   }
@@ -136,8 +163,31 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     playing = false;
     index = 0;
     clearRound();
-    if (dialog.open) dialog.close();
+    if (dialog.open) dismiss();
     updateTab();
+  }
+
+  // A route change can hide the clue without ending the current round.
+  function close() {
+    if (!dialog.open) return null;
+    const from = origin;
+    leaving = false;
+    origin = null;
+    dialog.close();
+    return from;
+  }
+
+  function dismiss() {
+    if (!dialog.open || leaving) return;
+    if (origin && location.hash === '#photo-hunt') {
+      leaving = true;
+      history.back();
+    } else {
+      if (location.hash === '#photo-hunt') {
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      close();
+    }
   }
 
   function check() {
@@ -184,10 +234,11 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     const won = attempt?.correct;
     const heading = node('h2', '', title);
     heading.id = 'photo-hunt-title';
-    const close = button('×', 'hunt-close', () => dialog.close());
+    const close = button('×', 'hunt-close', dismiss);
     close.setAttribute('aria-label', t('Close photo', '关闭照片'));
     const head = node('header', 'hunt-dialog-head');
-    head.append(heading, close);
+    exhibitLinks.update('#photo-hunt', true, playing ? {first:order[0].id, round:index+1} : null);
+    head.append(heading, exhibitLinks.nav, close);
 
     const sheet = node('div', 'hunt-sheet');
     const images = node('div', 'hunt-prints');
@@ -199,6 +250,10 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
       images.append(captured);
     }
     sheet.append(images);
+    if (playing && departing && !stage.classList.contains('driving')) {
+      sheet.append(node('p','hunt-instruction',t('Continue this clue on the map and take a fresh photo.',
+        '这张线索已经保留。回到地图，重新取景即可继续。')));
+    }
 
     const actions = node('div', 'hunt-actions');
     if (!playing) {
@@ -251,7 +306,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
           }));
         } else {
           actions.append(button(t('Take a photo here', '在这里拍照对照'), 'hunt-primary', check));
-          actions.append(button(t('Back to exploring', '回到地图'), 'hunt-secondary', () => dialog.close()));
+          actions.append(button(t('Back to exploring', '回到地图'), 'hunt-secondary', dismiss));
         }
       }
       if (!(won && index === order.length-1)) {
@@ -268,6 +323,11 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     // Keep the room underneath the clue until the driver actually sets off.
     // Dismissing a photo returns to the same work and its selected tab.
     returnFocus = document.activeElement;
+    if (location.hash !== '#photo-hunt') {
+      history.pushState({islandPhotoFrom:location.href}, '', '#photo-hunt');
+    }
+    origin = history.state?.islandPhotoFrom ?? null;
+    leaving = false;
     clearInput();
     if (!playing) prepare();
     render();
@@ -285,14 +345,19 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     if (event.target !== dialog) return;
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientY < bounds.top ||
-        event.clientX > bounds.right || event.clientY > bounds.bottom) dialog.close();
+        event.clientX > bounds.right || event.clientY > bounds.bottom) dismiss();
+  });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
   });
   dialog.addEventListener('close', () => {
+    if (dialog.open) return;
     if (!stage.classList.contains('driving') && returnFocus?.isConnected && returnFocus !== hud) {
       returnFocus.focus({ preventScroll: true });
     }
     returnFocus = null;
   });
   updateTab();
-  return { addHomeShortcut, open, cancel, hasModal: () => dialog.open };
+  return { addHomeShortcut, open, close, cancel, hasModal: () => dialog.open };
 }

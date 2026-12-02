@@ -37,10 +37,11 @@
 .field-dock {
   --field-left: max(16px, env(safe-area-inset-left));
   --field-right: max(16px, env(safe-area-inset-right));
+  --field-bottom: max(55px, calc(env(safe-area-inset-bottom) + 43px));
   position: absolute;
   z-index: 4;
   left: var(--field-left);
-  bottom: max(55px, calc(env(safe-area-inset-bottom) + 43px));
+  bottom: var(--field-bottom);
   display: grid;
   gap: 5px;
   justify-items: start;
@@ -126,7 +127,7 @@
   .field-dock {
     --field-left: max(8px, env(safe-area-inset-left));
     --field-right: max(8px, env(safe-area-inset-right));
-    bottom: max(78px, calc(env(safe-area-inset-bottom) + 65px));
+    --field-bottom: max(78px, calc(env(safe-area-inset-bottom) + 65px));
     width: min(360px, calc(100% - var(--field-left) - var(--field-right)));
     gap: 4px;
   }
@@ -138,17 +139,24 @@
   .university .field-shortcuts .interact { min-height: 28px }
 }
 @media (max-height: 520px) and (min-width: 565px) {
+  .university .stage { --field-column: min(34vw, 310px) }
   .field-dock {
     left: auto;
     right: var(--field-right);
     justify-items: end;
-    width: min(34vw, 310px);
-  }
-  .university .stage.driving.has-field #mini-map {
-    right: calc(max(16px, env(safe-area-inset-right)) + min(34vw, 310px) + 7px);
-    width: 88px;
+    width: var(--field-column);
   }
   .field-shortcuts { justify-content: end }
+  .stage.driving.has-field:not(.at-sun-table) .field-dock {
+    /* Reserve the top row for the photo thumbnail or the restaurant ticket. */
+    max-height: calc(100% - var(--field-bottom) - max(10px, env(safe-area-inset-top)) - 72px);
+    grid-template-rows: minmax(0, auto) auto;
+  }
+  .stage.driving.has-field:not(.at-sun-table) .field-card {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
 
 .university .stage.driving.at-sun-table :is(.ticket-rail,.drive-hud,.drive-guide,.scene-tools,.uni-driving-rail,.touch,.field-pins,.field-shortcuts,#pins,.map-tag,.map-controls,#island-destination) {

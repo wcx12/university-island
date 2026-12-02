@@ -86,3 +86,26 @@ test('note saving can recover in the same visit after the browser grants storage
   assert.equal(createEveningState({localStorage}).get().notes.object,'keepsake');
   assert.equal(journey.get().active,true);
 });
+
+test('checks the edited version against storage before its change event reaches an older tab',()=>{
+  const host=browser(), a=createEveningState(host), b=createEveningState(host);
+  assert.equal(a.saveNote('turn','library',''),true);
+  assert.equal(b.saveNote('turn','lake',''),false);
+  assert.equal(b.get().notes.turn,'library');
+  assert.equal(b.saveNote('meal','noodles',''),true);
+  assert.equal(b.saveNote('turn','lake','library'),true);
+  assert.equal(createEveningState(host).get().notes.turn,'lake');
+});
+
+test('new notes take precedence over notes from an old-format gameplay checkpoint',()=>{
+  const key='university-island.after-class.v1', host=browser();
+  const legacy=JSON.stringify({notes:{meal:'rice',turn:'old'}});
+  host.localStorage.setItem(key,legacy);
+  const tab=createEveningState(host);
+  assert.equal(tab.saveNote('turn','new','old'),true);
+  host.localStorage.setItem(key,JSON.stringify({lamp:true,notes:{turn:'old',meal:'rice'}}));
+  const current=createEveningState(host).get();
+  assert.equal(current.notes.turn,'new');
+  assert.equal(current.notes.meal,'rice');
+  assert.equal(current.lamp,true);
+});

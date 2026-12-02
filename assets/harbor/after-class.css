@@ -50,6 +50,11 @@
 .evening-note-form>label{font:600 12px/1.3 var(--sans)}
 .evening-note-form select,.evening-note-form textarea{min-width:0;box-sizing:border-box;width:100%;padding:8px 10px;background:#fffdf5;border:1px solid #aea98e;border-radius:3px;color:var(--book-ink);font:400 14px/1.5 var(--sans)}
 .evening-note-form textarea{resize:vertical;max-height:230px}
+.evening-note-conflict{min-width:0;margin:0;padding:9px 12px;border:1px solid #afa17d;border-radius:4px}
+.evening-note-conflict legend{padding:0 5px;font-weight:600}
+.evening-note-conflict p{white-space:pre-wrap;overflow-wrap:anywhere}
+.evening-note-conflict button,.evening-note-form [data-evening-copy]{padding:6px 10px;min-height:36px;border:1px solid #9b9e83;border-radius:4px;background:#faf8ef;color:var(--book-ink);font:600 13px/1.25 var(--sans);cursor:pointer}
+.evening-note-form [data-evening-save]:disabled{color:#6a7063;background:#eeede4;border-color:#c5c6b7;cursor:default}
 .evening-note-form div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:#536555;font-size:12px}
 #evening-dialog :is(button,summary,select,textarea):focus-visible,.evening-start:focus-visible,.evening-directory:focus-visible{outline:3px solid #b65b36;outline-offset:2px}
 @media(max-width:700px){

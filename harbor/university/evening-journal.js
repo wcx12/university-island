@@ -1,4 +1,5 @@
 import {eveningDestinations,eveningItems} from './evening-markup.mjs';
+import {createJournalNotes} from './journal-notes.js';
 import {createTextWalk} from './evening-text-walk.js';
 
 export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
@@ -8,14 +9,11 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const route=$('#evening-route-page'), archive=$('#evening-shelf-page');
   const picker=$('[data-evening-picker]'), textPage=$('[data-evening-text]');
   const walkHost=$('[data-evening-walk]'), shelf=$('[data-evening-shelf]');
-  const textarea=$('[data-evening-note]'), noteKey=$('[data-evening-note-key]');
-  const saved=$('[data-evening-saved]'), form=$('[data-evening-form]');
-  const saveButton=$('[data-evening-save]'), copyButton=$('[data-evening-copy]');
+  const notes=createJournalNotes($('[data-evening-form]'),evening,lang);
   const tabs=Array.from(dialog.querySelectorAll('[data-evening-tab]'));
   const destinations=new Map(eveningDestinations.flatMap(({sites})=>sites.map(s=>[s[0],s])));
   const destinationButtons=Array.from(dialog.querySelectorAll('[data-evening-dest]'));
   let textPlace='', opener=null, lastPlace='';
-  const noteDrafts=new Map();
   const textWalk=createTextWalk({host:walkHost,lang,evening,onChange(id){textPlace=lastPlace=id;}});
 
   function selectTab(name) {
@@ -24,19 +22,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
       tab.setAttribute('aria-selected',String(selected)); tab.tabIndex=selected?0:-1;
     }
     route.hidden=name!=='route'; archive.hidden=name!=='shelf';
-    if(!archive.hidden) loadNote();
-  }
-  function loadNote() {
-    textarea.value=noteDrafts.get(noteKey.value)?.value??evening.get().notes?.[noteKey.value]??'';
-    showNoteStatus();
-  }
-  function showNoteStatus(message) {
-    const failed=noteDrafts.get(noteKey.value)?.failed;
-    saveButton.textContent=failed?t('重试保存','Retry save'):t('记下','Save note');
-    copyButton.hidden=!failed || !textarea.value;
-    saved.textContent=message??(failed
-      ? t('保存失败。这次修改仅保留在当前页面，刷新前可重试或复制。','Could not save. This edit is only on this page. Retry or copy it before reloading.')
-      : '');
+    if(!archive.hidden) notes.load();
   }
   function routeHint(id,state,original) {
     if(id==='teaching' && state.draft!=='none') return t('草稿已放进口袋','Sketch in your pocket');
@@ -50,6 +36,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   }
   function render(){
     if(!dialog.open) return;
+    if (!archive.hidden) notes.refresh();
     const state=evening.get(), world=canPlay();
     $('[data-evening-route-hint]').textContent=world
       ? t('选一个地方，沿地图上的指引自己走过去。','Choose a stop and follow the directions on the map.')
@@ -149,38 +136,6 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     const index=tabs.indexOf(event.target);
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+1)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
-  });
-  noteKey.addEventListener('change',loadNote);
-  textarea.addEventListener('input',()=>{
-    const key=noteKey.value;
-    noteDrafts.set(key,{value:textarea.value,failed:noteDrafts.get(key)?.failed});
-    showNoteStatus();
-  });
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    const key=noteKey.value, value=textarea.value.trim();
-    if (evening.saveNote(key,value)) {
-      textarea.value=value;
-      noteDrafts.delete(key);
-      showNoteStatus(t('已保存','Saved'));
-    } else {
-      noteDrafts.set(key,{value:textarea.value,failed:true});
-      showNoteStatus();
-    }
-  });
-  copyButton.addEventListener('click',async()=>{
-    const key=noteKey.value, draft=noteDrafts.get(key);
-    if (!draft) return;
-    const stillEditing=()=>dialog.open && !archive.hidden && noteKey.value===key && noteDrafts.get(key)===draft;
-    try {
-      await navigator.clipboard.writeText(draft.value);
-      if (stillEditing()) showNoteStatus(t('草稿已复制。','Draft copied.'));
-    } catch {
-      if (!stillEditing()) return;
-      textarea.focus();
-      textarea.select();
-      showNoteStatus(t('已选中草稿，请使用设备的复制命令。','Draft selected. Use your device’s Copy command.'));
-    }
   });
   return {open,close,isOpen:()=>dialog.open,dispose(){unsubscribe?.();textWalk.dispose?.();close();}};
 }

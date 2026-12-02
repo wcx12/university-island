@@ -233,21 +233,20 @@ export function createDriveActivities({
   }
   stage.addEventListener('contextmenu',clickRoad);
 
-  function reset() {
+  function resetRoute() {
     stopMouse();
     clearDestination();
-    hunt.cancel();
   }
   function openHash(hash) {
     if (hash === '#photo-hunt') { hunt.open(); return; }
     if (hash === '#drive') {
-      if (hunt.hasModal()) hunt.cancel();
+      hunt.close();
       startDriving();
     } else if (hash.startsWith('#to-')) {
       const id = hash.slice(4);
       const stop = stops.find(s => s.id === id || s.workIds.includes(id));
       if (stop) {
-        if (hunt.hasModal()) hunt.cancel();
+        hunt.close();
         select(stop);
       }
     }
@@ -271,7 +270,7 @@ export function createDriveActivities({
     reachSite(id) { if (trip && trip.id===id) arrive(); },
     hideRouteArrow:arrow.hide,
     controls:dt => mouse.active ? mouse.update(dt) : {},
-    update, takeOver, stopMouse, reset,
+    update, takeOver, stopMouse, resetRoute,
     hasModal:hunt.hasModal,
     drawMap(ctx,xs,zs) {
       if (route && routeIndex < route.points.length-1) {
@@ -290,10 +289,12 @@ export function createDriveActivities({
       if (destination) guide.drawTarget(ctx,xs(destination.x),zs(destination.z));
       if (mousePoint) guide.drawMouseTarget(ctx,xs(mousePoint[0]),zs(mousePoint[1]));
     },
-    openHash, openHunt: hunt.open,
+    openHash, openHunt: hunt.open, closeHunt:hunt.close,
     dispose() {
       ticket.dispose();
-      reset();
+      resetRoute();
+      hunt.close();
+      hunt.cancel();
       shortcut.hidden = true; picker.hidden = true;
       stage.removeEventListener('contextmenu',clickRoad);
       marker.removeFromParent();

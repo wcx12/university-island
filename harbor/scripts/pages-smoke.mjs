@@ -10,7 +10,7 @@ async function check(name, test) {
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  context.on('weberror', event => errors.push(event.error().message));
   try {
     await test(page);
     assert.deepEqual(errors, [], 'Uncaught errors in the player');
@@ -73,6 +73,45 @@ try {
     assert.ok(await page.locator(':focus:visible:not(body)').count(), 'Exit restores a visible entry control');
   });
 
+  await check('Back restores the directory and paper; changing destination keeps the clue', async page => {
+    await page.goto(campus);
+    await page.locator('#scene[data-ready=true]').waitFor();
+    const teaching = page.locator('.ticket[data-stop=teaching]');
+    await teaching.click();
+    await page.locator('#park-here').click();
+    await page.locator('.stage.driving').waitFor();
+    await page.goBack();
+    await page.locator('#panel[open] #panel-title').waitFor();
+    assert.equal(new URL(page.url()).hash, '#visit-teaching');
+    await page.goBack();
+    await page.locator('.stage:not(.driving)').waitFor();
+    await page.locator('#panel').waitFor({state:'hidden'});
+    assert.equal(new URL(page.url()).hash, '');
+    assert.equal(await teaching.evaluate(link => Boolean(link.closest('[inert]'))), false);
+
+    await page.locator('[data-campus-work=vpr]').click();
+    await page.locator('[data-room-hunt]').click();
+    const photo = page.locator('#photo-hunt-dialog');
+    await photo.waitFor();
+    await page.goBack();
+    await photo.waitFor({state:'hidden'});
+    await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+    assert.equal(new URL(page.url()).hash, '#work-vpr');
+    await page.goForward();
+    await photo.locator('.hunt-primary').click();
+    const clue = page.locator('#photo-hunt-tab.has-clue');
+    const original = await clue.locator('img').getAttribute('src');
+    for (const destination of ['library', 'eleven-court']) {
+      await page.locator('#overview').click();
+      await page.locator('#island-destination').selectOption(destination);
+      await page.locator(`.stage.driving[data-route-to="${destination}"]`).waitFor();
+      assert.equal(await clue.locator('img').getAttribute('src'), original);
+    }
+    await clue.click();
+    await photo.locator('.hunt-end').click();
+    await page.locator('#photo-hunt-tab:not(.has-clue)').waitFor();
+  });
+
   await check('A refused journal save keeps a draft and can be retried and reloaded', async page => {
     await page.goto(campus + '#evening-journal');
     await page.locator('[data-evening-tab=shelf]').click();
@@ -94,10 +133,46 @@ try {
     assert.match(await page.locator('[data-evening-saved]').innerText(), /失败/);
     assert.equal(await field.inputValue(), note);
     await page.locator('[data-evening-save]').click();
-    assert.equal(await page.locator('[data-evening-saved]').innerText(), '已保存');
+    await page.locator('[data-evening-saved]').filter({hasText:/^已保存$/}).waitFor();
     await page.reload();
     await page.locator('[data-evening-tab=shelf]').click();
     assert.equal(await field.inputValue(), note);
+  });
+
+  await check('Journal tabs sync clean notes and keep both versions of a conflicting edit', async page => {
+    const other = await page.context().newPage();
+    const address = campus + '?view=read#evening-journal';
+    for (const tab of [page, other]) {
+      await tab.goto(address);
+      await tab.locator('[data-evening-tab=shelf]').click();
+    }
+    const first = page.locator('[data-evening-note]');
+    const second = other.locator('[data-evening-note]');
+    const firstSave = page.locator('[data-evening-save]');
+    const secondSave = other.locator('[data-evening-save]');
+    await page.bringToFront();
+    await first.fill('开学后去了教学楼。');
+    await firstSave.click();
+    await other.bringToFront();
+    await other.waitForFunction(value => document.querySelector('[data-evening-note]').value === value,
+                                '开学后去了教学楼。');
+    assert.ok(await secondSave.isDisabled(), 'An untouched tab cannot overwrite the note');
+
+    const draft = '傍晚在北湖边散步。';
+    const latest = '从教学楼的窗口看到了北湖。';
+    await second.fill(draft);
+    await page.bringToFront();
+    await first.fill(latest);
+    await firstSave.click();
+    await other.bringToFront();
+    await other.locator('[data-note-conflict]').waitFor();
+    assert.equal(await second.inputValue(), draft);
+    assert.ok((await other.locator('[data-note-other]').innerText()).includes(latest));
+    assert.ok(await secondSave.isDisabled());
+    await other.locator('[data-note-use-other]').click();
+    await other.reload();
+    await other.locator('[data-evening-tab=shelf]').click();
+    assert.equal(await second.inputValue(), latest);
   });
 
   await check('A failed 3D download offers retry and all eight readable places', async page => {
@@ -120,6 +195,13 @@ try {
     await page.goto(campus + '?view=read#work-vpr');
     await page.locator('.stage.static-mode').waitFor();
     await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+    assert.deepEqual(worldDownloads, []);
+    const mapLink = new URL(await page.locator('#panel [data-exhibit-mode]').getAttribute('href'), page.url());
+    assert.equal(mapLink.hash, '#work-vpr');
+    assert.equal(mapLink.searchParams.has('view'), false);
+    await page.locator('#panel [data-exhibit-language]').click();
+    await page.locator('html[lang=en] #panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'read');
     assert.deepEqual(worldDownloads, []);
   });
 

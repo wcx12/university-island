@@ -1,6 +1,7 @@
 import { portfolioUrl } from './portfolio.js';
 import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
+import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
 export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal, createTraveler }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
@@ -10,6 +11,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   const t = (en, zh) => cn ? zh : en;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const panel = $('#panel');
+  const exhibitLinks = campus ? createExhibitLinks(lang) : null;
+  if (exhibitLinks) $('#close').before(exhibitLinks.nav);
   const stage = $('.stage');
   const tripFocus = campus ? createTripFocus(stage, $('#drive')) : null;
   const mount = $('#scene');
@@ -75,18 +78,28 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     else link.textContent = label + '  →';
     return link;
   }
-  let exhibitOrigin = null, returningFromExhibit = false;
-  function visitStop(stop, workId) {
+  let exhibitEntry = null, returningFromExhibit = false;
+  const isExhibitHash = hash => hash.startsWith('#work-') ||
+    (campus && (hash.startsWith('#visit-') || (!car && hash === '#photo-hunt')));
+  function visitStop(stop, workId, opener) {
     if (!stop) return;
     const hash = workId ? '#work-' + workId : '#visit-' + stop.id;
     if (campus && location.hash !== hash) {
-      history.pushState({...history.state, islandExhibitFrom:location.href}, '', hash);
+      history.pushState({islandExhibitFrom:location.href, islandExhibitInTrip:driving,
+        islandExhibitOpener:opener}, '', hash);
     }
     openStop(stop, workId);
   }
-  function openStop(stop, workId) {
+  function openStop(stop, workId, sourceHash) {
     if (!stop) return;
-    exhibitOrigin = history.state?.islandExhibitFrom ?? null;
+    exhibitLinks?.update(sourceHash || location.hash || '#visit-' + stop.id, Boolean(car));
+    if (campus && isExhibitHash(location.hash) && history.state?.islandExhibitInTrip === undefined) {
+      history.replaceState({...history.state, islandExhibitInTrip:driving}, '');
+    }
+    exhibitEntry = history.state;
+    // Back from “jump here” restores the directory behind a directory exhibit.
+    // An exhibit entered on foot keeps the actual trip and its current position.
+    if (driving && exhibitEntry?.islandExhibitInTrip === false) setDriving(false);
     clearInput();
     activities?.stopMouse();
     const info = stop[lang];
@@ -101,8 +114,13 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         pageLink,
         openHunt: activities?.openHunt,
         onSelectWork(id) {
+          body.querySelector('.static-destination-note')?.remove();
+          exhibitLinks?.update('#work-' + id, Boolean(car));
           if (location.hash !== '#work-' + id) {
-            history.replaceState(history.state, '', '#work-' + id);
+            const workURL = new URL(location.href);
+            workURL.searchParams.delete('photo');
+            workURL.hash = '#work-' + id;
+            history.replaceState(history.state, '', workURL);
           }
         },
       })
@@ -144,7 +162,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (!stop) return;
     if (!car) { openStop(stop); return; }
     if (panel.open) panel.close();
-    clearInput(); activities?.reset(); bumperRide?.reset();
+    clearInput(); activities?.resetRoute(); bumperRide?.reset();
     car.reset(stop.parkX,stop.parkZ);
     changeTransport('car');
     setDriving(true);
@@ -171,7 +189,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (!car || !bumperRide) { resident?.open(); return; }
     if (panel.open) panel.close();
     if (resident?.isOpen()) resident.close();
-    clearInput(); activities.reset();
+    clearInput(); activities.resetRoute();
     if (!bumperRide.start()) {
       resident?.open();
       return;
@@ -213,7 +231,6 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   function guideToFieldStation(id) {
     const site=field?.station(id);
     if (!site) return;
-    activities.reset();
     field.chooseStation(site.id);
     activities.guideToStation(site);
   }
@@ -237,7 +254,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const onFootNearby=driving && car.mode==='walk' &&
       Math.hypot(car.root.position.x-centerStop.parkX,car.root.position.z-centerStop.parkZ)<26;
     if (onFootNearby) {
-      activities.reset();
+      activities.resetRoute();
       if (field.walkToEleven(place)) {
         stage.scrollIntoView({block:'center',behavior:'instant'});
         return;
@@ -285,12 +302,20 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const place = id && stops.find(stop => stop.id === id || stop.workIds.includes(id));
     if (!place) return false;
     const workId = place.id === id ? undefined : id;
-    history.replaceState(history.state, '', workId ? '#work-' + workId : '#visit-' + place.id);
-    openStop(place, workId);
+    // A shared challenge in the illustrated edition still refers to the game;
+    // refreshing or translating it should keep the invitation to play.
+    const query = new URLSearchParams(location.search);
+    const checkpoint = hash === '#photo-hunt' ? readPhotoCheckpoint(query.get('photo')) : null;
+    if (!(hash === '#photo-hunt' && (query.get('view') === 'read' || checkpoint))) {
+      history.replaceState(history.state, '', workId ? '#work-' + workId : '#visit-' + place.id);
+    }
+    openStop(place, workId, hash);
     const note = hash === '#photo-hunt'
       ? t('The photo hunt uses the 3D map. You can read the TF-VPR paper here.', '实地看图找地点需要 3D 地图。你可以在这里阅读 TF-VPR 论文。')
       : t('This browser is showing the illustrated tour. You can explore this place here.', '当前浏览器使用图文导览，你可以在这里探索这个地点。');
-    $('#panel-title').after(el('p', '', note));
+    const continuation = checkpoint ? t(' Returning to 3D resumes photo ' + checkpoint.round + ' of 3.',
+      ' 回到 3D 后会继续第 ' + checkpoint.round + ' 张线索，共 3 张。') : '';
+    $('#panel-title').after(el('p', 'static-destination-note', note + continuation));
     return true;
   }
   function readHash() {
@@ -342,7 +367,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   }
   if (createRoom) {
     panel.addEventListener('close', () => {
-      if (panel.open || !(location.hash.startsWith('#work-') || (campus && location.hash.startsWith('#visit-')))) return;
+      if (panel.open || !isExhibitHash(location.hash)) return;
       if (history.state?.islandExhibitFrom) {
         // A rapid Back/Forward/Escape can queue two close events for the same dialog.
         if (returningFromExhibit) return;
@@ -357,7 +382,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         const workId = link.dataset.campusWork;
-        visitStop(stops.find(s => s.workIds?.includes(workId)), workId);
+        visitStop(stops.find(s => s.workIds?.includes(workId)), workId, '[data-campus-work="' + workId + '"]');
       });
     });
     window.addEventListener('hashchange', event => {
@@ -372,13 +397,23 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       // campus links can open activities while preserving the selected eyes.
       if (['#first-person','#second-person'].includes(previousHash) && !location.hash) selectCamera('third');
       if (previousHash==='#bumper-ride' && location.hash!=='#bumper-ride') bumperRide?.endPractice();
-      const leftExhibit = previousHash.startsWith('#work-') || (campus && previousHash.startsWith('#visit-'));
-      if (panel.open && leftExhibit) panel.close();
+      const photoOrigin = location.hash !== '#photo-hunt' && activities?.closeHunt();
+      if (photoOrigin === event.newURL &&
+          (isExhibitHash(location.hash) ? panel.open : !location.hash || driving)) return;
+      const leftExhibit = isExhibitHash(previousHash);
+      const coveringExhibit = car && location.hash === '#photo-hunt' && history.state?.islandPhotoFrom === event.oldURL;
+      if (panel.open && leftExhibit && !coveringExhibit) panel.close();
       // Dismissing an exhibit restores the scene behind it. Replaying its
       // gameplay link would restart the activity and move the player.
-      if (leftExhibit && event.newURL === exhibitOrigin) {
-        exhibitOrigin = null;
+      if (leftExhibit && event.newURL === exhibitEntry?.islandExhibitFrom) {
+        if (!driving && exhibitEntry.islandExhibitOpener) {
+          $(exhibitEntry.islandExhibitOpener)?.focus({preventScroll:true});
+        }
+        exhibitEntry = null;
         return;
+      }
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#after-class$|#hillside-|#meet-eleven-|#to-)/.test(previousHash)) {
+        setDriving(false);
       }
       readHash();
     });
@@ -387,7 +422,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     control.addEventListener('click',event => {
       if (control.tagName === 'A' && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
       event.preventDefault();
-      visitStop(stops.find(s => s.id === control.dataset.stop));
+      visitStop(stops.find(s => s.id === control.dataset.stop), undefined, '[data-stop="' + control.dataset.stop + '"]');
     });
   });
   $('#close').onclick = () => panel.close();
@@ -478,7 +513,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (button) changeTransport(button.dataset.travelMode);
   });
   $('#reset').onclick = () => {
-    clearInput(); activities?.reset(); bumperRide?.reset(); car?.reset(); firstLook?.reset(); firstView?.reset(); driveLabel(true);
+    clearInput(); activities?.resetRoute(); bumperRide?.reset(); car?.reset(); firstLook?.reset(); firstView?.reset(); driveLabel(true);
     selectDistrict('all');
     requestedView = 'landing';
     $('#status').textContent = campus ? t('Back home.','已回到小窝。') : t('Car returned to the starting line.','小车已回到起点。');
@@ -661,7 +696,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       button.dataset.zone = s.district; button.dataset.stopId = s.id;
       button.title = s[lang].name;
       button.setAttribute('aria-label',s[lang].name + ' · ' + s[lang].category);
-      button.onclick = () => visitStop(s); $('#pins').append(button);
+      button.onclick = () => visitStop(s, undefined, '[data-stop-id="' + s.id + '"]'); $('#pins').append(button);
       return {button, stop:s, position:new THREE.Vector3(s.x,s.y,s.z)};
     });
     const radar = $('#mini-map');

@@ -79,7 +79,12 @@ export function eveningDialog({lang,base,revision}) {
         </select>
         <label class="sr" for="evening-note">${t('我的回忆','My memory')}</label>
         <textarea id="evening-note" data-evening-note maxlength="180" rows="3"></textarea>
-        <div><button type="submit" class="evening-ink" data-evening-save>${t('记下','Save note')}</button><button type="button" data-evening-copy hidden>${t('复制草稿','Copy draft')}</button><span role="status" data-evening-saved></span></div>
+        <fieldset class="evening-note-conflict" data-note-conflict hidden>
+          <legend>${t('其他页面保存的版本','Version saved in another tab')}</legend>
+          <p data-note-other></p>
+          <div><button type="button" data-note-use-other>${t('采用这个版本','Use this version')}</button><button type="button" data-note-use-mine>${t('用我的草稿替换','Replace with my draft')}</button></div>
+        </fieldset>
+        <div><button type="submit" class="evening-ink" data-evening-save disabled>${t('记下','Save note')}</button><button type="button" data-evening-copy hidden>${t('复制草稿','Copy draft')}</button><span role="status" data-evening-saved></span></div>
       </form>
     </section>
   </dialog>`;

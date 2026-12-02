@@ -34,3 +34,6 @@
   .uni-room-tabs { gap: 2px; }
   .uni-room-tab { padding-inline: .42rem; font-size: 12px; }
 }
+.exhibit-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:0 12px; margin-inline:auto 10px }
+.exhibit-links a { display:inline-flex; align-items:center; min-height:30px; font:600 12px/1.25 var(--sans); color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+.exhibit-links a[hidden] { display:none }

@@ -1,6 +1,7 @@
 import {homeMementos} from './evening-home-items.js';
 
 const storageKey = 'university-island.after-class.v1';
+const notePrefix = storageKey + '.note.';
 const items = ['sketch', 'annotated', 'ticket', 'leaf', 'key'];
 const words = {
   draft:['none','sketch','annotated'],
@@ -54,11 +55,17 @@ export function createEveningState(host = window) {
     try {
       const storage = host.localStorage;
       const latest = storage.getItem(storageKey);
-      if (latest !== raw) {
-        raw = latest;
-        return {storage, current:read(latest)};
+      let current = latest === raw ? state : read(latest);
+      raw = latest;
+      // Older evenings kept notes alongside checkpoints. Once edited, each
+      // topic has its own key so a simultaneous checkpoint cannot overwrite it.
+      const notes = {...current.notes};
+      for (const key of noteFields) {
+        const text = storage.getItem(notePrefix + key);
+        if (text !== null) notes[key] = text;
       }
-      return {storage, current:state};
+      if (noteFields.some(key => notes[key] !== current.notes[key])) current = clean({...current,notes});
+      return {storage, current};
     } catch { return {storage:null, current:state}; }
   }
   state = currentStore().current;
@@ -67,37 +74,53 @@ export function createEveningState(host = window) {
     state = next;
     for (const listener of listeners) listener(state);
   }
-  function change(make, requireStorage = false) {
+  function change(make) {
     const {storage, current} = currentStore();
     const next = clean(make(current));
     const encoded = JSON.stringify(next);
-    let saved = false;
     if (storage) {
       try {
         if (raw !== encoded) storage.setItem(storageKey,encoded);
         raw = encoded;
-        saved = true;
       } catch { /* A later attempt can succeed once space or permission returns. */ }
     }
-    // Keep a failed note edit in the form. Ordinary game progress can continue in memory.
-    publish(requireStorage && !saved ? current : next);
-    return {state, saved};
+    publish(next);
+    return state;
+  }
+  function saveNote(key,value,expected) {
+    if (!noteFields.includes(key) || typeof value!=='string') return false;
+    const {storage,current}=currentStore();
+    const text=value.slice(0,240);
+    if (storage && (expected===undefined || expected===current.notes[key] || text===current.notes[key])) {
+      try {
+        storage.setItem(notePrefix+key,text);
+        publish(clean({...current,notes:{...current.notes,[key]:text}}));
+        return true;
+      } catch { /* Keep the draft available for retry. */ }
+    }
+    publish(current);
+    return false;
   }
   function onStorage(event) {
-    if (event.key === storageKey || event.key === null) publish(currentStore().current);
+    if (event.key === null) raw=undefined;
+    if (event.key === storageKey || event.key === null || event.key.startsWith(notePrefix)) {
+      publish(currentStore().current);
+    }
   }
   host.addEventListener?.('storage',onStorage);
   return {
     get:() => state,
-    set:patch => change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}})).state,
-    saveNote:(key,value) => noteFields.includes(key) && change(s =>
-      ({...s,notes:{...s.notes,[key]:value}}), true).saved,
+    set:patch => {
+      for (const [key,value] of Object.entries(patch?.notes??{})) saveNote(key,value);
+      return change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}}));
+    },
+    saveNote,
     start:() => change(s => s.active ? s : {
       active:true, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
-    }).state,
+    }),
     finish:item => change(s => !s.active || !homeMementos(s).includes(item) ? s : {
       ...s, active:false, deskItem:item, deskPath:item==='annotated' ? s.draftPath : s.deskPath, shelf:[...s.shelf,item],
-    }).state,
+    }),
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     dispose() { host.removeEventListener?.('storage',onStorage); listeners.clear(); },
   };
