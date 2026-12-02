@@ -34,7 +34,22 @@ function unpackTexture(name, width, height, encoded) {
   return map;
 }
 
-let complexion, eyes;
+let complexion,eyes,roughness;
+export function getHeroSkinRoughness() {
+  if(roughness) return roughness;
+  const w=128,h=192,data=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+    const u=(x+.5)/w,v=(y+.5)/h;
+    const patch=(cx,cy,rx,ry)=>Math.exp(-(((u-cx)/rx)**2+((v-cy)/ry)**2));
+    // The nose bridge and lower lip pick up narrower highlights than the cheek.
+    const noise=Math.sin(x*127.1+y*311.7)*43758.545;
+    const r=232-67*patch(0,.56,.19,.18)-48*patch(.08,.29,.21,.045)-17*patch(.24,.88,.37,.12)+8*(noise-Math.floor(noise)-.5);
+    const k=4*(x+y*w);data[k]=data[k+1]=data[k+2]=r;data[k+3]=255;
+  }
+  roughness=new THREE.DataTexture(data,w,h);roughness.generateMipmaps=true;
+  roughness.minFilter=THREE.LinearMipmapLinearFilter;roughness.magFilter=THREE.LinearFilter;roughness.needsUpdate=true;
+  return roughness;
+}
 export function getHeroFaceTexture() {
   return complexion ??= unpackTexture('Hero · painted skin, brows and lips', 224, 416, skinSwatch);
 }

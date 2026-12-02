@@ -16,9 +16,9 @@ function surfaceKey(material) {
   return JSON.stringify(settings);
 }
 
-function mergeBatch(root, pieces, inverseRoot) {
+function mergeBatch(root, pieces, inverseRoot, ambientAt) {
   const first=pieces[0], material=first.material.clone();
-  const textured=Boolean(material.map), bakeColor=!textured || material.vertexColors;
+  const textured=Boolean(material.map), bakeColor=!textured || material.vertexColors || (ambientAt && material.isMeshStandardMaterial);
   let vertexCount=0, indexCount=0, needsIndex=false;
   for (const part of pieces) {
     const g=part.geometry;
@@ -42,11 +42,13 @@ function mergeBatch(root, pieces, inverseRoot) {
       v.fromBufferAttribute(position,i).applyMatrix4(worldToBatch).toArray(positions,dst);
       // Unit normals are bounded. Signed, normalized shorts keep their error
       // below one part in 32,767 and halve their vertex-buffer bandwidth.
-      v.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix).multiplyScalar(32767).round().toArray(normals,dst);
+      v.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix);
+      const light=ambientAt && colors && material.isMeshStandardMaterial ? ambientAt(positions[dst],positions[dst+1],positions[dst+2],v) : 1;
+      v.multiplyScalar(32767).round().toArray(normals,dst);
       if (colors) {
-        colors[dst]=tint.r*(color?.getX(i) ?? 1);
-        colors[dst+1]=tint.g*(color?.getY(i) ?? 1);
-        colors[dst+2]=tint.b*(color?.getZ(i) ?? 1);
+        colors[dst]=light*tint.r*(color?.getX(i) ?? 1);
+        colors[dst+1]=light*tint.g*(color?.getY(i) ?? 1);
+        colors[dst+2]=light*tint.b*(color?.getZ(i) ?? 1);
       }
       if (uvs && uv) {
         uvs[(offset+i)*2]=uv.getX(i);
@@ -86,7 +88,7 @@ function mergeBatch(root, pieces, inverseRoot) {
   root.add(joined);
 }
 
-export function batchStatic(root, cellSize=0) {
+export function batchStatic(root, cellSize=0, ambientAt=null) {
   root.updateWorldMatrix(true,true);
   const inverseRoot=root.matrixWorld.clone().invert(), rootMirrored=root.matrixWorld.determinant()<0;
   const batches=new Map(), surfaces=new Map(), finishIds=new Map(), normalFallback=new Map();
@@ -131,6 +133,6 @@ export function batchStatic(root, cellSize=0) {
     batches.get(key).push({mesh,material:mat,geometry,mirrored:(mesh.matrixWorld.determinant()<0)!==rootMirrored});
   }
   root.children.forEach(collect);
-  for (const pieces of batches.values()) mergeBatch(root,pieces,inverseRoot);
+  for (const pieces of batches.values()) mergeBatch(root,pieces,inverseRoot,ambientAt);
   for (const temporary of normalFallback.values()) temporary.dispose();
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {coatedSurface,restaurantFloor} from './building-finishes.js';
 import {addHillsideExterior} from './hillside-exterior.js';
 import {addHillsideObstacles} from './hillside-obstacles.js';
 
@@ -42,7 +43,7 @@ function planter(kit, parent, x, z, scale = 1) {
 function frontWindow(kit, parent, x, y, z, w, h, frame, glass) {
   const { box } = kit;
   box(parent, x, y, z, w, h, .15, frame);
-  box(parent, x, y, z+.09, w-.20, h-.20, .08, glass);
+  box(parent, x, y, z+.09, w-.20, h-.20, .08, glass).material=coatedSurface(glass,'glass');
   box(parent, x, y, z+.15, .10, h-.15, .07, frame);
   box(parent, x, y-.04, z+.15, w-.15, .08, .07, frame);
   box(parent, x, y-h/2, z+.13, w+.2, .13, .28, frame);
@@ -61,14 +62,14 @@ function lantern(kit, parent, x, y, z, color) {
 
 // The two restaurants are shells. The view through the open frontage reaches
 // the counter or dining booth before the back wall, even from an oblique angle.
-function shopShell(kit,g,x,z,width,depth,height,wall,inside,base) {
+function shopShell(kit,g,x,z,width,depth,height,wall,inside,base,floorFinish) {
   const back=z-depth/2, front=z+depth/2, floor=.34, thickness=.22;
   kit.box(g,x,(height+floor)/2,back,width,height-floor,thickness,inside);
   for (const side of [-1,1]) {
     kit.box(g,x+side*(width-thickness)/2,(height+floor)/2,z,thickness,height-floor,depth,wall);
     kit.box(g,x+side*(width-.24)/2,1.52,front,.24,2.45,.25,wall);
   }
-  kit.box(g,x,.33,z,width,.20,depth,base);
+  kit.box(g,x,.33,z,width,.20,depth,base).material=restaurantFloor(floorFinish);
   kit.box(g,x,height-.32,front,width,.70,.24,wall);
 }
 
@@ -105,7 +106,7 @@ function barbecue(kit) {
   const g=plot('grill');
   const coal='#413e38', oxblood='#a54439', ember='#e97945', honey='#f7c374';
   kit.groundBox(g,0,.11,-.91,14.4,.22,7.2,'#c9aa88');
-  shopShell(kit,g,-.45,-1.58,8.50,4.03,3.70,'#913c34','#916c51','#685247');
+  shopShell(kit,g,-.45,-1.58,8.50,4.03,3.70,'#913c34','#916c51','#685247','oak');
   kitchenEntrance(kit,g,-.65,-3.71,'#8e8070');
   // The booths, hood and flue are visible from the pavement through tall
   // openings. A single exhaust line links the three grills on the roof.
@@ -117,7 +118,7 @@ function barbecue(kit) {
     cyl(g,x,1.006,-1.10,.22,.23,.045,'#5f5751',12);
     cyl(g,x,1.034,-1.10,.155,.155,.025,'#cf7146',12);
     cyl(g,x,2.94,-1.10,.075,.075,1.42,'#af8261',10);
-    cyl(g,x,2.11,-1.10,.105,.33,.34,'#a9704b',12);
+    cyl(g,x,2.11,-1.10,.105,.33,.34,'#a9704b',12).material=coatedSurface('#ac7e59','copper');
     cyl(g,x,1.932,-1.10,.33,.32,.043,'#e1a46b',12);
   }
   for(const x of [-4.47,-2.47,-.57,.88,3.60]) {
@@ -193,7 +194,7 @@ function fishHouse(kit) {
   const sea='#347c80', indigo='#304e69', foam='#f5e7bb', ocher='#d87948';
   kit.groundBox(g,0,.14,-.77,13.30,.28,7.02,'#c5ab8b');
   // The narrow upper story gives the corner a vertical silhouette.
-  shopShell(kit,g,-1.04,-1.56,7.37,3.84,3.45,'#d1d8ba','#779790','#b7ad87');
+  shopShell(kit,g,-1.04,-1.56,7.37,3.84,3.45,'#d1d8ba','#779790','#b7ad87','ceramic');
   kitchenEntrance(kit,g,-.75,-3.59,'#a6b8a4');
   // Ceramic kitchen tiles, bowls and the service hatch sit behind the awning.
   box(g,-1.30,1.19,-3.25,6.26,1.42,.12,'#a5b6a2');

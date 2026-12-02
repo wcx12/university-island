@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {coatedSurface} from './building-finishes.js';
 import {brickBox, masonry} from './academic-masonry.js';
 import {addStudio} from './academic-workshop.js';
 import {parkBicycle} from './parked-bicycle.js';
@@ -151,7 +152,7 @@ function addLibrary(kit) {
   }
   for (const z of [-3.85,-2.55,-1.25]) {
     box(g,5.53,2.61,z,.12,1.91,.78,cream);
-    box(g,5.60,2.65,z,.05,1.60,.55,glass);
+    box(g,5.60,2.65,z,.05,1.60,.55,glass).material=coatedSurface(glass,'glass');
     box(g,5.64,2.85,z,.05,.09,.60,cream);
   }
 
@@ -234,7 +235,8 @@ function classrooms(kit,hall) {
         box(hall,x+side*.72,y,-.28,.085,h+.12,.28,'#d7bc94');
       }
       box(hall,x,y-.76,-.19,1.60,.10,.44,'#d9c099');
-      box(hall,x,y+.51,-.44,1.36,.39,.044,i%2?'#8ea9a2':'#839e9a');
+      const transom=i%2?'#8ea9a2':'#839e9a';
+      box(hall,x,y+.51,-.44,1.36,.39,.044,transom).material=coatedSurface(transom,'glass');
       box(hall,x,y+.29,-.41,1.38,.055,.07,'#726f5e');
       box(hall,x,y,-.41,.051,h,.07,'#6c6e60');
       if((i+floor)%3===1) box(hall,x,y+.36,-.56,1.35,.56,.045,'#dcbf8b');
@@ -296,7 +298,7 @@ function addTeaching(kit) {
   for (const z of [-3.57,-1.56]) {
     for (const y of [1.82,4.04]) {
       box(hall,6.56,y,z,.09,1.52,1.38,cream);
-      box(hall,6.62,y,z,.06,1.31,1.13,glass);
+      box(hall,6.62,y,z,.06,1.31,1.13,glass).material=coatedSurface(glass,'glass');
       box(hall,6.67,y+.15,z,.05,.10,1.13,frame);
     }
   }

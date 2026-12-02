@@ -4,7 +4,7 @@ import { portfolioUrl } from './portfolio.js';
 import { createExplorer } from './explorer.js';
 import { createFrameClock } from './frame-clock.js';
 
-export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal, createTraveler = createCar }) {
+export function startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler = createCar }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -573,7 +573,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (viewButtons.third) viewButtons.third.hidden=false;
       stage.dataset.cameraView='third';
     }
-    const drawScene=()=>renderer.render(scene,activeCamera);
+    const drawScene=()=>renderCampusFrame ? renderCampusFrame(renderer,scene,activeCamera) : renderer.render(scene,activeCamera);
     function renderScene() {
       world.setEyeLevelSky?.(activeCamera.isPerspectiveCamera ? activeCamera.position : null,evening?.get().active);
       if (activeCamera===firstView?.camera) { firstView.render(drawScene); return; }

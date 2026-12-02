@@ -66,7 +66,7 @@ function stonePainter(dark) {
       const fracture=crystalEdge(16*u+1.1*wide+.25*fine,43*v+1.8*bed+.32*fine);
       const grains=fracture*(bed-.46)*98+53*(chip-.5)*Math.max(0,wide-.35);
       const shade=43*(wide-.5)+49*(bed-.5)+24*(chip-.5)+14*(fine-.5)
-        -77*main-30*hair-30*fork-37*second+21*rim+46*fleck+grains+12*(sand-.5);
+        -72*main-37*hair-25*fork-34*second+29*rim+40*fleck+grains+9*(sand-.5);
       out[i]=199+shade;out[i+1]=196+shade;out[i+2]=187+shade;
     }
     out[i+3]=255;
@@ -81,7 +81,8 @@ function rugPainter(u,v,out,i,x,y) {
   const slub=noise(51*u+cloud,86*v+abrash);
   const scuff=seam(abrash+.24*slub-.66,.085);
   const darkFiber=wash*(72+43*slub)+Math.max(0,cloud-.21)*scuff*(6+37*slub);
-  const light=9*abrash+10*(pile-.5)+(y%3===0?3:0);
+  const nap=3.6*Math.sin(y*1.27+x*.29)+2.5*Math.sin(y*1.92-x*.43);
+  const light=10*abrash+13*(pile-.5)+nap;
   const selvedge=Math.min(u,v,1-u,1-v)<.006?10:0;
   out[i]=213+light-darkFiber-selvedge;
   out[i+1]=209+light-darkFiber-selvedge;
@@ -92,7 +93,9 @@ function rugPainter(u,v,out,i,x,y) {
 function linenPainter(u,v,out,i,x,y) {
   const weft=grain[(y&63)*64+2], warp=grain[x&63];
   const fiber=grain[(x&63)+64*(y&63)];
-  const strand=((x&1)===(y&1)?3:-3)+9*(weft+warp-1)+14*(fiber-.5);
+  const bundle=((x>>1)+(y>>2))%2;
+  const twist=bundle ? Math.sin(x*1.57+y*.49) : Math.sin(y*1.57-x*.49);
+  const strand=5*twist+12*(weft+warp-1)+12*(fiber-.5);
   out[i]=198+strand;out[i+1]=197+strand;out[i+2]=190+strand;out[i+3]=255;
 }
 

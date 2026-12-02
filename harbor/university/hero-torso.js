@@ -92,7 +92,7 @@ function buildJacket() {
   function add(shade, geometry, metal = false) {
     const palette = metal ? metals : fabrics;
     if (!palette.has(shade)) palette.set(shade, new THREE.MeshStandardMaterial({
-      color: shade, roughness: metal ? .42 : .91, metalness: metal ? .48 : 0, side: THREE.DoubleSide,
+      color: shade, roughness: metal ? .34 : .90, metalness: metal ? .64 : 0, side: THREE.DoubleSide,
     }));
     const mesh = new THREE.Mesh(geometry, palette.get(shade));
     mesh.castShadow = mesh.receiveShadow = true;

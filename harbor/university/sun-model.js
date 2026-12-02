@@ -15,7 +15,7 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   const skin='#e5b590', blush='#c88c6c', rust='#ad5639';
   const up=new THREE.Vector3(0,1,0);
   function add(parent,geometry,color,px,py,pz) {
-    if (!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.83}));
+    if (!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:color===skin?.69:color===rust?.60:.93}));
     const mesh=new THREE.Mesh(geometry,materials.get(color));
     mesh.position.set(px,py,pz);
     mesh.castShadow=mesh.receiveShadow=true;

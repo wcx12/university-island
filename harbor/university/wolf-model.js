@@ -8,7 +8,7 @@ const palette = new Map();
 
 function part(parent, geometry, color, x, y, z) {
   if (!palette.has(color)) {
-    palette.set(color, new THREE.MeshStandardMaterial({color, roughness: .86, flatShading: true}));
+    palette.set(color, new THREE.MeshStandardMaterial({color, roughness: color===skin?.70:.92, flatShading: false}));
   }
   const mesh = new THREE.Mesh(geometry, palette.get(color));
   mesh.position.set(x, y, z);

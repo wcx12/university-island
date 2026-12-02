@@ -5,6 +5,8 @@ import { residencePlatformOutline } from './hillside-terrace-plan.js';
 import { addNorthLake } from './lake.js';
 import { elevenPlacesReserve } from './eleven-places.js';
 import { createCampusTrees } from './campus-trees.js';
+import { dressRock } from './rock-strata.js';
+import { campusBorders } from './perennial-borders.js';
 import { streetFinishes } from './street-art.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
@@ -103,7 +105,7 @@ export function addScenery(kit) {
   // The common coastal renderer makes the actual ridge surfaces and places
   // their timberline at the surface height. The surrounding landscape is ours.
   const trees=createCampusTrees(root.parent);
-  const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add });
+  const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add, dressRock });
   const occupied = [];
   const roofGeometry = pitchedRoof();
   const roofMaterials = new Map();
@@ -228,6 +230,21 @@ export function addScenery(kit) {
         finishes.window(v,side*(width*.5+.060),y,-depth*.16,.50,.65,side*Math.PI/2);
       }
     }
+    // The rear elevation faces the larger roads. Recessed landing windows,
+    // a service door and a rainwater head make that approach readable too.
+    const rear=group(v);rear.rotation.y=Math.PI;
+    box(rear,-width*.24,1.16,edge+.023,.76,1.82,.065,'#776d5d');
+    box(rear,-width*.24,2.11,edge+.115,1.02,.10,.26,colors.chalk);
+    for(let k=0;k<levels;k++) {
+      const y=1.38+floors*k;
+      for(const f of (k===0?[.24]:[-.24,.24])) {
+        box(rear,width*f,y,edge+.017,.75,.86,.08,'#d0ba9b');
+        finishes.window(rear,width*f,y,edge+.069,.59,.70);
+        box(rear,width*f,y-.45,edge+.074,.84,.074,.19,'#b09777');
+      }
+    }
+    box(rear,width*.45,h*.5+.24,edge+.055,.055,h,.061,'#807e6f');
+    box(rear,width*.45,h+.17,edge+.06,.16,.14,.14,'#8a8879');
     box(v,-width*.46,h*.5+.23,edge+.08,.065,h,.07,'#807f6e');
     box(v,-width*.46,.31,edge+.13,.095,.13,.18,'#687268');
     block(x,z,Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth,
@@ -524,6 +541,7 @@ export function addScenery(kit) {
       }
     }
   }
+  campusBorders(kit,vacant);
   trees.finish();
   const animateLake = addNorthLake(kit, inscription);
   return elapsed => {

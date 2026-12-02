@@ -1,3 +1,5 @@
+import {athleticSurface} from './building-finishes.js';
+import { plantBorder } from './perennial-borders.js';
 import { northLake } from './geography.js';
 import { addLakeBridge } from './lake-bridge.js';
 import { addLakeLife } from './lake-life.js';
@@ -27,9 +29,13 @@ export function addNorthLake(kit, inscription) {
   const flat=(points,y,color)=>kit.groundPolygon(root,points,y,color);
   // From the outer edge of the running path down to the blue-green shallows.
   flat(bankOffset(shoreline,2.05),.018,'#d4bf9c');
-  flat(bankOffset(shoreline,1.87),.031,'#b37358');
+  flat(bankOffset(shoreline,1.87),.031,athleticSurface('#b37358'));
   flat(bankOffset(shoreline,.73),.044,'#d7c6a5');
-  flat(bankOffset(shoreline,.49),.057,'#a5b17d');
+  const riparian=bankOffset(shoreline,.45).map(([x,z],i)=>{
+    const [sx,sz]=shoreline[i], width=1+.65*Math.sin(x*.74+z*.41)+.35*Math.sin(z*1.79);
+    return [sx+(x-sx)*width,sz+(z-sz)*width];
+  });
+  flat(riparian,.057,'#a5b17d');
   flat(bankOffset(shoreline,.18),.068,'#c1bda0');
 
   const animateWater=addLakeWater(kit,northLake);
@@ -52,6 +58,19 @@ export function addNorthLake(kit, inscription) {
   obstacles.push({x:29.8,z:-64.4,halfX:1.08,halfZ:.32});
 
   plantLakeBank(kit);
+  // Break the gravel shelf into short, irregular spits with wet stones
+  // at the waterline and a high, dry patch of sedges at the back.
+  for(const [i,t] of [.13,.46,.62,.76,.94].entries()) {
+    const k=Math.floor(t*shoreline.length),[x,z]=shoreline[k];
+    const [nx,nz]=shoreline[(k+1)%shoreline.length],angle=Math.atan2(nz-z,nx-x);
+    plantBorder(root,x,z,2.3+i*.19,.71,angle,'reed',780+i,.075);
+    for(let j=0;j<12;j++) {
+      const along=Math.sin(j*12.4+i)*1.5, side=Math.cos(j*3.17+i)*.38;
+      const size=.10+.19*Math.sin(j*5.4+i)**2;
+      stone(x+along*Math.cos(angle)-side*Math.sin(angle),.099,z+along*Math.sin(angle)+side*Math.cos(angle),
+        size,size*.41,size*.70,j%3?'#9eab93':'#c3bda2',j*1.7);
+    }
+  }
   for(const [x,z,s] of [[22.2,-71.9,.54],[26.0,-71.7,.44],[50,-72.3,.62],[56.8,-81.3,.53],[24.8,-85.3,.41]]) {
     stone(x,.13,z,s,.36*s,s*.74,'#acb2a1',.4);
   }

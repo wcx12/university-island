@@ -47,12 +47,12 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
   const body = new THREE.Group(), chassis = new THREE.Group();
   root.add(body);
   const box = new THREE.BoxGeometry(1, 1, 1);
-  const wheelGeometry = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const wheelGeometry = new THREE.CylinderGeometry(1, 1, 1, createCockpit ? 24 : 14);
   const paint = (color,roughness,metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-  const coral = paint(0xf05025,.36,.17);
+  const coral = paint(0xf05025,createCockpit ? .27 : .36,createCockpit ? .30 : .17);
   const cream = paint(0xffebc4,.36,.17);
   const rubber = paint(0x252b2d,.93);
-  const silver = paint(0xc2c7c2,.31,.38);
+  const silver = paint(0xc2c7c2,.31,createCockpit ? .60 : .38);
   const dark = paint(0x263338,.93);
   const redLamp = paint(0xc63e33,.34);
   redLamp.emissive.setHex(0xff3824);

@@ -44,7 +44,7 @@ export function createGroundSurfaces() {
   });
 
   function surface(name,base,meters,coarse,medium,fine) {
-    const map=tile(192,(u,v,i,p)=>{
+    const map=tile(256,(u,v,i,p)=>{
       const grainValue=random();
       let value=(broad(u,v)-.5)*coarse+(clumps(u,v)-.5)*medium+(grain(u,v)-.5)*fine;
       value+=(grainValue-.5)*fine;
@@ -52,6 +52,12 @@ export function createGroundSurfaces() {
         // Soft clusters of blades, with a brighter tip on their sunlit side.
         value+=(grain(u,(v+.009)%1)-grain(u,v))*16;
       } else if(name==='asphalt' || name==='gravel') {
+        if(name==='asphalt') {
+          const shoulder=Math.min(u,1-u),track=Math.min(Math.abs(shoulder-.155),Math.abs(shoulder-.345));
+          value+=9*(1-THREE.MathUtils.smoothstep(track,.015,.088));
+          value+=5*(1-THREE.MathUtils.smoothstep(shoulder,0,.056));
+          value-=(1-THREE.MathUtils.smoothstep(Math.abs(shoulder-.04),.004,.031))*8;
+        }
         if(grainValue>.963) value+=name==='asphalt'?12:19;
         if(grainValue<.032) value-=11;
       } else if(name==='curb') {
@@ -60,7 +66,8 @@ export function createGroundSurfaces() {
       } else if(name==='pavers') {
         const row=v*4, col=u*2+(Math.floor(row)%2)*.5;
         const near=Math.min((row%1)*.5,(1-row%1)*.5,col%1,1-col%1);
-        value-=27*(1-THREE.MathUtils.smoothstep(near,.003,.018));
+        value+=((Math.floor(row)*5+Math.floor(col)*3)%7-3)*1.7;
+        value-=38*(1-THREE.MathUtils.smoothstep(near,.003,.018));
         if((row%1)<.053 || (col%1)<.029) value+=6;
       }
       p[i]=Math.min(255,base[0]+value);
@@ -77,7 +84,8 @@ export function createGroundSurfaces() {
   }
   const lawn=surface('lawn',[160,181,123],4.8,12,15,12);
   const sand=surface('sand',[218,196,157],3.5,8,8,11);
-  const asphalt=surface('asphalt',[112,125,124],3.2,8,7,10);
+  const asphalt=surface('asphalt',[103,113,114],3.2,13,10,15);
+  asphalt.map.repeat.set(1,.145);
   const gravel=surface('gravel',[198,161,117],3.4,12,15,18);
   const curb=surface('curb',[201,188,163],5.6,7,6,6);
   const dirtEdge=surface('trail shoulder',[169,149,116],3.4,12,9,12);

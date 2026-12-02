@@ -10,6 +10,8 @@ import { createRoom } from './rooms.js';
 import * as geography from './geography.js';
 import { addScenery } from './scenery.js';
 import { addNeighborhood } from './neighborhood.js';
+import { renderCampusFrame } from './contact-light.js';
+import { architecturalOcclusion } from './architectural-occlusion.js';
 import { addAcademics } from './academics.js';
 import { createWolfModel } from './wolf-model.js';
 import { createWolfBehavior } from './wolf-behavior.js';
@@ -41,7 +43,7 @@ let companion, ground;
 function buildWorld(scene) {
   ground = createCampusGround();
   const world = buildTerrain(scene, { geography, stops, addScenery, campus: true, ground,
-    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground) });
+    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground, architecturalOcclusion) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles(),
     ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles());
   const model = createWolfModel(scene, appearance);
@@ -49,7 +51,7 @@ function buildWorld(scene) {
   return {...world, companion, heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
 }
 
-startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createElevenResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal,
+startAtlas({ buildWorld, geography, stops, createExhibit, createRoom, createDriveActivities, createFieldActivities, createSunResident, createElevenResident, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal,
   createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt), campus: true,
   createEncounter: options => createWolfEncounter(appearance, {...options, getBehavior:() => options.canDrive() ? companion : null}),
   landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 } });

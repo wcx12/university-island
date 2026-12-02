@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {athleticSurface,coatedSurface} from './building-finishes.js';
 
 const floor = -.009;
 const basket = {x:0, y:3.05, z:-3.73};
@@ -25,6 +26,7 @@ function paintCourt(kit, group) {
   function strip(x,z,w,d,color=ink,y=base) {
     const m=box(group,x,y-.003,z,w,.006,d,color);
     m.castShadow=false;
+    if(color===palette.jade || color===palette.key) m.material=athleticSurface(color);
   }
   function arc(x,z,r,a,length,segments=40) {
     const geo=new THREE.RingGeometry(r-.025,r+.025,segments,1,a,length);
@@ -63,7 +65,7 @@ function buildBasket(kit, group) {
     beam(group,[0,2.76,-5],[side*.50,3.61,panelZ-.08],.040,palette.warmSteel);
   }
   box(group,0,3.40,panelZ,1.84,1.07,.105,palette.steel);
-  box(group,0,3.40,panelZ+.054,1.73,.96,.04,'#c4d4c6');
+  box(group,0,3.40,panelZ+.054,1.73,.96,.04,'#c4d4c6').material=coatedSurface('#c4d4c6','glass');
   const targetZ=panelZ+.082;
   for(const s of [-1,1]) box(group,s*.295,3.257,targetZ,.044,.42,.018,palette.orange);
   for(const h of [3.05,3.465]) box(group,0,h,targetZ,.63,.045,.018,palette.orange);

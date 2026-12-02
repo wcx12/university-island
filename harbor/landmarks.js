@@ -8,7 +8,7 @@ export function addLandmarks(scene) {
   return buildLandmarks(scene, stops, [addWest, addEast]);
 }
 
-export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
+export function buildLandmarks(scene, stops, builders, cellSize = 0, ground, bakeOcclusion) {
   const district = new THREE.Group();
   scene.add(district);
   const obstacles = [];
@@ -97,7 +97,8 @@ export function buildLandmarks(scene, stops, builders, cellSize = 0, ground) {
     batchStatic(cover);
     cover.visible=false;
   }
-  batchStatic(district,cellSize);
+  const ambientAt=bakeOcclusion?.(district,cutaways);
+  batchStatic(district,cellSize,ambientAt);
   for (const cover of cutaways) cover.visible=true;
   return {obstacles, animate() {}};
 }
