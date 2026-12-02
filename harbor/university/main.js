@@ -10,6 +10,8 @@ import { stops } from './content.js';
 import * as geography from './geography.js';
 import { addScenery } from './scenery.js';
 import { addNeighborhood } from './neighborhood.js';
+import { renderCampusFrame } from './contact-light.js';
+import { architecturalOcclusion } from './architectural-occlusion.js';
 import { addAcademics } from './academics.js';
 import { createWolfModel } from './wolf-model.js';
 import { createWolfBehavior } from './wolf-behavior.js';
@@ -26,6 +28,7 @@ import { campusTour, wolfAppearance } from './tour.js';
 import { elevenPlaceObstacles } from './eleven-places.js';
 import { createHeroView } from './hero-view.js';
 import { sunTableObstacles } from './sun-table.js';
+import {walkProps} from './campus-walks.js';
 import {eveningStudyObstacles} from './evening-studies.js';
 import {recommendationObstacle} from './evening-library.js';
 import {laneObstacles} from './evening-lane.js';
@@ -36,9 +39,10 @@ let companion, ground;
 function buildWorld(scene) {
   ground = createCampusGround();
   const world = buildTerrain(scene, { geography, stops, addScenery, campus: true, ground,
-    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground) });
+    addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground, architecturalOcclusion) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles(),
     ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles());
+  for(const [key,p] of Object.entries(walkProps)) world.obstacles.push({...p,halfX:key==='lake'?.73:.38,halfZ:.25});
   const model = createWolfModel(scene, wolfAppearance);
   companion = createWolfBehavior({model, appearance:wolfAppearance, stops, geography, obstacles:world.obstacles, heightAt:ground.heightAt});
   return {...world, companion, heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
@@ -47,7 +51,7 @@ function buildWorld(scene) {
 export function start(canvas) {
   startAtlas({
     ...campusTour(() => companion), THREE, canvas, createExplorer, buildWorld, geography,
-    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale,
+    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, renderCampusFrame,
     createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt),
     landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 },
   });

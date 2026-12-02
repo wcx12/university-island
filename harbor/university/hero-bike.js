@@ -12,7 +12,11 @@ const up = new THREE.Vector3(0, 1, 0), across = new THREE.Vector3(0, 0, 1);
 const surfaces = new Map();
 
 function part(group, shape, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-  if (!surfaces.has(color)) surfaces.set(color, new THREE.MeshStandardMaterial({color, roughness: .70}));
+  if (!surfaces.has(color)) {
+    const alloy=color===metal || color===gunmetal, enamel=color===paint || color===lightPaint || color===cream;
+    surfaces.set(color,new THREE.MeshStandardMaterial({color,
+      roughness:alloy?.34:enamel?.39:color===rubber?.96:.70,metalness:alloy?.68:enamel?.22:0}));
+  }
   const mesh = new THREE.Mesh(shape, surfaces.get(color));
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);

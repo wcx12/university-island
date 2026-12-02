@@ -9,7 +9,7 @@ function waterColour(shore, island, bounds) {
     const [nx,nz]=ring[(i+1)%ring.length], dx=nx-x, dz=nz-z;
     segments.push({x,z,dx,dz,reciprocal:1/(dx*dx+dz*dz)});
   });
-  const shallow=[190,197,157], middle=[83,160,148], deep=[42,116,119];
+  const shallow=[188,194,136], middle=[66,155,140], deep=[27,92,98];
   for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
     const x=bounds.x+(i+.5)*bounds.w/width, z=bounds.z+(j+.5)*bounds.h/height;
     let d2=Infinity;
@@ -112,10 +112,10 @@ export function addLakeWater(kit,{shoreline,island}) {
         // bands travel across it at a separate scale and speed.
         vec2 bedUv=p*vec2(.47,.57)+broken*.07;
         float gravel=texture2D(lakeDetail,bedUv).r-.5;
-        float caustic=texture2D(lakeDetail,p*.274+broken*.32+vec2(lakeTime*.018,-lakeTime*.013)).g;
+        float bedLight=texture2D(lakeDetail,p*.274+broken*.32+vec2(lakeTime*.018,-lakeTime*.013)).g;
         float visibility=shoal*(.32+.68*max(eye.y,0.));
         diffuseColor.rgb*=1.+gravel*.87*visibility;
-        diffuseColor.rgb+=vec3(.12,.16,.10)*caustic*visibility;
+        diffuseColor.rgb+=vec3(.12,.16,.10)*bedLight*visibility;
         vec2 roofSample=p-2.9*slope+broken;
         float roof=footprint(roofSample,vec2(41.8,-72.2),vec2(1.65))
                   +footprint(p-1.93*slope+broken,vec2(39.1,-80.6),vec2(1.49,.99));
@@ -128,7 +128,10 @@ export function addLakeWater(kit,{shoreline,island}) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.22,.19),clamp(roof*.31+dock*.20+canopy*.34,0.,.52));
         float breeze=smoothstep(.09,.90,sin(p.x*1.27+p.y*.29+sin(p.y*.64))*.55+crossWave*.32+cos(p.x*.37-p.y*.57)*.26);
         float glint=smoothstep(.79,1.,swell)*breeze*fade;
-        diffuseColor.rgb+=vec3(.067,.083,.072)*glint+vec3(.004,.007,.006)*swell*fade;
+        float crossing=sin(p.x*5.4+p.y*3.3+lakeTime*.67+swell*.7);
+        float caustic=pow(max(0.,1.-abs(crossing+crossWave)*.92),8.)*fade;
+        float shelf=clamp((diffuseColor.g-diffuseColor.b)*8.,0.,1.)*(1.-.75*shoal);
+        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+vec3(.085,.11,.097)*glint+vec3(.004,.007,.006)*swell*fade;
       `)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         // Shade the crests with the same daylight that falls on the bridge.

@@ -102,6 +102,11 @@ const waterFunctions = /* glsl */`
     float shine=glint(wind/waveCell,fwidth(wind)/waveCell);
     float fine=glint((wind+vec2(.25*p.y,-.15*p.x)+vec2(8.3,-4.2))/vec2(4.2,1.8),fwidth(wind)/vec2(4.2,1.8));
     float closeDetail=1.-smoothstep(.07,.48,max(footprint.x,footprint.y));
+    // Submerged sand ribs catch the sky only inside the tidal shelf. Fade by
+    // pixel footprint so wide map views keep a quiet, continuous coastline.
+    float sandRib=sin(shoalDepth*4.7+.67*sin(p.x*.49-p.y*.22)+1.3*(swell-.5));
+    float crest=smoothstep(.42,.99,sandRib)*smoothstep(.45,1.9,shore)*(1.-smoothstep(5.,12.,shore));
+    water=mix(water,sunlitSand,crest*closeDetail*.12);
     vec3 colour=mix(water,whitewater,clamp(foam+(shine*.22+fine*.10)*closeDetail,0.,.72))*waterLight;
     if(sunrise>.5) {
       vec2 delta=p-cameraPosition.xz;

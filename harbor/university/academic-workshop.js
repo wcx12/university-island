@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {coatedSurface} from './building-finishes.js';
 
 // The three exhibition panels share one printed sheet and one material.
 // The artwork depicts the methods; it does not plot experimental results.
@@ -109,7 +110,7 @@ export function addStudio(kit) {
   kit.groundBox(shop,0,.48,-1.24,14.01,.22,5.93,floor);
   // The rear wall has a real bank of clerestory lights above its brick sill.
   box(shop,0,1.48,-4.01,14.04,1.81,.37,brick);
-  box(shop,0,3.68,-4.08,13.84,2.53,.13,'#719698');
+  box(shop,0,3.68,-4.08,13.84,2.53,.13,'#719698').material=coatedSurface('#719698','glass');
   box(shop,0,3.09,-4.00,13.82,.077,.12,steel);
   box(shop,0,2.40,-3.99,14.04,.14,.35,timber);
   for(let x=-6.84;x<6.86;x+=1.14) box(shop,x,3.68,-3.99,.072,2.53,.17,steel);
@@ -142,7 +143,7 @@ export function addStudio(kit) {
       const dx=(n+.42)*span/7;
       box(shop,west+dx,4.89+grade*dx,-2.60,.049,.066,3.27,'#78928c').rotation.z=slope;
     }
-    box(shop,east,5.63,-2.61,.094,1.58,3.17,'#9fbdb4');
+    box(shop,east,5.63,-2.61,.094,1.58,3.17,'#9fbdb4').material=coatedSurface('#9fbdb4','glass');
     for(const z of [-4.14,-3.38,-2.61,-1.83,-1.03]) box(shop,east+.053,5.62,z,.07,1.62,.064,steel);
     box(shop,east,6.50,-2.60,.22,.11,3.33,'#375956');
     box(shop,east,5.91,-2.61,.17,.061,3.16,zinc);

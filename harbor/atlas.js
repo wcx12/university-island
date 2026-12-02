@@ -3,7 +3,7 @@ import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
-export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, createEveningState, createEveningJournal, createTraveler }) {
+export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -334,6 +334,40 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (!evening.get().active && evening.get().deskItem) journal.open();
       else startAfterClass();
     }
+    else if(campus && location.hash==='#campus-archive'){
+      if(!field || !car)journal?.open('home');
+      else{
+        startAt(stops.find(s=>s.id==='home'));changeTransport('walk');
+        const desk=field.homeArchive;
+        if(field.restoreHomeCheckpoint([desk.x,desk.z,Math.PI/2],'main') || car.canWalkAt(desk.x,desk.z)){
+          car.reset(desk.x,desk.z,Math.PI/2);field.chooseStation(desk.id);
+          selectCamera('first',true);
+        }else guideEvening('home');
+      }
+    }
+    else if(campus && location.hash==='#meet-table-friends'){
+      startAtSunTable('play');field?.inviteWolfToSun();
+    }
+    else if (campus && location.hash==='#island-album') journal?.open('album');
+    else if(campus && ['#campus-fork','#lakeside-chimes'].includes(location.hash)){
+      const lake=location.hash==='#lakeside-chimes';
+      if(!field || !car) journal?.open(lake?'north-lake':'gate');
+      else {
+        startAt(stops.find(s=>s.id===(lake?'north-lake':'center')));changeTransport('walk');
+        const site=field.station(lake?'lake-chimes':'walk-route-wheel');
+        if(site && car.canWalkAt(site.x,site.z)){car.reset(site.x,site.z,Math.PI/2);field.chooseStation(site.id);}
+        else if(site) guideToFieldStation(site.id);
+      }
+    }
+    else if (campus && location.hash==='#first-lab') {
+      if(!field || !car) journal?.open('library');
+      else {
+        startAt(stops.find(s=>s.id==='library'));changeTransport('walk');
+        const desk=field.station('library-recommend');
+        if(desk && car.canWalkAt(desk.x,desk.z)) {car.reset(desk.x,desk.z,Math.PI/2);field.chooseStation(desk.id);}
+        else guideToFieldStation('library-recommend');
+      }
+    }
     else if (location.hash==='#evening-journal' && journal) journal.open();
     else if (location.hash === '#first-person' && campus) selectCamera('first',true);
     else if (location.hash === '#second-person' && campus) selectCamera('second',true);
@@ -387,7 +421,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     });
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
-      if (journal?.isOpen() && !['#evening-journal','#after-class'].includes(location.hash)) journal.close();
+      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
@@ -412,7 +446,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#after-class$|#hillside-|#meet-eleven-|#to-)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();
@@ -683,7 +717,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (viewButtons.third) viewButtons.third.hidden=false;
       stage.dataset.cameraView='third';
     }
-    const drawScene=()=>renderer.render(scene,activeCamera);
+    const drawScene=()=>renderCampusFrame ? renderCampusFrame(renderer,scene,activeCamera) : renderer.render(scene,activeCamera);
     function renderScene() {
       world.setEyeLevelSky?.(activeCamera.isPerspectiveCamera ? activeCamera.position : null,evening?.get().active);
       if (activeCamera===firstView?.camera) { firstView.render(drawScene); return; }
@@ -777,7 +811,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
       clearInput, guideToFieldStation,
     });
-    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,
+    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,guideToFieldStation,soundEnabled:()=>sound,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     const meetingPins = [];
     for (const option of stage.querySelectorAll('#island-destination option[value^="eleven-"]')) {
@@ -887,8 +921,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       const overviewWidth = extent/explorer.view.zoom;
       const parked = driving && car.mode!=='walk' && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
-      const closeWidth = car.mode === 'walk' ? 14 : car.mode === 'bike' ? 18 : 22;
-      const closeHeight = car.mode === 'walk' ? 11 : car.mode === 'bike' ? 13 : 16;
+      // Gradually reveal the teaching facade as a walker approaches the forecourt.
+      const teachingFrame=campus && driving && cameraPreference==='third' && car.mode==='walk'
+        ? 1-THREE.MathUtils.smoothstep(Math.hypot(car.root.position.x-9,car.root.position.z+39),3.5,11) : 0;
+      const closeWidth = car.mode === 'walk' ? 14+11*teachingFrame : car.mode === 'bike' ? 18 : 22;
+      const closeHeight = car.mode === 'walk' ? 11+8*teachingFrame : car.mode === 'bike' ? 13 : 16;
       const driveWidth = Math.max(parkedView?.minWidth ?? closeWidth,(parkedView?.height ?? (parked ? closeHeight+3 : closeHeight))*ratio);
       const onsiteView=field?.view ?? bumperRide?.view;
       const atTable=driving && Boolean(onsiteView?.table);
@@ -934,6 +971,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       look.set(explorer.view.x,0,explorer.view.z);
       if (driving) {
         look.copy(car.root.position);
+        look.y+=2.35*teachingFrame;
+        look.z-=2.5*teachingFrame;
         if (onsiteView) look.set(onsiteView.x,onsiteView.y,onsiteView.z);
         else if (parked && car.mode!=='walk') {
           look.x = parkedView?.x ?? THREE.MathUtils.lerp(look.x,nearStop.x,.30);

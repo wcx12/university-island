@@ -13,7 +13,7 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
   const cube=new THREE.BoxGeometry(), pearl=new THREE.SphereGeometry(1,12,8);
   const mats=new Map(), originals=new Set([cube,pearl]);
   function mesh(group,g,color) {
-    if (!mats.has(color)) mats.set(color,new THREE.MeshStandardMaterial({color,roughness:.88}));
+    if (!mats.has(color)) mats.set(color,new THREE.MeshStandardMaterial({color,roughness:color===skin?.70:color===leather?.55:.92}));
     originals.add(g);
     const m=new THREE.Mesh(g,mats.get(color));
     m.castShadow=m.receiveShadow=true; group.add(m);

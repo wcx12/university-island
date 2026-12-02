@@ -311,7 +311,7 @@ async function readDialogue(request) {
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
-    const { lang, stopId, turns, sharedGrill = false, resident = 'wolf', board } = JSON.parse(text);
+    const { lang, stopId, turns, sharedGrill = false, resident = 'wolf', board, sceneEvent } = JSON.parse(text);
     if (!['zh', 'en'].includes(lang) || !Array.isArray(turns) ||
         !turns.length || turns.length > 6 || turns.at(-1)?.role !== 'user' || typeof sharedGrill !== 'boolean' ||
         !['wolf', 'sun123zxy', 'eleven'].includes(resident)) return null;
@@ -328,6 +328,12 @@ async function readDialogue(request) {
     if (isEleven) prompt = elevenPersona(lang, stopId);
     else if (resident === 'sun123zxy') prompt = sunPersona(lang, table, lab);
     else prompt = persona(lang, stopId, sharedGrill);
+    if(sceneEvent==='tiles' && !isEleven && stopId==='center')
+      prompt+='\n当前岛上场景：狼二夏在 sun123zxy 桌边看二三四万的镜像顺子，中间的三万对应七万。这是本次游戏里的相遇。';
+    if(isEleven && sceneEvent===(stopId==='canteen'?'lunch':stopId)) {
+      const activity={lunch:'端餐盘，之后会去打半场球。',court:'在半场打篮球。',center:'在学创中心看单摆。',gym:'在健身房门口练哑铃。'}[sceneEvent];
+      if(activity) prompt+='\n本次岛上活动：'+activity;
+    }
     const messages = [{ role: 'system', content: prompt }];
     for (const turn of turns) {
       if (!['user', 'assistant'].includes(turn?.role) || messages.at(-1).role === turn.role ||

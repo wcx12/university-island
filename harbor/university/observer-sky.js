@@ -1,32 +1,7 @@
 import * as THREE from 'three';
 import {sunOffset,eveningSunOffset,nightMoonOffset,dawnSunOffset,hillsideLightMode} from './daylight.js';
 
-// Each cloud is painted once onto a wraparound sky. Its lower shelf stays
-// nearly flat and the lit lobes grow taller toward the centre of the bank.
-function cloudBank(ctx,x,y,width,height,seed,evening,blueHour) {
-  const light=ctx.createLinearGradient(0,y-height,0,y+height*.18);
-  const colors=blueHour ? ['rgba(177,171,192,.55)','rgba(110,119,150,.48)','rgba(93,105,135,.38)'] :
-    evening ? ['#ffe3c5','rgba(240,207,191,.78)','rgba(193,169,174,.62)'] :
-      ['rgba(255,249,231,.85)','rgba(247,244,228,.78)','rgba(197,215,214,.60)'];
-  light.addColorStop(0,colors[0]);light.addColorStop(.45,colors[1]);light.addColorStop(1,colors[2]);
-  ctx.fillStyle=light;
-  const left=x-width*.5, count=7;
-  const widths=Array.from({length:count},(_,i)=>.55+Math.sin(seed+i*1.93)**2);
-  const sum=widths.reduce((a,b)=>a+b,0);
-  const crest=t=>Math.sin(t*Math.PI)**.74*(.43+.22*Math.sin(t*9+seed)+.12*Math.cos(t*17-seed));
-  let a=0;
-  ctx.beginPath();
-  ctx.moveTo(left,y);
-  for (let i=0;i<count;i++) {
-    const b=Math.min(1,a+widths[i]/sum);
-    const rise=height*(Math.sin((a+b)*Math.PI/2)**.67)*(.17+.64*Math.sin(i*2.1+seed)**2);
-    const start=y-height*crest(a),end=y-height*crest(b),w=width*(b-a);
-    ctx.bezierCurveTo(left+width*a+w*.22,start-rise,left+width*b-w*.25,end-rise*.85,left+width*b,end);
-    a=b;
-  }
-  ctx.bezierCurveTo(x+width*.27,y+height*.16,x-width*.30,y+height*.08,left,y);
-  ctx.fill();
-}
+import {cloudBank,distantRidges} from './sky-landscape.js';
 
 function paintBedroomSky(ctx,w,h,mode) {
   const night=mode==='night';
@@ -139,6 +114,7 @@ function paintSky(canvas,mode) {
   const banks=[[.04,.416,.091,.023],[.112,.422,.038,.009],[.236,.373,.117,.037],
     [.318,.377,.043,.010],[.474,.447,.108,.020],[.578,.445,.062,.013],
     [.698,.398,.081,.026],[.770,.405,.034,.011],[.915,.354,.104,.031]];
+  distantRidges(ctx,w,h,evening,blueHour);
   banks.forEach(([x,y,width,height],i)=>cloudBank(ctx,x*w,y*h,width*w,height*h,i*1.7,evening,blueHour));
 }
 

@@ -14,7 +14,7 @@ const spices = [
 function fishSupper(scene, stop) {
   const root = new THREE.Group(), plate = new THREE.Group();
   root.name = 'Mala Yufu supper';
-  const round = new THREE.IcosahedronGeometry(1, 1);
+  const round = new THREE.IcosahedronGeometry(1, 2);
   const cylinder = new THREE.CylinderGeometry(1,1,1,12);
   const cube = new THREE.BoxGeometry(1,1,1);
   const paints = new Map();
@@ -58,8 +58,17 @@ function fishSupper(scene, stop) {
     piece(remains,cylinder,'#df6242',x,.035,z,.062,.03,.046);
     piece(remains,cube,'#79a064',x+.11,.034,z,.087,.025,.045).rotation.y=.47;
   }
-  batchStatic(remains);
   const broth = piece(plate,cylinder,spices[0].broth,0,0,0,.91,.026,.394);
+  broth.material.roughness=.24;
+  // Small pools of chilli oil sit between the portions and stay in the dish
+  // when the player lifts a flake with the chopsticks.
+  for(let i=0;i<14;i++) {
+    const a=i*2.39996,r=.70+.18*Math.sin(i*1.27);
+    const oil=piece(remains,round,i%3?'#d99a51':'#bb5934',.87*r*Math.cos(a),.031,.37*r*Math.sin(a),
+      .022+.014*(i%3),.004,.015+.009*(i%2));
+    oil.material.roughness=.30;oil.castShadow=false;
+  }
+  batchStatic(remains);
   plate.add(remains);
   plate.position.y=1.298;
   // Two lacquered sticks lift a flake toward the bowl after each bite.

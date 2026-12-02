@@ -6,6 +6,7 @@ import { addScenery } from './scenery.js';
 import { stops } from './content.js';
 import * as coastGeography from './geography.js';
 import { createGroundSurfaces } from './university/ground-surfaces.js';
+import { dressRock } from './university/rock-strata.js';
 import { createCoastalWater } from './university/coastal-water.js';
 export { roads, landContours, canDriveOnLand, isLand, scenicStops } from './geography.js';
 
@@ -185,6 +186,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
       if (campus) {
         face.material=face.material.clone();
         face.material.vertexColors=true;
+        dressRock(face);
         face.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
       }
     }
@@ -214,7 +216,8 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
       vertices.push(x+ox,y,z+oz,x-ox,y,z-oz);
       if (color?.map) {
         length+=Math.hypot(x-prev[0],z-prev[1]);
-        if (color===surfaces.curb) uv.push(0,length,width,length);
+        if (color===surfaces.asphalt) uv.push(0,length,1,length);
+        else if (color===surfaces.curb) uv.push(0,length,width,length);
         else uv.push(x+ox,-z-oz,x-ox,-z+oz);
       }
       if(i) {const k=2*i; indices.push(k-2,k,k-1,k-1,k,k+1);}

@@ -137,7 +137,22 @@ export function createDesk(scene,stop,t) {
   plank(.76,.849,.089,.34,.016,.234,bronze);
   const postcard=print(group,.30,.19,.76,.859,.089,-Math.PI/2);
   build(.55);
+  // Two small editorial models on the same ledge: graph beads and registered point sets.
+  const models=[new THREE.Group(),new THREE.Group()];
+  for(const model of models){group.add(model);model.position.set(-.21,.86,.015);}
+  const dot=new THREE.SphereGeometry(.036,10,8);
+  function bead(parent,x,y,z,col){
+    const m=new THREE.Mesh(dot,new THREE.MeshStandardMaterial({color:col,roughness:.6}));m.position.set(x,y,z);parent.add(m);return m.position;
+  }
+  const nodes=[[0,.05,.11],[-.23,.17,.03],[.17,.30,.01],[.32,.09,.06],[-.17,.33,-.03]].map(([x,y,z])=>bead(models[0],x,y,z,'#d3a85e'));
+  for(const [i,j] of [[0,1],[0,2],[1,4],[2,3],[2,4]]){
+    const d=nodes[j].clone().sub(nodes[i]);const rod=new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,d.length(),7),new THREE.MeshStandardMaterial({color:'#7b9e91'}));
+    rod.position.copy(nodes[i]).lerp(nodes[j],.5);rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());models[0].add(rod);
+  }
+  for(let i=0;i<14;i++){const x=(i%5)*.10-.20,y=.055+Math.floor(i/5)*.095+Math.sin(i*2)*.03,z=.09*Math.sin(i);
+    bead(models[1],x,y,z,'#d09868');bead(models[1],x+.042,y+.028,z-.034,'#508b89');}
   function showEdition(edition,lang) {
+    models.forEach((model,i)=>{model.visible=i===(edition.date.startsWith('2024')?0:1);});
     const info=edition[lang], accent=edition.date.startsWith('2024') ? '#9dbcb5' : '#d1ae8c';
     screen.paint((ctx,w,h)=> {
       ctx.fillStyle='#192020';ctx.fillRect(0,0,w,h);

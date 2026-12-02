@@ -1,3 +1,5 @@
+import {athleticSurface} from './building-finishes.js';
+import { plantBorder } from './perennial-borders.js';
 import { northLake } from './geography.js';
 import { addLakeBridge } from './lake-bridge.js';
 import { addLakeLife } from './lake-life.js';
@@ -58,20 +60,20 @@ export function addNorthLake(kit, inscription) {
   const {shoreline,island} = northLake;
   const flat=(points,y,color)=>kit.groundPolygon(root,points,y,color);
   // From the outer edge of the running path down to the blue-green shallows.
-  const track=surfaces.gravel.clone();
-  track.color.set('#e6babc');
   flat(bankOffset(shoreline,2.05),.018,'#d4bf9c');
-  flat(bankOffset(shoreline,1.87),.031,track);
+  flat(bankOffset(shoreline,1.87),.031,athleticSurface('#b37358'));
   flat(bankOffset(shoreline,.73),.044,'#d7c6a5');
-  flat(bankOffset(shoreline,.49),.057,surfaces.lawn);
+  const riparian=bankOffset(shoreline,.45).map(([x,z],i)=>{
+    const [sx,sz]=shoreline[i], width=1+.65*Math.sin(x*.74+z*.41)+.35*Math.sin(z*1.79);
+    return [sx+(x-sx)*width,sz+(z-sz)*width];
+  });
+  flat(riparian,.057,surfaces.lawn);
   flat(bankOffset(shoreline,.18),.068,surfaces.sand);
 
   const animateWater=addLakeWater(kit,northLake);
 
   flat(island,.116,surfaces.sand);
   flat(bankOffset(island,-.28),.13,surfaces.lawn);
-  addShingle(kit,shoreline,-1,[[21,-76,3.5],[27.1,-71.4,2.8],[35.1,-66.8,3.6],[50.3,-70.7,3.1],
-    [56.7,-83.3,3.1],[32.6,-88.8,3.9],[23.8,-87,2.3]]);
   addShingle(kit,island,1,[[38.4,-72.9,2],[43.1,-74.6,2.4]]);
   addLakeBridge(kit);
 
@@ -89,6 +91,16 @@ export function addNorthLake(kit, inscription) {
   obstacles.push({x:29.8,z:-64.4,halfX:1.08,halfZ:.32});
 
   plantLakeBank(kit);
+  // Break the gravel shelf into short, irregular spits with wet stones
+  // at the waterline and a high, dry patch of sedges at the back.
+  const gravelSpits=[[35.1,-66.8,3.6],[23.8,-87,2.3]];
+  for(const [i,t] of [.13,.46,.62,.76,.94].entries()) {
+    const k=Math.floor(t*shoreline.length),[x,z]=shoreline[k];
+    const [nx,nz]=shoreline[(k+1)%shoreline.length],angle=Math.atan2(nz-z,nx-x);
+    plantBorder(root,x,z,2.3+i*.19,.71,angle,'reed',780+i,.075);
+    gravelSpits.push([x,z,1.75+i*.16]);
+  }
+  addShingle(kit,shoreline,-1,gravelSpits);
   for(const [x,z,s] of [[22.2,-71.9,.54],[26.0,-71.7,.44],[50,-72.3,.62],[56.8,-81.3,.53],[24.8,-85.3,.41]]) {
     stone(x,.13,z,s,.36*s,s*.74,'#acb2a1',.4);
   }

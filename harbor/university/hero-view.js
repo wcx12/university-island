@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { renderCampusFrame } from './contact-light.js';
+import { campusReflection } from './campus-reflection.js';
 import { createCar } from '../car.js';
 import { createFrameClock } from '../frame-clock.js';
 import { createHeroCockpit } from './hero-cockpit.js';
@@ -36,11 +38,13 @@ export function createHeroView({getRenderer, onOpen}) {
 
   function studio() {
     scene = new THREE.Scene();
+    scene.environment=campusReflection();
+    scene.environmentIntensity=.32;
     scene.background = new THREE.Color('#d9e1da');
     scene.fog = new THREE.Fog(scene.background,8.5,22);
-    scene.add(new THREE.HemisphereLight(0xf3f6fa,0xc4b9ad,1.15));
-    const key = new THREE.DirectionalLight(0xffeee1,2.10);
-    key.position.set(4.2,4.5,3.3); key.castShadow = true;
+    scene.add(new THREE.HemisphereLight(0xddeaff,0xb9a99d,.92));
+    const key = new THREE.DirectionalLight(0xffe9d4,2.18);
+    key.position.set(3.3,4.2,4.2); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .002;
@@ -128,7 +132,7 @@ export function createHeroView({getRenderer, onOpen}) {
     camera.position.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch))
       .multiplyScalar(6).add(target);
     camera.lookAt(target);
-    renderer.render(scene,camera);
+    renderCampusFrame(renderer,scene,camera,detail ? .045 : .12);
   }
   function staticView() {
     still.src=detail?still.dataset.portraitSrc:still.dataset.src; still.hidden=false;

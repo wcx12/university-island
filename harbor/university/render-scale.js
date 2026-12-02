@@ -1,3 +1,5 @@
+import { setContactLightBudget } from './contact-light.js';
+
 const maxPixels = 3840 * 2160;
 const initialPixels = 2560 * 1440;
 const minimumBudget = 1600 * 900;
@@ -8,20 +10,30 @@ export function createPixelRatioLimit(renderer) {
   const gl = renderer.getContext();
   const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
   const buffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
-  const maxWidth = Math.min(viewport[0], buffer);
-  const maxHeight = Math.min(viewport[1], buffer);
+  // The contact-light pass also allocates full-resolution color/depth textures.
+  const maxSide = Math.min(buffer, renderer.capabilities.maxTextureSize);
+  const maxWidth = Math.min(viewport[0], maxSide);
+  const maxHeight = Math.min(viewport[1], maxSide);
   return (width, height, desired) => Math.min(desired, maxWidth / width,
     maxHeight / height, Math.sqrt(maxPixels / (width * height)));
 }
 
-export function createCampusRenderScale(renderer, deviceRatio = () => window.devicePixelRatio || 1) {
+export function createCampusRenderScale(renderer, deviceRatio = () => window.devicePixelRatio || 1,
+    setLightBudget = setContactLightBudget) {
   const limit = createPixelRatioLimit(renderer);
   let mode = 'auto', gain = 1;
   let lastWidth = 0, lastHeight = 0, previousTime = null;
   let elapsed = 0, samples = 0, fastWindows = 0, slowFrames = 0, lastGapLong = false;
+  let slowAtFloor = 0, limitedLight = false;
+
+  function limitLight(limited) {
+    if (limitedLight === limited) return;
+    setLightBudget(renderer, limited);
+    limitedLight = limited;
+  }
 
   function resetSamples() {
-    elapsed = samples = fastWindows = slowFrames = 0;
+    elapsed = samples = fastWindows = slowFrames = slowAtFloor = 0;
     previousTime = null;
     lastGapLong = false;
   }
@@ -48,11 +60,16 @@ export function createCampusRenderScale(renderer, deviceRatio = () => window.dev
         if (elapsed >= 1000 || slowFrames >= 4) {
           const mean = elapsed / samples;
           fastWindows = mean <= 19 ? fastWindows + 1 : 0;
+          slowAtFloor = mean > 29 && target <= floor + .01 ? slowAtFloor + 1 : 0;
+          if (slowAtFloor >= 2) limitLight(true);
           if (mean > 26 || slowFrames >= 4) {
             target = Math.max(floor, target * .80);
             fastWindows = 0;
-          } else if (fastWindows >= 2) {
-            target = Math.min(ceiling, target * 1.16);
+          } else if (fastWindows >= (limitedLight ? 3 : 2)) {
+            // Bring contact shading back before spending the same headroom
+            // on more pixels. Avoid raising both costs in one frame.
+            if (limitedLight) limitLight(false);
+            else target = Math.min(ceiling, target * 1.16);
             fastWindows = 0;
           }
           gain = target / baseline;
@@ -77,6 +94,7 @@ export function createCampusRenderScale(renderer, deviceRatio = () => window.dev
     const next = value === 'high' ? 'high' : 'auto';
     if (next !== mode) {
       mode = next;
+      if (mode === 'high') limitLight(false);
       resetSamples();
     }
   };

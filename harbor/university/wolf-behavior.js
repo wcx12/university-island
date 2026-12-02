@@ -45,6 +45,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     position.set(home[0], .115, home[1]);
   }
   let path = [], waypoint = 0, state = 'roam', following = false, rendezvous;
+  let tableVisit=null;
   let pathGoal, trail = [], cooldown = 0, waited = 0, gesture = 'look', gestureTime = 0;
   let outing, untilOuting = 48 + random()*35;
   let pause = 3 + random()*2, speed = 0, playerGap = Infinity;
@@ -196,7 +197,14 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     pause = 4 + random()*5;
     idleGesture();
   }
+  function visitSunTable(point,seat) {
+    if(greeting || observer.active || busyWithScene() || state==='meeting') return false;
+    if(tableVisit && (state==='table-walk'||state==='table-watch')) return true;
+    if(!routeTo([point.x,point.z])) return false;
+    tableVisit={x:seat.x,z:seat.z};state='table-walk';waited=0;gesture='look';return true;
+  }
   function setFollowing(value) {
+    tableVisit=null;
     endGreeting();
     practice=null;
     leaveTable();
@@ -208,6 +216,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     return following;
   }
   function requestMeeting() {
+    tableVisit=null;
     endGreeting();
     practice=null;
     const stop = closestStop().stop;
@@ -298,6 +307,13 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
       }
     } else if (leavingSeat) {
       pace = 1.8;
+    } else if(tableVisit && (state==='table-walk'||state==='table-watch')){
+      pace=2.45;
+      if(!path.length){
+        state='table-watch';face(tableVisit.x-p[0],tableVisit.z-p[1],dt);waited+=dt;
+        gesture=waited%9<4?'think':'look';
+        if(waited>38 || (following && playerGap>10)){tableVisit=null;state=following?'follow':'return';cooldown=0;waited=0;}
+      }
     } else if (state === 'follow') {
       const last = trail.at(-1);
       if (!last || gap(last,you) > .75) {
@@ -362,7 +378,7 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
     model.animate(elapsed,dt,{speed,gesture,gestureTime,reducedMotion,
       diningPose:dining?.phase === 'walking' ? null : dining?.phase, diningTime:dining?.time || 0});
   }
-  return {position, update, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
+  return {position, update, visitSunTable, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
     bumpTarget, armBumperGame, cancelBumperGame, beginGreeting, endGreeting, canGreet,
     get greeting() { return greeting; },
     startWatching, stopWatching, getEyePosition:model.getEyePosition, observerRoot:root,

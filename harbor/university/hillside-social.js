@@ -335,6 +335,15 @@ function fireScreen(k,root,f,controls) {
     const z=(i-21.5)*.110;
     k.box(g,0,2.467,z,.36,2.65,.035,espresso);
   }
+  // Fit the stone artwork inside the existing walnut screen.
+  for(const side of [-1,1]) {
+    k.box(g,side*.195,2.44,0,.038,1.88,3.16,bronze);
+    for(const half of [-1,1]) {
+      const slab=k.box(g,side*.224,2.44,half*.755,.045,1.78,1.49,f.calcite);
+      slab.rotation.y=half<0?Math.PI:0;
+    }
+    k.box(g,side*.253,2.44,0,.014,1.79,.023,champagne);
+  }
   for(const z of [-2.39,2.39]) k.box(g,0,.792,z,.25,.69,.044,'#6e5b47');
 }
 
@@ -344,6 +353,13 @@ function diningRoom(k,root,f,controls) {
   k.box(g,0,.762,0,dining.w,.105,dining.d,f.marble);
   for(const s of [-1,1]) for(const t of [-1,1]) k.box(g,s*.546,.351,t*1.99,.135,.702,.16,charcoal);
   for(const {x,z,a} of mealSeats) chair(k,group(root,x,z,a),false);
+  for(const side of [-1,1]) for(let i=0;i<6;i++) {
+    const x=side*.415,z=(i-2.5)*.704;
+    k.cylinder(g,x,.826,z,.181,.169,.015,champagne,28);
+    k.turned(g,x,.834,z,[[0,0],[.158,0],[.168,.006],[.147,.025],[.106,.017],[0,.013]],bone);
+    k.soft(g,x,.876,z,.09,.024,.16,.008,'#3d625b');
+    for(const offset of [-.215,.209]) k.box(g,x,.841,z+offset,.217,.012,.014,champagne);
+  }
   const blue=k.finish('#275765',.24,.38);
   k.turned(g,0,.816,-.72,[[.11,0],[.17,.017],[.23,.105],[.19,.193],[.13,.23],[.121,.221],[.15,.12],[0,.085]],blue);
   k.turned(g,.10,.816,.20,[[.09,0],[.15,.064],[.146,.206],[.102,.295],[.087,.302],[.081,.272],[.1,.18],[0,.13]],blue);

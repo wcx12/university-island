@@ -290,6 +290,10 @@ function finishGroup(group) {
 }
 let prototype;
 const featuresByHead=new WeakMap();
+function artMaterial(map, fill, roughness) {
+  return new THREE.MeshStandardMaterial({map,roughness,roughnessMap:getHeroSkinRoughness(),metalness:0,emissive:0xffffff,
+    emissiveMap:map,emissiveIntensity:fill});
+}
 function eyeMaterial(gaze) {
   const map=getHeroEyeTexture();
   const material=new THREE.MeshPhysicalMaterial({map,color:0xf6efeb,roughness:.26,metalness:0,specularIntensity:.18,
@@ -326,9 +330,7 @@ function eyeMaterial(gaze) {
 }
 function buildHead() {
   const root=new THREE.Group(), details=new THREE.Group(), eyes=new THREE.Group();
-  const skin=getHeroFaceTexture();
-  sculptFace(root,new THREE.MeshStandardMaterial({map:skin,roughness:1,roughnessMap:getHeroSkinRoughness(),
-    emissive:0xffffff,emissiveMap:skin,emissiveIntensity:.048}));
+  sculptFace(root,artMaterial(getHeroFaceTexture(),.027,.82));
   for (const side of [-1,1]) {
     sculptEar(details,side);
     sculptLowerLid(details,side);
