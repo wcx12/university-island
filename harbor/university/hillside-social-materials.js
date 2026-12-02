@@ -66,7 +66,7 @@ function stonePainter(dark) {
       const fracture=crystalEdge(16*u+1.1*wide+.25*fine,43*v+1.8*bed+.32*fine);
       const grains=fracture*(bed-.46)*98+53*(chip-.5)*Math.max(0,wide-.35);
       const shade=43*(wide-.5)+49*(bed-.5)+24*(chip-.5)+14*(fine-.5)
-        -77*main-30*hair-30*fork-37*second+21*rim+46*fleck+grains+12*(sand-.5);
+        -72*main-37*hair-25*fork-34*second+29*rim+40*fleck+grains+9*(sand-.5);
       out[i]=199+shade;out[i+1]=196+shade;out[i+2]=187+shade;
     }
     out[i+3]=255;
@@ -81,7 +81,8 @@ function rugPainter(u,v,out,i,x,y) {
   const slub=noise(51*u+cloud,86*v+abrash);
   const scuff=seam(abrash+.24*slub-.66,.085);
   const darkFiber=wash*(72+43*slub)+Math.max(0,cloud-.21)*scuff*(6+37*slub);
-  const light=9*abrash+10*(pile-.5)+(y%3===0?3:0);
+  const nap=3.6*Math.sin(y*1.27+x*.29)+2.5*Math.sin(y*1.92-x*.43);
+  const light=10*abrash+13*(pile-.5)+nap;
   const selvedge=Math.min(u,v,1-u,1-v)<.006?10:0;
   out[i]=213+light-darkFiber-selvedge;
   out[i+1]=209+light-darkFiber-selvedge;
@@ -92,7 +93,9 @@ function rugPainter(u,v,out,i,x,y) {
 function linenPainter(u,v,out,i,x,y) {
   const weft=grain[(y&63)*64+2], warp=grain[x&63];
   const fiber=grain[(x&63)+64*(y&63)];
-  const strand=((x&1)===(y&1)?3:-3)+9*(weft+warp-1)+14*(fiber-.5);
+  const bundle=((x>>1)+(y>>2))%2;
+  const twist=bundle ? Math.sin(x*1.57+y*.49) : Math.sin(y*1.57-x*.49);
+  const strand=5*twist+12*(weft+warp-1)+12*(fiber-.5);
   out[i]=198+strand;out[i+1]=197+strand;out[i+2]=190+strand;out[i+3]=255;
 }
 
@@ -125,8 +128,22 @@ export function createWovenLinen() {
   return finish('Hillside · pearl-grey woven upholstery',128,128,linenPainter,.94);
 }
 
+// Translucent banding follows the same mineral bed across both slabs.
+function calcite(u,v,out,i) {
+  const fold=.54*u+.82*v+.28*noise(u*2+3,v*3)+.065*noise(u*7,v*8);
+  const seamA=Math.abs(Math.sin(fold*13.4+1.0));
+  const seamB=Math.abs(Math.sin(fold*34+.4*noise(u*12,v*11)));
+  const frost=noise(u*4.5,v*6), grains=noise(u*48,v*47)-.5;
+  const vein=Math.exp(-18*seamA), hair=Math.exp(-27*seamB);
+  const milk=Math.max(0,.54+.46*Math.sin(fold*14)-.5*frost);
+  out[i]=153+79*milk+35*frost-67*vein+23*hair+6*grains;
+  out[i+1]=85+106*milk+39*frost-49*vein+36*hair+7*grains;
+  out[i+2]=41+110*milk+40*frost-28*vein+38*hair+6*grains;
+  out[i+3]=255;
+}
 export function createSocialFinishes() {
   return {
+    calcite:finish('Hillside · golden calcite',256,256,calcite,.34),
     marble:finish('Hillside · silver-veined dining slab',256,512,stonePainter(false),.29),
     stone:createHonedStone(),
     rug:finish('Hillside · ivory and smoke wool rug',384,384,rugPainter,.98),

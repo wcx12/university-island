@@ -93,6 +93,10 @@ export function createDuck(kind) {
     featherPatch(group,side,-.16,.42,.278,.84,.255,.090,wing,.11);
     if (chick) featherPatch(group,side,-.055,.446,.322,.39,.118,.043,'#bc9451',.13);
     if (!chick) {
+      for(let j=0;j<5;j++) {
+        featherPatch(group,side,-.41+j*.087,.367+j*.007,.294+.032*Math.sin(j*.65),
+          .28-j*.016,.068,.010,drake?(j%2?'#999381':'#b1a691'):(j%2?'#ae9271':'#c9af89'),.19);
+      }
       featherPatch(group,side,-.31,.425,.32,.46,.091,.023,drake?'#ddd3ae':'#d8c4a0',.12);
       featherPatch(group,side,-.32,.426,.34,.37,.060,.010,drake?'#435775':'#705d54',.12);
       featherPatch(group,side,-.085,.455,.33,.34,.108,.020,drake?'#a09884':'#d4bc96',.16);
@@ -149,11 +153,12 @@ export function createKoi(lightBack) {
     for(let t=0;t<1;t+=1/3) rows.push(profile[j].map((v,i)=>THREE.MathUtils.lerp(v,profile[j+1][i],t)));
   }
   rows.push(profile.at(-1));
-  hull(group,rows,16,(x,up,flank)=>{
+  hull(group,rows,24,(x,up,flank)=>{
     const pattern=Math.sin(15*x+3.4*flank)+.56*Math.sin(24*x-4.1*flank)+.35*Math.sin(7*x-6.3*flank);
     const c=chalk.clone().lerp(orange,smooth(pattern,lightBack?.05:-.5,lightBack?.5:.18)*smooth(up,-.60,-.05));
     if(!lightBack) c.lerp(graphite,smooth(Math.sin(23*x+8*flank),.82,1)*.34*smooth(up,-.2,.3));
-    return c.lerp(belly,.32*smooth(-up,.0,.90));
+    const scaleEdge=smooth(Math.cos(x*48+flank*6)*Math.cos(up*12+x*5),.20,.80);
+    return c.lerp(belly,.32*smooth(-up,.0,.90)).multiplyScalar(.95+.11*scaleEdge);
   });
   const amber=lightBack?'#cb9767':'#be8b50';
   for(const side of [-1,1]) {

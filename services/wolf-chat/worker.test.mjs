@@ -15,6 +15,23 @@ function post(body = dialogue, source = origin, url = endpoint) {
 
 const environment = {MINIMAX_API_KEY:'test-only-credential'};
 
+test('only encounters at the same place enter the resident scene prompt',async()=>{
+  for(const [resident,stopId,sceneEvent,fragment] of [
+    ['wolf','center','tiles','镜像顺子'],['wolf','library','tiles',''],
+    ['eleven','court','court','在半场打篮球'],['eleven','canteen','lunch','端餐盘'],
+    ['eleven','gym','lunch',''],['eleven','canteen','canteen',''],
+  ]) {
+    const response=await handleChat(post({...dialogue,resident,stopId,sceneEvent}),environment,(_url,options)=>{
+      const prompt=JSON.parse(options.body).messages[0].content;
+      const context=prompt.split(/当前岛上场景：|本次岛上活动：/);
+      if(fragment) assert.ok(context.at(-1).includes(fragment));
+      else assert.equal(context.length,1);
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'好。'}}]});
+    });
+    assert.equal(response.status,200);
+  }
+});
+
 test('sends only persona and dialogue to the selected MiniMax region', async () => {
   for (const [region, host] of [['cn','api.minimax.cn'], ['global','api.minimax.io'], ['cn-legacy','api.minimaxi.com']]) {
     const env = {...environment, MINIMAX_REGION:region};

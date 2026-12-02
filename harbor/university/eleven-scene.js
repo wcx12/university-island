@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createBumpActor} from './bump-actor.js';
 import {createElevenModel} from './eleven-model.js';
+import {setCampusScene} from './campus-company.js';
 import {createElevenPlaces, elevenPlots} from './eleven-places.js';
 import {createElevenPickup} from './eleven-pickup.js';
 import {createElevenPendulum} from './eleven-world-pendulum.js';
@@ -93,8 +94,11 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
     return trayTarget;
   }
   function act(kind,seconds) {gesture=kind;age=0;duration=seconds;}
-  function invite(key) {
+  let timetable=72,nextVisit=0,explicitHold=0;
+  const rounds=['court','center','canteen'];
+  function invite(key,scheduled=false) {
     if (!locations[key] || bump.active) return false;
+    if(!scheduled) explicitHold=150;
     if (key===destination || (!destination && key===place)) return true;
     const route=activities.planFootpath(point(game.returnSpot??host.root.position),point(locations[key].host));
     if (!route) return false;
@@ -166,7 +170,11 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
         '叫十一号来'+({court:'打一会儿球',center:'一起看单摆',gym:'练一组',canteen:'一起吃饭'})[key]+'。'),
         label:t('Invite Eleven here','约十一号过来'),act:()=>invite(key)?undefined:t('He cannot get through just now. Try again in a moment.','他那边暂时过不来，等一下再叫他。')};
     }
-    const state=activity(key), choices=[...(state.choices||[])];
+    const state=activity(key);
+    if(!playing && !experiment && !gymStarted && !meal && !duration){
+      state.meta=t('Next on his rounds: ','下一个去处 · ')+titles[rounds[nextVisit]];
+    }
+    const choices=[...(state.choices||[])];
     choices.push({id:'eleven-chat',label:t('Talk with Eleven','和十一号聊聊'),act:()=>chat(key)});
     return {...base,mesh:host.root,...state,choices};
   }
@@ -177,6 +185,19 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
       const delta=player.paused?0:Math.max(0,dt);
       if (!bump.active) walk(delta);
       const near=player.mode==='walk' && player.active && !destination && gap(player,locations[place].stand)<=radius+.75;
+      if(player.active && !player.paused){
+        explicitHold=Math.max(0,explicitHold-delta);
+        // A visitor's invitations, games and nearby conversations take priority.
+        if(!near && !destination && !bump.active && !playing && !meal && !duration && !explicitHold){
+          timetable-=delta;
+          if(timetable<=0){
+            const nextStop=rounds[nextVisit];
+            if(invite(nextStop,true)){nextVisit=(nextVisit+1)%rounds.length;timetable=78;}
+            else timetable=12;
+          }
+        }
+      }
+      setCampusScene('eleven',destination?null:place==='canteen'?'lunch':place);
       if (!near && !player.paused) {
         if (playing) game.reset();
         playing=false; experiment=false; gymStarted=false; meal=false;
@@ -195,6 +216,6 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
       if (displayBall && !player.paused) game.update(delta,player);
       board.update(delta,experiment && near);
     },
-    dispose(){game.dispose();props.dispose();host.dispose();board.dispose();art.dispose();},
+    dispose(){setCampusScene('eleven',null);game.dispose();props.dispose();host.dispose();board.dispose();art.dispose();},
   };
 }

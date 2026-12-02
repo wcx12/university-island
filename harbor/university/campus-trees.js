@@ -4,10 +4,10 @@ import * as THREE from 'three';
 
 const TAU=2*Math.PI;
 const styles={
-  pine:     {low:0x24574b, mid:0x487b5c, tip:0x9bad74},
+  pine:     {low:0x214d45, mid:0x43765b, tip:0x99af7c},
   willow:   {low:0x446c5b, mid:0x80a16c, tip:0xb9c680},
   poplar:   {low:0x45694a, mid:0x82a25e, tip:0xc3ca7c},
-  sycamore: {low:0x84683b, mid:0xc79a4f, tip:0xe4c17a},
+  sycamore: {low:0x796541, mid:0xbda25d, tip:0xe3c77d},
 };
 
 function grain(seed) {
@@ -169,11 +169,11 @@ export function createCampusTrees(scene) {
   function add(x,y,z,h,kind,angle=0) {
     const species=kind==='maple'?'sycamore':kind;
     const noise=Math.abs(Math.sin(x*7.23+z*.51)*971.814)%1;
-    const variant=Math.floor(noise*3), key=species+variant;
+    const variant=Math.floor(noise*7), key=species+variant;
     if(!samples.has(key)) samples.set(key,[false,true].map(distant=>makeTree(species,2197+variant*713,distant)));
     const geometry=samples.get(key), id=Math.floor(x/52)+','+Math.floor(z/52);
     if(!cells.has(id)) cells.set(id,[]);
-    cells.get(id).push({geometry,x,y,z,h,angle:angle+noise*TAU,tint:.93+.09*noise});
+    cells.get(id).push({geometry,x,y,z,h,angle:angle+noise*TAU,tint:.85+.24*noise});
   }
   function geometryFor(trees,level) {
     const total=trees.reduce((n,t)=>n+t.geometry[level].attributes.position.count,0);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addHeroHair } from './hero-hair.js';
-import { getHeroFaceTexture, getHeroEyeTexture, heroFaceUV } from './hero-complexion.js';
+import { getHeroFaceTexture, getHeroEyeTexture, getHeroSkinRoughness, heroFaceUV } from './hero-complexion.js';
 
 // Neck socket at the origin. The facial midline looks down +X.
 const skull = [
@@ -291,7 +291,7 @@ function finishGroup(group) {
 let prototype;
 const featuresByHead=new WeakMap();
 function artMaterial(map, fill, roughness) {
-  return new THREE.MeshStandardMaterial({map,roughness,metalness:0,emissive:0xffffff,
+  return new THREE.MeshStandardMaterial({map,roughness,roughnessMap:getHeroSkinRoughness(),metalness:0,emissive:0xffffff,
     emissiveMap:map,emissiveIntensity:fill});
 }
 function eyeMaterial(gaze) {
@@ -330,7 +330,7 @@ function eyeMaterial(gaze) {
 }
 function buildHead() {
   const root=new THREE.Group(), details=new THREE.Group(), eyes=new THREE.Group();
-  sculptFace(root,artMaterial(getHeroFaceTexture(),.048,.78));
+  sculptFace(root,artMaterial(getHeroFaceTexture(),.027,.82));
   for (const side of [-1,1]) {
     sculptEar(details,side);
     sculptLowerLid(details,side);

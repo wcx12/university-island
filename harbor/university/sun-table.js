@@ -1,3 +1,5 @@
+import {overheardTable} from './overheard-table.js';
+import {setCampusScene} from './campus-company.js';
 import {rounds, solveDraw, winningDraws} from './nine-gates.js';
 import {createSunTableArt} from './sun-table-art.js';
 import {createSunModel} from './sun-model.js';
@@ -15,7 +17,7 @@ export function sunTableObstacles() {
   return [{x,z,halfX:width/2,halfZ:depth/2},{...seat,halfX:.35,halfZ:.35}];
 }
 
-export function createSunTable({scene, lang, openSun, evening}) {
+export function createSunTable({scene, lang, openSun, evening,world}) {
   const plot = sunTablePlot;
   const t = (en,zh) => lang==='zh' ? zh : en;
   const art = createSunTableArt(scene,lang,plot);
@@ -33,6 +35,13 @@ export function createSunTable({scene, lang, openSun, evening}) {
   let solution=null, site;
   let inLab=false, labRequested=false;
   let mirror=null;
+  const speech=overheardTable(scene,t),wolf=world.companion;
+  let watching=false,arriving=false,nextCall=20,conversationTime=0,spoken=-1;
+  function inviteWolf(){
+    if(!wolf || ![[plot.x+.96,plot.z+2.54],[plot.x-2.95,plot.z+2.3],[plot.x+.5,plot.z+3.3]].some(([x,z])=>wolf.visitSunTable({x,z},plot.seat)))
+      return t('He is busy. Try the table again in a moment.','他手头还有事，稍后在桌边再约他。');
+    arriving=true;nextCall=150;paint();return t('He is walking over to watch the hand.','狼二夏正沿路走来，到桌边一起看牌。');
+  }
   const bumpTarget=createBumpActor(host.root,{id:'sun123zxy',radius:.43,
     available:()=>!playing && !mirror,pose:host.poseBump,finish:()=>host.poseBump(null)});
   const lab=createNineGatesLab({lang,art,repaint:paint,host,exit:exitLab,chat:openSun});
@@ -43,7 +52,9 @@ export function createSunTable({scene, lang, openSun, evening}) {
     return phase==='intro' ? null : {roundId:rounds[roundIndex].id,draw};
   }
   function paint() {
-    if (mirror) {
+    if(watching && !playing && !mirror) {
+      art.update({hand:[2,3,4],selected:[],sampleDraw:null,phase:'mirror'});
+    } else if (mirror) {
       art.update({hand:mirror.flipped ? [8,7,6] : [2,3,4], selected:mirror.pick===null?[]:[mirror.pick],
         sampleDraw:mirror.pick,phase:'mirror'});
     } else {
@@ -176,18 +187,45 @@ export function createSunTable({scene, lang, openSun, evening}) {
     choices.push({id:'sun-lab',label:t('Paper experiments','论文实验桌'),act:enterLab});
     choices.push({id:'sun-mirror',label:t('Match a mirror tile','跟他对一对镜像牌'),act:openMirror});
     if (openSun) choices.push({id:'sun-talk',label:t('Talk to sun123zxy','和 sun123zxy 聊聊'),act:()=>openSun(gameContext())});
+    if(!playing){
+      if(watching) choices.unshift({id:'sun-join-friends',label:t('Join their hand','加入他俩的这手牌'),act(){
+        evening.remember('table-visit','keep');openMirror();
+      }});
+      else choices.push({id:'sun-invite-wolf',label:arriving?t('Lang Erxia is on the way','狼二夏在路上'):t('Invite Lang Erxia to watch','请狼二夏来看牌'),disabled:arriving,act:inviteWolf});
+    }
     if (playing) choices.push({id:'sun-leave',label:t('Leave the table','离开牌桌'),act:leave});
     let act=start, label=phase==='intro'?t('Play with sun123zxy','和 sun123zxy 摆牌'):t('Resume this hand','继续这局');
     if (rulesOpen) {act=toggleRules; label=t('Back to the hand','回到牌局');}
     else if (playing && phase==='guess') {act=check; label=t('Check my prediction','核对猜想');}
     else if (playing) {act=next; label=t('Try the other hand','换一张起手牌');}
-    return {...base,view:playing?closeView:undefined,hint:hint(),label,act,choices,mesh:playing?undefined:art.group};
+    const watchingView={x:plot.x-.45,y:1.44,z:plot.z+.8,width:9.1,height:6.0};
+    return {...base,view:playing?closeView:watching?watchingView:undefined,
+      hint:watching?t('They are reflecting a run. Sit in or watch their tiles.','他俩正在翻转一组顺子。可以旁观，也可以加入。'):hint(),label,act,choices,mesh:playing?undefined:art.group};
   }
   paint();
   return {
     bumpTargets:[bumpTarget],
-    interactions:()=>[site], getContext:gameContext, requestLab:()=>{labRequested=true;},
+    interactions:()=>[site], inviteWolf, getContext:gameContext, requestLab:()=>{labRequested=true;},
     update(elapsed,dt,player) {
+      if(player.active && !player.paused){
+        const d=Math.hypot(player.x-plot.x,player.z-plot.z);
+        nextCall-=dt;
+        if(!playing && !mirror && !arriving && !watching && d<19 && nextCall<=0 &&
+          (wolf?.following?Math.hypot(wolf.position.x-plot.x,wolf.position.z-plot.z)<6:!wolf?.greeting)){
+          nextCall=90;inviteWolf();
+        }
+        const atTable=wolf?.state==='table-watch', enRoute=wolf?.state==='table-walk';
+        if(atTable!==watching || enRoute!==arriving){
+          watching=atTable;arriving=enRoute;conversationTime=0;spoken=-1;paint();
+          for(const id of ['wolf','sun123zxy'])setCampusScene(id,watching?'tiles':null);
+        }
+        if(watching && !playing && !mirror && d<15){
+          conversationTime+=dt;const i=Math.floor(conversationTime/3.7)%5;
+          if(i!==spoken && i===0) host.react('draw',3);
+          spoken=i;speech.show(i<=2?i:-1,i===1?wolf.position:host.root.position);
+          if(d<6 && !evening.get().album.found.includes('table-visit')) evening.remember('table-visit');
+        }else speech.show(-1);
+      }else if(!player.active) speech.show(-1);
       host.update(elapsed,dt,player);
       const distance=Math.hypot(player.x-base.x,player.z-base.z);
       if ((playing || mirror) && (player.mode!=='walk' || distance>base.radius+.3)) {
@@ -197,6 +235,6 @@ export function createSunTable({scene, lang, openSun, evening}) {
       }
       if (labRequested && player.mode==='walk' && distance<=base.radius) enterLab();
     },
-    dispose() {art.dispose(); host.dispose();}
+    dispose() {for(const id of ['wolf','sun123zxy'])setCampusScene(id,null);speech.dispose();art.dispose(); host.dispose();}
   };
 }

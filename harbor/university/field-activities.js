@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createWaysideStations} from './wayside-stations.js';
 import { createWorldGrill } from './world-grill.js';
 import { createWorldDiscoveries } from './world-discoveries.js';
 import { createWorldChalk } from './world-chalk.js';
@@ -24,7 +25,7 @@ function element(tag, cls, parent) {
 export function createFieldActivities(ctx) {
   const {stage, mount, traveler, activities, lang, getCamera=()=>ctx.camera, changeTransport, clearInput} = ctx;
   const t = (en,zh) => lang === 'zh' ? zh : en;
-  const systems = [createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
+  const systems = [createWaysideStations, createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
   systems.push(sunTable,eleven,...[createEveningHome,createEveningStudies,createEveningLane,
@@ -275,7 +276,8 @@ export function createFieldActivities(ctx) {
     station(id) { return systems.flatMap(system=>system.interactions()).find(site=>site.id===id); },
     chooseStation(id) { chosenStation=id; },
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
-    getSunBoard:sunTable.getContext,
+    homeArchive:systems.find(s=>s.archiveSpot).archiveSpot,
+    getSunBoard:sunTable.getContext, inviteWolfToSun:sunTable.inviteWolf,
     get elevenPosition(){return eleven.position;},
     walkToEleven:eleven.rendezvous,
     getElevenPlace:eleven.getPlace,

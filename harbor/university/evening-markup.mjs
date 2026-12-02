@@ -54,10 +54,12 @@ export function eveningDialog({lang,base,revision}) {
     <nav class="evening-tabs" role="tablist" aria-label="${t('翻页','Journal pages')}">
       <button type="button" role="tab" id="evening-route-tab" aria-controls="evening-route-page" aria-selected="true" data-evening-tab="route">${t('今晚去哪儿','Where to go')}</button>
       <button type="button" role="tab" id="evening-shelf-tab" aria-controls="evening-shelf-page" tabindex="-1" aria-selected="false" data-evening-tab="shelf">${t('物件与手记','Keepsakes & notes')}</button>
+      <button type="button" role="tab" id="evening-album-tab" aria-controls="evening-album-page" tabindex="-1" aria-selected="false" data-evening-tab="album">${t('离岛手册','Island book')}</button>
     </nav>
     <section id="evening-route-page" role="tabpanel" aria-labelledby="evening-route-tab">
       <div data-evening-picker>
         <div class="evening-lede"><p data-evening-route-hint></p><button type="button" class="evening-ink" data-evening-begin>${t('从教学楼出发','Start from class')} ↗</button></div>
+        <section class="book-walks"><h3>${t('今天想怎么逛？','Choose a walk')}</h3><div data-interest-buttons></div><p data-interest-stops></p></section>
         <div class="evening-groups">${groups}</div>
       </div>
       <div data-evening-text hidden>
@@ -67,6 +69,7 @@ export function eveningDialog({lang,base,revision}) {
     </section>
     <section id="evening-shelf-page" role="tabpanel" aria-labelledby="evening-shelf-tab" hidden>
       <h3>${t('桌上留下的东西','Left on the desk')}</h3><p data-evening-empty></p><ul class="evening-shelf" data-evening-shelf></ul>
+      <p><a href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>
       <h3>${t('我的校园片段','My own campus memories')}</h3>
       <p class="evening-note-hint">${t('写一小段自己的回忆，保存在这个浏览器。','Jot down a memory of your own in this browser.')}</p>
       <form class="evening-note-form" data-evening-form>
@@ -86,6 +89,10 @@ export function eveningDialog({lang,base,revision}) {
         </fieldset>
         <div><button type="submit" class="evening-ink" data-evening-save disabled>${t('记下','Save note')}</button><button type="button" data-evening-copy hidden>${t('复制草稿','Copy draft')}</button><span role="status" data-evening-saved></span></div>
       </form>
+    </section>
+    <section id="evening-album-page" role="tabpanel" aria-labelledby="evening-album-tab" hidden>
+      <h3>${t('选进这一册','Choose your pages')}</h3><div data-book-entries></div>
+      <div data-book-pages></div><button type="button" class="evening-ink" data-book-export>${t('下载我的手册','Download my book')}</button>
     </section>
   </dialog>`;
 }

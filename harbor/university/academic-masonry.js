@@ -8,7 +8,7 @@ function brickMaterial(red) {
   if (bricks.has(red)) return bricks.get(red);
   const width=256, height=128, pixels=new Uint8Array(width*height*4);
   const brick=red ? [166,85,60] : [189,119,90];
-  const joint=red ? [174,132,100] : [195,154,120];
+  const joint=red ? [182,145,117] : [197,160,130];
   for (let y=0;y<height;y++) {
     const row=y>>4, v=y%16;
     for (let x=0;x<width;x++) {
@@ -16,7 +16,8 @@ function brickMaterial(red) {
       const edge=Math.min(u,63-u,v,15-v);
       const tint=((col*19+row*37+col*row*5)%23-11)*.65;
       const fleck=(((x*17+y*71)^(x*y))%13-6)*.40;
-      const light=(v===1 ? -7 : v===14 ? 4 : 0)+fleck;
+      const firing=2.8*Math.sin(u*.12+row*1.7)+2.1*Math.sin(u*.26+v*.43+col*3);
+      const light=(v===1 ? -14 : v===14 ? 7 : 0)+fleck+firing;
       const i=(y*width+x)*4;
       for (let k=0;k<3;k++) {
         const clay=brick[k]+tint+light;

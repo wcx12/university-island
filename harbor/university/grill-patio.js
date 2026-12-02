@@ -17,7 +17,7 @@ function guestFloor(x,z) {
 }
 
 function part(parent, shape, color, x, y, z, sx, sy, sz) {
-  if (!colors.has(color)) colors.set(color, new THREE.MeshStandardMaterial({color, roughness:.86, flatShading:true}));
+  if (!colors.has(color)) colors.set(color, new THREE.MeshStandardMaterial({color, roughness:color===steel ? .30 : .86, metalness:color===steel ? .68 : 0, flatShading:true}));
   const m = new THREE.Mesh(shape, colors.get(color));
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);

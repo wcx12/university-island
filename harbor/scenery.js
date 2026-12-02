@@ -9,7 +9,7 @@ const palette = {
 
 // Each ridge is a small triangle mesh. This also supplies the surface height at
 // which to plant the timberline so that trees follow the actual rock faces.
-function ridge(root, hill, index, random) {
+function ridge(root, hill, index, random, dressRock) {
   const { x, z, rx, rz, h } = hill;
   const sides = 12;
   const rotation = random() * .5;
@@ -56,6 +56,7 @@ function ridge(root, hill, index, random) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1}));
+  dressRock?.(mesh);
   mesh.castShadow=mesh.receiveShadow=true; root.add(mesh);
   return (px,pz) => {
     for(const [a,b,c] of faces) {
@@ -101,7 +102,7 @@ export function addScenery(kit) {
     if(y<.1) block(x,z,h*.13,h*.13);
   }
   for(const [i,hill] of hills.entries()) {
-    const surface=ridge(root,hill,i,random);
+    const surface=ridge(root,hill,i,random,kit.dressRock);
     for(let j=0; j<Math.min(17,Math.ceil((hill.rx+hill.rz)/1.8)); j++) {
       const a=random()*2*Math.PI, r=.27+random()*.53;
       const x=hill.x+Math.cos(a)*r*hill.rx, z=hill.z+Math.sin(a)*r*hill.rz;

@@ -9,7 +9,7 @@ function waterColour(shore, island, bounds) {
     const [nx,nz]=ring[(i+1)%ring.length], dx=nx-x, dz=nz-z;
     segments.push({x,z,dx,dz,reciprocal:1/(dx*dx+dz*dz)});
   });
-  const shallow=[169,187,145], middle=[94,155,139], deep=[54,123,115];
+  const shallow=[188,194,136], middle=[66,155,140], deep=[27,92,98];
   for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
     const x=bounds.x+(i+.5)*bounds.w/width, z=bounds.z+(j+.5)*bounds.h/height;
     let d2=Infinity;
@@ -71,7 +71,10 @@ export function addLakeWater(kit,{shoreline,island}) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.22,.19),clamp(roof*.31+dock*.20+canopy*.34,0.,.52));
         float breeze=smoothstep(.09,.90,sin(p.x*1.27+p.y*.29+sin(p.y*.64))*.55+crossWave*.32+cos(p.x*.37-p.y*.57)*.26);
         float glint=smoothstep(.79,1.,swell)*breeze*fade;
-        diffuseColor.rgb+=vec3(.067,.083,.072)*glint+vec3(.004,.007,.006)*swell*fade;
+        float crossing=sin(p.x*5.4+p.y*3.3+lakeTime*.67+swell*.7);
+        float caustic=pow(max(0.,1.-abs(crossing+crossWave)*.92),8.)*fade;
+        float shelf=clamp((diffuseColor.g-diffuseColor.b)*8.,0.,1.);
+        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+vec3(.085,.11,.097)*glint+vec3(.004,.007,.006)*swell*fade;
       `);
   };
   // Keep the one animated surface outside the static merger. Merging would

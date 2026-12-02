@@ -40,11 +40,15 @@ function shelter({group,box,beam,obstacles}, x, z) {
   for (const side of [-1,1]) {
     const panel=box(house,side*.77,2.145,0,1.83,.13,2.68,'#8a594d');
     panel.rotation.z=-side*pitch;
-    // Overlapping clay courses and a separate ridge cast shadows across the eaves.
+    // The courses have staggered tile seams and a separate raised ridge.
     for (let k=0;k<4;k++) {
       const mid=(k+.50)/4;
       const course=box(house,side*run*mid,2.66-mid*rise,0,.49,.077,2.70,k%2?tile:'#ae705a');
       course.rotation.z=-side*pitch;
+      for(let j=0;j<6;j++) {
+        const seam=box(house,side*run*mid,2.700-mid*rise,-1.16+j*.42+(k%2)*.16,.445,.014,.022,'#935d49');
+        seam.rotation.z=-side*pitch;
+      }
     }
     box(house,side*1.50,1.76,0,.11,.13,2.66,dark);
   }
@@ -79,7 +83,7 @@ function alpaca(kit, animatedRoot, x, z) {
     // A lock stays part of the same skin all the way around the animal.
     for(let i=1;i<rows.length;i++) {
       const a=rows[i-1],b=rows[i], length=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
-      const pieces=wool>=.7 ? Math.max(1,Math.ceil(length/.076)) : 1;
+      const pieces=wool>=.7 ? Math.max(1,Math.ceil(length/.057)) : 1;
       for (let j=1;j<=pieces;j++) sections.push(b.map((v,k)=>THREE.MathUtils.lerp(a[k],v,j/pieces)));
     }
     const base=new THREE.Color(paint.base),shadow=new THREE.Color(paint.shadow);
@@ -92,11 +96,11 @@ function alpaca(kit, animatedRoot, x, z) {
         const locks=.5+.5*Math.cos(coord*29+Math.cos(angle*7+waviness)*1.7+angle*.6);
         const fibre=(.77*Math.cos(7*angle+coord*5.4)+.23*Math.cos(11*angle-coord*6))*Math.sin(v*Math.PI);
         const crease=locks*locks*locks;
-        const r=1+wool*(.053*fibre-.048*crease);
+        const r=1+wool*(.051*fibre-.055*crease);
         if(axis==='x') positions.push(x,y+ra*u*r,z+rb*w*r);
         else positions.push(x+ra*u*r,y,z+rb*w*r);
         const underside=axis==='x'?(1-u)*.5:.48*(1-v);
-        baseColor.copy(base).lerp(shadow,THREE.MathUtils.clamp(.055+.42*underside+wool*(.48*crease-.22*fibre),0,1));
+        baseColor.copy(base).lerp(shadow,THREE.MathUtils.clamp(.055+.42*underside+wool*(.57*crease-.19*fibre),0,1));
         colors.push(baseColor.r,baseColor.g,baseColor.b);
         if(i===0) continue;
         const a=(i-1)*n+k,b=(i-1)*n+(k+1)%n,c=a+n,d=b+n;

@@ -1,12 +1,14 @@
 import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 
+import {campusReflection} from './campus-reflection.js';
+
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
-export const sunOffset=new Vector3(-108,140,78);
+export const sunOffset=new Vector3(-131,112,76);
 export const eveningSunOffset=new Vector3(-158,66,54);
 export const nightMoonOffset=new Vector3(-128,97,-69);
 export const dawnSunOffset=new Vector3(135,40,-118);
 const blueHourOffset=new Vector3(-165,36,58);
-const daylight={direction:sunOffset,sun:0xffead1,power:2.28,sky:0xe5f1fa,ground:0xdbc5ab,fill:1.60};
+const daylight={direction:sunOffset,sun:0xffe1b7,power:2.46,sky:0xcaddf5,ground:0xb2a995,fill:1.18};
 const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
 const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
 const night={direction:nightMoonOffset,sun:0xadc8ee,power:.23,sky:0x899ec3,ground:0x535b71,fill:.36};
@@ -21,6 +23,7 @@ export function hillsideLightMode(scene,evening=false) {
 }
 
 export function createCampusDaylight(scene) {
+  scene.environment=campusReflection();
   const fill=new HemisphereLight(0xe5f1fa,0xdbc5ab,1.60);
   const sun=new DirectionalLight(0xffead1,2.28);
   sun.position.copy(sunOffset);
@@ -47,6 +50,7 @@ export function createCampusDaylight(scene) {
       sinElevation=direction.y/direction.length();
       // Amber west light on brick and leaves, with enough blue skylight for
       // the shaded doorways, blackboard and the road east of the campus gate.
+      scene.environmentIntensity=light===daylight ? .30 : light===sunset ? .21 : light===dawn ? .15 : light===blueHour ? .075 : .018;
       sun.color.setHex(light.sun);
       sun.intensity=light.power;
       fill.color.setHex(light.sky);

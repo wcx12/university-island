@@ -1,5 +1,7 @@
 import {homeMementos} from './evening-home-items.js';
 
+import {cleanAlbum,updateAlbum} from './memory-book-data.js';
+
 const storageKey = 'university-island.after-class.v1';
 const notePrefix = storageKey + '.note.';
 const items = ['sketch', 'annotated', 'ticket', 'leaf', 'key'];
@@ -40,6 +42,7 @@ function clean(value) {
   state.notes = Object.freeze(Object.fromEntries(noteFields.map(key => [
     key, typeof value?.notes?.[key] === 'string' ? value.notes[key].slice(0,240) : '',
   ])));
+  state.album=cleanAlbum(value?.album);
   return Object.freeze(state);
 }
 
@@ -115,8 +118,9 @@ export function createEveningState(host = window) {
       return change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}}));
     },
     saveNote,
+    remember:(id,action='find',record)=>change(s=>({...s,album:updateAlbum(s.album,id,action,record)})),
     start:() => change(s => s.active ? s : {
-      active:true, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
+      active:true, album:s.album, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
     }),
     finish:item => change(s => !s.active || !homeMementos(s).includes(item) ? s : {
       ...s, active:false, deskItem:item, deskPath:item==='annotated' ? s.draftPath : s.deskPath, shelf:[...s.shelf,item],

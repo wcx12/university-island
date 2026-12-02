@@ -66,7 +66,7 @@ function mesh(group,geometry,material,x,y,z) {
 
 export function streetFinishes() {
   const masonry=new THREE.MeshStandardMaterial({map:tile(brick),roughness:.96});
-  const glazingMaterial=new THREE.MeshStandardMaterial({map:tile(glazing),roughness:.48});
+  const glazingMaterial=new THREE.MeshStandardMaterial({map:tile(glazing),roughness:.32,metalness:.14});
   const roofTexture=tile(slate), roofColors=new Map();
   function panel(low,high) {
     const geometry=new THREE.PlaneGeometry(1,1), uv=geometry.attributes.uv;

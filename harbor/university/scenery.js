@@ -1,10 +1,14 @@
 import * as THREE from 'three';
+import {buildCampusWalks,nearQuadWalk} from './campus-walks.js';
+import { addAutumnCampus } from './autumn-campus.js';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, nearResidenceSite, residenceSite, routes } from './geography.js';
 import { residencePlatformOutline } from './hillside-terrace-plan.js';
 import { addNorthLake } from './lake.js';
 import { elevenPlacesReserve } from './eleven-places.js';
 import { createCampusTrees } from './campus-trees.js';
+import { dressRock } from './rock-strata.js';
+import { campusBorders } from './perennial-borders.js';
 import { streetFinishes } from './street-art.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
@@ -103,7 +107,7 @@ export function addScenery(kit) {
   // The common coastal renderer makes the actual ridge surfaces and places
   // their timberline at the surface height. The surrounding landscape is ours.
   const trees=createCampusTrees(root.parent);
-  const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add });
+  const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add, dressRock });
   const occupied = [];
   const roofGeometry = pitchedRoof();
   const roofMaterials = new Map();
@@ -112,10 +116,12 @@ export function addScenery(kit) {
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
+    return !nearQuadWalk(x,z,r) && !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
+  buildCampusWalks(kit,occupy);
+  const animateLeaves=addAutumnCampus(kit,occupy);
   function block(x,z,wx,wz) { obstacles.push({ x, z, halfX: wx/2, halfZ: wz/2 }); }
   function pitch(parent,x,y,z,halfW,h,d,color) {
     if (!roofMaterials.has(color)) {
@@ -228,6 +234,21 @@ export function addScenery(kit) {
         finishes.window(v,side*(width*.5+.060),y,-depth*.16,.50,.65,side*Math.PI/2);
       }
     }
+    // The rear elevation faces the larger roads. Recessed landing windows,
+    // a service door and a rainwater head make that approach readable too.
+    const rear=group(v);rear.rotation.y=Math.PI;
+    box(rear,-width*.24,1.16,edge+.023,.76,1.82,.065,'#776d5d');
+    box(rear,-width*.24,2.11,edge+.115,1.02,.10,.26,colors.chalk);
+    for(let k=0;k<levels;k++) {
+      const y=1.38+floors*k;
+      for(const f of (k===0?[.24]:[-.24,.24])) {
+        box(rear,width*f,y,edge+.017,.75,.86,.08,'#d0ba9b');
+        finishes.window(rear,width*f,y,edge+.069,.59,.70);
+        box(rear,width*f,y-.45,edge+.074,.84,.074,.19,'#b09777');
+      }
+    }
+    box(rear,width*.45,h*.5+.24,edge+.055,.055,h,.061,'#807e6f');
+    box(rear,width*.45,h+.17,edge+.06,.16,.14,.14,'#8a8879');
     box(v,-width*.46,h*.5+.23,edge+.08,.065,h,.07,'#807f6e');
     box(v,-width*.46,.31,edge+.13,.095,.13,.18,'#687268');
     block(x,z,Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth,
@@ -524,9 +545,11 @@ export function addScenery(kit) {
       }
     }
   }
+  campusBorders(kit,vacant);
   trees.finish();
   const animateLake = addNorthLake(kit, inscription);
   return elapsed => {
+    animateLeaves(elapsed);
     animateHills(elapsed);
     animateLake(elapsed);
   };

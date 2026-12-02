@@ -1,3 +1,4 @@
+import {comparison} from './memory-book-data.js';
 import {createRecommendationDesk} from './evening-library-art.js';
 import {libraryQuery,libraryWords,rankSamplePapers,sampleReaders} from './recommendation-study.js';
 
@@ -14,7 +15,7 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
   const desk=createRecommendationDesk(scene,x,z,ground,t);
   const view={x,y:ground+1.27,z:z+.18,width:4.6,height:3.3};
   const spot={id:'library-recommend',site:'library',title:t('Paper recommendation desk','论文推荐实验桌'),
-    x,z:z+1.52,radius:1.6,pinX:x,pinY:ground+2.18,pinZ:z,mesh:desk.mesh};
+    x:x-1.08,z:z+1.52,radius:1.6,pinX:x,pinY:ground+2.18,pinZ:z,mesh:desk.mesh};
   const topicLabel=t('Subject match','按主题'),interestLabel=t('Reader interest','按读者兴趣');
   let phase='idle',reader=sampleReaders[0],rule='topic',selected='',compared=false;
   let rows=rankSamplePapers(reader,rule),sites=[];
@@ -22,7 +23,7 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
   function refresh() {
     rows=rankSamplePapers(reader,rule);
     desk.show({rows:rows.map(({paper,score})=>({id:paper.id,title:t(...paper.title),score})),
-      rule:rule==='topic'?topicLabel:interestLabel,reader:t(...reader.name),selected});
+      rule:rule==='topic'?topicLabel:interestLabel,reader:t(...reader.name),selected,memory:phase==='memory'});
     let options;
     if (phase==='idle') {
       options={label:t('Draw a reader card','抽一张读者卡'),
@@ -30,7 +31,7 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
         act:pickReader,choices:[{id:'library-project',label:t('Chenxu’s lab project','晨旭的实验室项目'),act:showMemory}]};
     } else if (phase==='memory') {
       options={label:t('Try the example','试一把示例'),hint:library[lang].intro,act:pickReader,
-        meta:t('Chenxu’s recollection','晨旭自述')};
+        meta:t('Chenxu’s recollection','晨旭自述'),choices:[{id:'library-open-book',label:t('Open my island book','翻开我的离岛手册'),act(){location.hash='island-album';}}]};
     } else if (phase==='reader') {
       options={label:t('Deal by subject','按主题排出三篇'),act:deal,
         meta:t('Fictional reader and papers','模拟读者与篇目'),
@@ -64,13 +65,16 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
   function swapRule() {rule=rule==='topic'?'interest':'topic';selected='';compared=true;phase='board';refresh();}
   function deliver(id) {selected=id;phase='feedback';refresh();}
   function finish() {
+    evening.remember('lab-'+reader.id,'keep',comparison(reader.id,selected));
     if(evening.get().active) evening.set({experiment:reader.id});
     phase='memory';selected='';refresh();
+    return t('Both rankings and your choice are in your island book.','两份榜单和你选的论文已夹进「离岛手册」。');
   }
   refresh();
   return {
     interactions:()=>sites,
     update(elapsed,dt,player) {
+      if(!player.paused)desk.update(dt,player.reduced);
       if(phase!=='idle' && (!player.active || player.mode!=='walk' || Math.hypot(player.x-spot.x,player.z-spot.z)>spot.radius+.25)) {
         phase='idle';selected='';rule='topic';compared=false;refresh();
       }
