@@ -136,7 +136,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       if(bedroom.isResting && stage?.dataset.cameraView==='first') return false;
       return visibleHousePin(level,eye.x-home.x,eye.z-home.z,(site.pinX??site.x)-home.x,(site.pinZ??site.z)-home.z);
     },
-    update(elapsed,dt,player,atDoor) {
+    update(elapsed,dt,player) {
       const lightMode=hillsideLightMode(scene,evening.get().active);
       lamplight.update(lightMode,main.userData.isSocialLightOn('pendants'),main.userData.isSocialLightOn('hearth'),
         upper.userData.bedroomCurtainAperture?.()??1);
@@ -146,7 +146,7 @@ export function createHillsideTour({scene,world,home,lang,traveler,activities,ev
       }
       near=Boolean(walking && insideHillsideLot(x,z) && (level!=='main' || evening.get().door));
       poolSky.update(near);
-      const cut=near && (level!=='main' || insideHome(x,z) || atDoor || terraceStops.some(s=>Math.hypot(x-s.x,z-s.z)<3));
+      const cut=near && (level!=='main' || insideHome(x,z) || terraceStops.some(s=>Math.hypot(x-s.x,z-s.z)<3));
       drawFurniture=furnitureInView(player);
       lighting.update(drawFurniture,lightMode);
       paint(cut,stage?.dataset.cameraView==='first',player.active?level:'main');

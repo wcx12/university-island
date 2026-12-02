@@ -57,7 +57,7 @@ function assertChairFits(traveler, home) {
   });
 }
 
-function assertArrivalSightlines(scene,home) {
+function assertArrivalSightlines(scene,home,view) {
   const at=(x,y,z)=>new Vector3(home.x+x,y,home.z+z);
   const camera=new PerspectiveCamera();
   camera.position.copy(at(1.22,1.80,-3.39));
@@ -83,6 +83,16 @@ function assertArrivalSightlines(scene,home) {
   }
   const canopy=firstHit(at(-5.8,1.55,4.25),at(-5.8,6,4.25));
   assert.ok(canopy && canopy.point.y>3 && canopy.point.y<5,'the car arrives under the entrance canopy');
+  const cameraPosition=new Vector3(view.x,view.y,view.z).add(view.cameraOffset);
+  const towardsCamera=view.cameraOffset.clone().normalize();
+  for(const [x,z] of [[-5.8,2.77],[-4.1,2.45],[-2.42,2.13]]) {
+    for(const y of [.36,2.15]) {
+      const bodyPoint=at(x,y,z);
+      const distance=cameraPosition.clone().sub(bodyPoint).dot(towardsCamera);
+      const from=bodyPoint.clone().addScaledVector(towardsCamera,distance);
+      assert.equal(firstHit(from,bodyPoint,.04),undefined,'the entrance camera sees the walker under the canopy');
+    }
+  }
   assert.equal(firstHit(camera.position,at(4.4,5.3,-7.35),1.5),undefined,'the gallery opens a sightline to the tree crown');
   assert.equal(firstHit(at(3.65,1.8,-5.25),at(3.65,11,-5.25)),undefined,'the tree court stays open through both storeys');
   const atriumCeiling=firstHit(at(-.72,1.8,-2.20),at(-.72,10,-2.20));
@@ -202,7 +212,7 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   assert.equal(traveler.canWalkAt(...threshold),true);
   assert.equal(traveler.canDriveAt(...threshold,Math.PI/2),false);
   assert.equal(traveler.canWalkAt(...leafAt(1.34)),false,'the folded leaf stays solid');
-  assert.equal(roof.visible,false,'the street observer can see the open threshold');
+  assert.equal(roof.visible,true,'unlocking from the street keeps the facade and canopy around the open door');
   arrive(...local(-2.42,1.30));
   choose('home-evening-door','close-front-door');
   assert.ok(state.get().door,'the door cannot close on the visitor in its sweep');
@@ -225,7 +235,7 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   stage.dataset.cameraView='first';
   arrive(...writing);
   assert.equal(roof.visible,true,'the first-person visitor looks up to an enclosed house');
-  assertArrivalSightlines(scene,home);
+  assertArrivalSightlines(scene,home,spot('home-evening-door').view);
   stage.dataset.cameraView='third';
   arrive(...writing);
   spot('home-evening-desk').act();

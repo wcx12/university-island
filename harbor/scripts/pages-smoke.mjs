@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const root = new URL(process.argv[2] || 'http://127.0.0.1:4173/university-island/');
+const campus = new URL('zh/', root).href;
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+
+async function check(name, test) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await test(page);
+    assert.deepEqual(errors, [], 'Uncaught errors in the player');
+    console.log('PASS', name);
+  } catch (error) {
+    console.error('FAIL', name, page.url(), errors);
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
+const places = ['home', 'center', 'teaching', 'library', 'studio', 'grill', 'fish', 'north-lake'];
+async function visitEveryPlace(page) {
+  assert.equal(await page.locator('.ticket[data-stop]').count(), places.length);
+  for (const id of places) {
+    const card = page.locator(`.ticket[data-stop="${id}"]`);
+    const name = await card.locator('b').innerText();
+    await card.click();
+    await page.waitForURL(url => url.hash === '#visit-' + id);
+    await page.locator('#panel[open]').waitFor();
+    assert.ok((await page.locator('#panel-title').innerText()).includes(name), id);
+    await page.locator('#close').click();
+    await page.locator('#panel').waitFor({ state: 'hidden' });
+    await page.waitForURL(url => !url.hash);
+  }
+}
+
+try {
+  await check('Eight 3D exhibits open and dismiss; sharing preserves the selected work', async page => {
+    await page.goto(campus);
+    await page.locator('#scene[data-ready=true]').waitFor();
+    await visitEveryPlace(page);
+    await page.locator('.ticket[data-stop=studio]').click();
+    await page.locator('[data-room-work=vpr]').click();
+    await page.waitForURL(url => url.hash === '#work-vpr');
+    await page.reload();
+    await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+  });
+
+  await check('Keyboard focus stays in play; planning a route preserves first person and walking', async page => {
+    await page.goto(campus + '#walk-campus');
+    await page.locator('.stage.driving').waitFor();
+    const controls = await page.locator('.stage button:visible').count();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let step = 0; step < controls + 3; step++) {
+        await page.keyboard.press(key);
+        assert.ok(await page.locator('.stage.driving :focus').count(), `Focus escaped while pressing ${key}`);
+      }
+    }
+    await page.locator('[data-toggle-first-person]').click();
+    await page.locator('[data-toggle-first-person][aria-pressed=true]').waitFor();
+    await page.locator('#overview').press('Space');
+    await page.locator('#island-destination').selectOption('grill');
+    await page.locator('.stage.driving[data-route-to=grill]').waitFor();
+    await page.locator('[data-toggle-first-person][aria-pressed=true]').waitFor();
+    await page.locator('[data-travel-mode=walk][aria-pressed=true]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.stage:not(.driving)').waitFor();
+    assert.ok(await page.locator(':focus:visible:not(body)').count(), 'Exit restores a visible entry control');
+  });
+
+  await check('A refused journal save keeps a draft and can be retried and reloaded', async page => {
+    await page.goto(campus + '#evening-journal');
+    await page.locator('[data-evening-tab=shelf]').click();
+    const note = '今天在图书馆门口等到了朋友。';
+    const field = page.locator('[data-evening-note]');
+    await field.fill(note);
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage) {
+          Storage.prototype.setItem = write;
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return write.call(this, key, value);
+      };
+    });
+    await page.locator('[data-evening-save]').click();
+    await page.locator('[data-evening-copy]').waitFor();
+    assert.match(await page.locator('[data-evening-saved]').innerText(), /失败/);
+    assert.equal(await field.inputValue(), note);
+    await page.locator('[data-evening-save]').click();
+    assert.equal(await page.locator('[data-evening-saved]').innerText(), '已保存');
+    await page.reload();
+    await page.locator('[data-evening-tab=shelf]').click();
+    assert.equal(await field.inputValue(), note);
+  });
+
+  await check('A failed 3D download offers retry and all eight readable places', async page => {
+    let interrupted = false;
+    await page.route(url => url.pathname.endsWith('/assets/harbor/university.js'), route => {
+      interrupted = true;
+      return route.abort('failed');
+    });
+    await page.goto(campus);
+    await page.locator('[data-campus-retry]:visible').first().waitFor();
+    assert.ok(interrupted, 'The built 3D entry was actually interrupted');
+    await visitEveryPlace(page);
+  });
+
+  await check('The illustrated guide opens a shared work without fetching the 3D scene', async page => {
+    const worldDownloads = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.endsWith('/assets/harbor/university.js')) worldDownloads.push(request.url());
+    });
+    await page.goto(campus + '?view=read#work-vpr');
+    await page.locator('.stage.static-mode').waitFor();
+    await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+    assert.deepEqual(worldDownloads, []);
+  });
+
+  await check('An interrupted bootstrap leaves the native place directory readable', async page => {
+    let interrupted = false;
+    await page.route(url => url.pathname.endsWith('/assets/harbor/campus-boot.js'), route => {
+      interrupted = true;
+      return route.abort('failed');
+    });
+    await page.goto(campus);
+    const stories = page.locator('.text-stops details[data-reading-place]');
+    assert.ok(interrupted, 'The built bootstrap was actually interrupted');
+    assert.equal(await stories.count(), places.length);
+    await stories.first().locator('summary').click();
+    await stories.first().locator('p').first().waitFor();
+  });
+} finally {
+  await browser.close();
+}

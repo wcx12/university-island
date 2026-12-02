@@ -1,18 +1,23 @@
+import { detailInCell, photoCrop } from './photo-landmarks.js';
+
 // The clues are views of the island's actual models. Keep each check anchored
 // to the forecourt in the stop data so a later road edit moves it with the site.
 const clues = [
   {
     id: 'library',
+    detail: ['a pale stone arched window', '浅色石拱窗'],
     en: 'Look through the pale stone arches in the brick wall. There are bookshelves and a yellow reading lamp behind the glass.',
     zh: '沿着红砖墙找一排浅色石拱窗。透过玻璃，能看见书架和一盏黄灯罩的台灯。',
   },
   {
     id: 'grill',
+    detail: ['the two-tone flame sign', '双色火焰招牌'],
     en: 'Look for a two-tone flame on a post. Two short chimneys rise from the roof beside it.',
     zh: '找找柱子顶上的双色火焰。它旁边的屋顶上，竖着两根短烟囱。',
   },
   {
     id: 'center',
+    detail: ['the green graph board', '画着六点图的绿黑板'],
     en: 'Six lettered points form a graph on a green chalkboard. Three people sit around the table beneath it.',
     zh: '绿黑板上，六个标了字母的点连成一幅图。板前的圆桌旁坐着三个人。',
   },
@@ -48,17 +53,12 @@ function print(src, alt, caption) {
 
 // Make a print from this driver's current view. Rendering immediately before
 // drawImage also works with WebGL's default preserveDrawingBuffer=false.
-function snapshot(captureView) {
-  const source = captureView();
-  const aspect = 1.5;
-  const width = Math.min(source.width, source.height * aspect);
-  const height = width / aspect;
-  const x = (source.width - width) / 2;
-  const y = Math.max(0, (source.height - height) * .43);
+function snapshot(source) {
+  const {x,y,w,h} = photoCrop(source.width,source.height);
   const canvas = document.createElement('canvas');
   canvas.width = 720;
   canvas.height = 480;
-  canvas.getContext('2d').drawImage(source, x, y, width, height, 0, 0, 720, 480);
+  canvas.getContext('2d').drawImage(source, x, y, w, h, 0, 0, 720, 480);
   return canvas.toDataURL('image/jpeg', .88);
 }
 
@@ -141,12 +141,42 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   }
 
   function check() {
-    const correct = distanceToStop(order[index]) <= 10;
-    let shot;
-    try { shot = snapshot(captureView); } catch { shot = null; }
-    attempt = { correct, shot };
+    const round = order[index];
+    const near = distanceToStop(round) <= 10;
+    try {
+      const {canvas, points} = captureView(near ? round.stop : null);
+      attempt = {near, points, shot:snapshot(canvas), selected:null, correct:false};
+    } catch {
+      attempt = {near, points:[], shot:null, selected:null, correct:false};
+    }
     render();
-    dialog.querySelector('.hunt-feedback')?.focus();
+    (dialog.querySelector('.hunt-cell') || dialog.querySelector('.hunt-feedback'))?.focus();
+  }
+
+  function markDetail(figure) {
+    const frame = node('div', 'hunt-marked-photo');
+    const grid = node('div', 'hunt-pick');
+    const rows = t(['Top','Middle','Bottom'], ['上','中','下']);
+    const cols = t(['left','centre','right'], ['左','中','右']);
+    grid.setAttribute('role','group');
+    grid.setAttribute('aria-label',t('Mark a square in your photo', '在现场照片上选择一格'));
+    const image = figure.querySelector('img');
+    image.before(frame);
+    frame.append(image,grid);
+    for (let cell = 0; cell < 9; cell++) {
+      const choice = button(String(cell+1), 'hunt-cell', () => {
+        attempt.selected = cell;
+        attempt.correct = detailInCell(attempt.points,cell);
+        render();
+        (attempt.correct ? dialog.querySelector('.hunt-feedback') : dialog.querySelector('[data-cell="'+cell+'"]'))?.focus();
+      });
+      choice.dataset.cell = String(cell);
+      const row = Math.floor(cell/3), col = cell % 3;
+      choice.setAttribute('aria-label',t(rows[row]+' '+cols[col]+' square',rows[row]+'排'+cols[col]+'格'));
+      if (attempt.selected === cell) choice.classList.add(attempt.correct ? 'matched' : 'missed');
+      choice.disabled = attempt.correct;
+      grid.append(choice);
+    }
   }
 
   function render() {
@@ -164,24 +194,34 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     images.append(print(url(round), description(round), t('Reference', '线索照片') + ' · ' + roundLabel()));
     if (attempt?.shot) {
       images.classList.add('hunt-pair');
-      images.append(print(attempt.shot, t('Photograph at your chosen location', '在你选的位置拍下的场景'), t('Your view at the scene', '你在现场拍的照片')));
+      const captured = print(attempt.shot, t('Photograph at your chosen location', '在你选的位置拍下的场景'), t('Your view at the scene', '你在现场拍的照片'));
+      if (attempt.points.length) markDetail(captured);
+      images.append(captured);
     }
     sheet.append(images);
 
     const actions = node('div', 'hunt-actions');
     if (!playing) {
       sheet.append(node('p', 'hunt-instruction', t(
-        'Three views from the island. Find the building in each photo, reach the road in front, then open the photo and take a matching shot. The angle will be different.',
-        '三张照片，三个岛上的地点。认出照片里的建筑，走到建筑门前的路上，再打开线索拍照对照。拍摄角度会不一样。'
+        'Visit three places. At each one, photograph the building and mark the same detail in your own view. TF-VPR studies place recognition across views; this game checks the island map and the detail you mark.',
+        '三张线索照片，三个地点。到现场后拍下建筑，在你的照片里指出线索中的同一处细节。TF-VPR 研究怎样跨视角识别地点；游戏按岛上位置和你指出的细节判定。'
       )));
       actions.append(button(t('Take the photo and set off', '带着照片出发'), 'hunt-primary', drive));
     } else {
       if (attempt) {
-        const result = won
-          ? t('Found it! ', '找到了！') + round.stop[lang].name
-          : t('Try another spot. Compare the building’s shape and roofline.', '这里和线索的位置还没对上。看看建筑的轮廓和屋顶，再换个地方。');
-        const feedback = node('p', 'hunt-feedback' + (won ? ' success' : ''), result);
+        const detail = t(...round.detail);
+        let result;
+        if (!attempt.shot) result = t('The camera could not capture this frame. Return to the map and try again.', '这次没有拍成照片。回到地图重新拍一张。');
+        else if (!attempt.near) result = t('Try another spot. Compare the building’s shape and roofline.', '这里和线索的位置还没对上。看看建筑的轮廓和屋顶，再换个地方。');
+        else if (!attempt.points.length) result = t('Right place. Bring '+detail+' into view and retake the photo. In first person, drag or use I/J/K/L to look around.', '地点找对了。请让'+detail+'清楚入镜再拍。第一人称可以拖动画面或用 I/J/K/L 环顾。');
+        else if (won) result = t('Matched! Both views show '+detail+' at ', '认出来了！两个视角里都有'+detail+'。这里是') + round.stop[lang].name;
+        else if (attempt.selected !== null) result = t('Look again for '+detail+'. Try another square in your photo.', '再对照一下线索里的'+detail+'，在现场照片上试试另一格。');
+        else result = t('Right place. Find '+detail+' in the reference, then mark a square containing it in your photo.', '地点找对了。看看线索里的'+detail+'，再到现场照片上点出它所在的一格。');
+        const feedback = node('p', 'hunt-feedback' + (won || (attempt.points.length && attempt.selected === null) ? ' success' : ''), result);
         feedback.tabIndex = -1;
+        feedback.id = 'hunt-feedback';
+        feedback.setAttribute('role','status');
+        images.querySelector('.hunt-pick')?.setAttribute('aria-describedby',feedback.id);
         sheet.append(feedback);
       }
       if (won) {
@@ -206,7 +246,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
         sheet.append(details);
         const searching = stage.classList.contains('driving');
         if (attempt || !searching || departing) {
-          actions.append(button(t('Continue the search', '继续寻找'), 'hunt-primary', () => {
+          actions.append(button(attempt?.near ? t('Retake photo','重新取景') : t('Continue the search', '继续寻找'), 'hunt-primary', () => {
             clearRound(); drive();
           }));
         } else {

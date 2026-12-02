@@ -1,4 +1,4 @@
-import { northLake, residenceSite } from './geography.js';
+import { northLakeStop, residenceSite } from './sites.js';
 
 const github = 'https://github.com/';
 const coursework = github + 'wcx12/BIT-The-mathematical-foundation-of-big-Data';
@@ -286,7 +286,7 @@ const places = [
     },
   },
   {
-    id: 'north-lake', district: 'campus', ...northLake.stop, y: 3.15, apron: false,
+    id: 'north-lake', district: 'campus', ...northLakeStop, y: 3.15, apron: false,
     parkedView: { x: 36, z: -72, minWidth: 32, height: 25 },
     zh: {
       name: '北湖', short: '北湖', category: '良乡校区',

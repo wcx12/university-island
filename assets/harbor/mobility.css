@@ -62,3 +62,45 @@
 @media (min-width:701px) and (max-width:1200px) and (pointer:fine) {
   .university .stage.driving .drive-guide { bottom:58px }
 }
+.map-touch-toggle, .university .scene-tools .tools-toggle { display: none }
+@media (any-pointer:coarse), (max-width:700px) {
+  .university .stage:not(.driving,.static-mode,.touch-panning) .scene { touch-action: pan-y pinch-zoom }
+  .university .stage:not(.driving) .map-tag { display: none }
+  .university .stage:not(.driving,.static-mode):has(.scene[data-ready]) .map-touch-toggle,
+  .university .stage:has(.scene[data-ready]) .scene-tools .tools-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: auto; min-height: 36px; height: auto; padding: 6px 9px; gap: 6px;
+    border: 1px solid #718676; border-radius: 5px; background: #faf8ed; color: #254738;
+    font: 650 12px/1.25 var(--sans); cursor: pointer;
+  }
+  .map-touch-toggle { position: absolute; z-index: 2; bottom: 9px; left: 9px }
+  .map-touch-toggle[aria-pressed=true] { box-shadow: inset 0 -3px #386c53 }
+  .university .scene-tools .tools-toggle::after {
+    content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .university .scene-tools.tools-open .tools-toggle::after { transform: translateY(2px) rotate(225deg) }
+  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#audio,#reset) { display: none }
+  .university .stage:not(.driving) .scene-tools.tools-open { max-width: calc(100% - 109px) }
+  .university .stage.driving[data-travel-mode=walk] #speed { display: none }
+}
+@media (max-width:700px) {
+  .university .stage:not(.driving,.static-mode) { height: clamp(320px,50svh,510px) }
+  .university .stage:not(.driving,.static-mode) :is(.pin[data-stop-id="home"],.pin[data-stop-id="teaching"],.pin[data-stop-id="north-lake"]) {
+    min-height: 24px; padding-inline: 5px;
+  }
+  .university .stage:not(.driving) :is([data-stop-id="home"],[data-stop-id="teaching"],[data-stop-id="north-lake"]) .pin-text {
+    display: block; border: 0; padding: 0; font-size: 11px;
+  }
+  .university .stage:not(.driving) :is([data-stop-id="home"],[data-stop-id="teaching"],[data-stop-id="north-lake"]) .pin-number { display: none }
+  .university .stage:not(.driving) .pin[data-stop-id="north-lake"] { transform: translate(-50%, 5px) }
+  .university .stage:not(.driving) .pin[data-stop-id="north-lake"]::after { top: auto; bottom: 100%; height: 5px }
+  .university .stage:not(.driving) .pin[data-stop-id="home"] { transform: translate(-50%, calc(-100% - 9px)) }
+  .university .stage:not(.driving) .pin[data-stop-id="home"]::after { height: 14px }
+  html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="teaching"] { transform: translate(-20%, -100%) }
+  html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="teaching"]::after { left: 20% }
+}
+@media (max-width:375px) {
+  html[lang="zh-CN"] .university .intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center }
+  .university .district-nav .map-edition { display: none }
+}

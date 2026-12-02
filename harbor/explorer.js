@@ -4,6 +4,7 @@ export function createExplorer(stage, { isDriving, getFrame, onFit, onChange, bo
   const surface = stage.querySelector('.scene');
   const closer = stage.querySelector('#zoom-in');
   const farther = stage.querySelector('#zoom-out');
+  const touchPan = stage.querySelector('.map-touch-toggle');
   const pointers = new Map();
   const view = { x: 0, z: 0, zoom: 1 };
   const minZoom = .8;
@@ -56,9 +57,21 @@ export function createExplorer(stage, { isDriving, getFrame, onFit, onChange, bo
     }
     pointers.clear();
     stage.classList.remove('panning');
+    if (touchPan && stage.classList.contains('touch-panning')) setTouchPan(false);
   }
+  function setTouchPan(active) {
+    stage.classList.toggle('touch-panning', active);
+    touchPan.setAttribute('aria-pressed', String(active));
+    touchPan.textContent = active ? touchPan.dataset.scrollLabel : touchPan.dataset.panLabel;
+  }
+  touchPan?.addEventListener('click', () => {
+    const activate = touchPan.getAttribute('aria-pressed') !== 'true';
+    resetInput();
+    setTouchPan(activate);
+  });
   surface.addEventListener('pointerdown', e => {
     if (isDriving() || e.button !== 0 || pointers.size >= 2) return;
+    if (e.pointerType === 'touch' && touchPan && !stage.classList.contains('touch-panning')) return;
     surface.focus({ preventScroll: true });
     pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
     surface.setPointerCapture(e.pointerId);

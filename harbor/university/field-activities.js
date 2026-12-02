@@ -140,8 +140,8 @@ export function createFieldActivities(ctx) {
     if (!site) { signature=''; return; }
     const walk=traveler.mode==='walk', reached=inReach(site);
     const available=reached ? (site.choices || []).filter(c=>c.act!==site.act || c.mesh) : [];
-    const primary = !walk ? site.dismountLabel || t('Explore on foot','下车步行') : !reached ? t('Walk here','走到这里') : site.act ? site.label : '';
-    const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
+    const primary = !walk ? site.dismountLabel || t('Explore on foot','下车步行') : !reached ? site.approachLabel || t('Walk here','走到这里') : site.act ? site.label : '';
+    const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : site.dismountHint || t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
     const details=JSON.stringify([site.id,site.title,site.meta,site.fieldUI,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
     if (details===signature) return;
     signature=details;
@@ -295,7 +295,10 @@ export function createFieldActivities(ctx) {
       active=true;
       if (lastScan<0 || elapsed-lastScan>.09) { refresh(); lastScan=elapsed; }
     },
-    get view() { return active && nearby && showingField(nearby) && inReach(nearby) ? nearby.view : null; },
+    get view() {
+      if (!active || !nearby || !showingField(nearby)) return null;
+      return inReach(nearby) ? nearby.view : nearby.approachView?.();
+    },
     covers(stop) { return active && nearby && Math.hypot(stop.x-nearby.x,stop.z-nearby.z)<14; },
     act:()=>press(), project, hide,
     dispose() {

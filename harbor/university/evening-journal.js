@@ -10,6 +10,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const walkHost=$('[data-evening-walk]'), shelf=$('[data-evening-shelf]');
   const textarea=$('[data-evening-note]'), noteKey=$('[data-evening-note-key]');
   const saved=$('[data-evening-saved]'), form=$('[data-evening-form]');
+  const saveButton=$('[data-evening-save]'), copyButton=$('[data-evening-copy]');
   const tabs=Array.from(dialog.querySelectorAll('[data-evening-tab]'));
   const destinations=new Map(eveningDestinations.flatMap(({sites})=>sites.map(s=>[s[0],s])));
   const destinationButtons=Array.from(dialog.querySelectorAll('[data-evening-dest]'));
@@ -26,8 +27,16 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     if(!archive.hidden) loadNote();
   }
   function loadNote() {
-    textarea.value=noteDrafts.get(noteKey.value)??evening.get().notes?.[noteKey.value]??'';
-    saved.textContent='';
+    textarea.value=noteDrafts.get(noteKey.value)?.value??evening.get().notes?.[noteKey.value]??'';
+    showNoteStatus();
+  }
+  function showNoteStatus(message) {
+    const failed=noteDrafts.get(noteKey.value)?.failed;
+    saveButton.textContent=failed?t('重试保存','Retry save'):t('记下','Save note');
+    copyButton.hidden=!failed || !textarea.value;
+    saved.textContent=message??(failed
+      ? t('保存失败。这次修改仅保留在当前页面，刷新前可重试或复制。','Could not save. This edit is only on this page. Retry or copy it before reloading.')
+      : '');
   }
   function routeHint(id,state,original) {
     if(id==='teaching' && state.draft!=='none') return t('草稿已放进口袋','Sketch in your pocket');
@@ -142,12 +151,36 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     selectTab(next.dataset.eveningTab); next.focus();
   });
   noteKey.addEventListener('change',loadNote);
-  textarea.addEventListener('input',()=>{noteDrafts.set(noteKey.value,textarea.value);saved.textContent='';});
+  textarea.addEventListener('input',()=>{
+    const key=noteKey.value;
+    noteDrafts.set(key,{value:textarea.value,failed:noteDrafts.get(key)?.failed});
+    showNoteStatus();
+  });
   form.addEventListener('submit',event=>{
     event.preventDefault();
-    const value=textarea.value.trim(); textarea.value=value;
-    evening.set({notes:{[noteKey.value]:value}});
-    noteDrafts.delete(noteKey.value); saved.textContent=t('已保存','Saved');
+    const key=noteKey.value, value=textarea.value.trim();
+    if (evening.saveNote(key,value)) {
+      textarea.value=value;
+      noteDrafts.delete(key);
+      showNoteStatus(t('已保存','Saved'));
+    } else {
+      noteDrafts.set(key,{value:textarea.value,failed:true});
+      showNoteStatus();
+    }
+  });
+  copyButton.addEventListener('click',async()=>{
+    const key=noteKey.value, draft=noteDrafts.get(key);
+    if (!draft) return;
+    const stillEditing=()=>dialog.open && !archive.hidden && noteKey.value===key && noteDrafts.get(key)===draft;
+    try {
+      await navigator.clipboard.writeText(draft.value);
+      if (stillEditing()) showNoteStatus(t('草稿已复制。','Draft copied.'));
+    } catch {
+      if (!stillEditing()) return;
+      textarea.focus();
+      textarea.select();
+      showNoteStatus(t('已选中草稿，请使用设备的复制命令。','Draft selected. Use your device’s Copy command.'));
+    }
   });
   return {open,close,isOpen:()=>dialog.open,dispose(){unsubscribe?.();textWalk.dispose?.();close();}};
 }

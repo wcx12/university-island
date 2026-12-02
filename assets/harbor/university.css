@@ -180,6 +180,22 @@ html[lang="en"] .university .intro h1 em { font-style: normal; letter-spacing: 0
 .university .panel-head svg { width: 16px; height: 16px }
 .text-stops details { padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.6 }
 .text-stops a { text-decoration: underline; margin-right: 12px }
+.text-stops summary { cursor:pointer; font-weight:650; padding:5px 0 }
+.campus-boot-notice { display:flex; flex-wrap:wrap; align-items:center; gap:5px 16px; margin:0 0 12px; font:500 14px/1.45 var(--sans) }
+.campus-boot-notice a { text-decoration:underline; text-underline-offset:3px }
+.university :is([data-read-message],[data-fail-message],[data-campus-retry]) { display:none }
+.university[data-campus-state=map] .campus-boot-notice,
+.university[data-campus-state=starting] .campus-boot-notice,
+.university:is([data-campus-state=starting],[data-campus-state=map],[data-campus-state=read]) :is(.text-stops,.native-resident),
+.university[data-campus-state=read] :is([data-boot-message],[data-boot-directory],[data-read-link]) { display:none }
+.university[data-campus-state=read] :is([data-read-message],[data-campus-retry]),
+.university[data-campus-recovery=failed] :is([data-fail-message],[data-campus-retry]) { display:inline }
+.university[data-campus-recovery=failed] :is([data-read-message],[data-boot-message]) { display:none }
+.university:not(:is([data-campus-state=map],[data-campus-state=read],[data-campus-state=starting])) :is(.district-nav,.map-controls,.scene-tools,.map-tag,.evening-start,.evening-directory,.tickets,.work-index,.resident-card,#drive) { display:none }
+.university[data-campus-state=loading] #drive { display:inline-flex }
+.university:not(:is([data-campus-state=map],[data-campus-state=read],[data-campus-state=starting])) .stage {
+  height:auto; min-height:0; aspect-ratio:1800/805; pointer-events:none;
+}
 
 @media (max-width: 1020px) {
   .university .tickets { grid-template-columns: repeat(3, minmax(0, 1fr)) }

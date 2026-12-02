@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import {createEveningRoomArt} from './evening-room-art.js';
 import {homeMementos, packingMementos} from './evening-home-items.js';
 import {insideHome,hillsideHome} from './hillside-layout.js';
@@ -17,8 +18,21 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   const support=world.obstacles.find(box=>box.name==='Home · study chair');
   const chair={x:home.x+hillsideHome.chair.x,z:home.z+hillsideHome.chair.z};
   const roomView={x:home.x-4.57,y:1.26,z:home.z-1.72,width:8.4,height:6.20};
+  // Look below the canopy from the street. A short offset also keeps the
+  // houses across the road behind the camera, with the car and door in frame.
+  const entranceView={x:home.x-4.1,y:1.5,z:home.z+3.05,width:10.4,height:5.9,
+    cameraOffset:new Vector3(7.55,.85,3.85)};
   const door={id:'home-evening-door',site:'home',x:home.x-2.42,z:home.z+2.13,radius:1.02,
     pinX:home.x-2.42,pinY:2.67,pinZ:home.z+1.25,mesh:art.door,
+    view:entranceView,
+    approachView() {
+      const {x,z}=traveler.root.position;
+      if (z<door.z-.4 || Math.hypot(x-door.x,z-door.z)>6.8) return null;
+      return traveler.mode==='walk' || Math.abs(traveler.speed)<.35 ? entranceView : null;
+    },
+    dismountLabel:t('Get out at the front door','在正门下车'),approachLabel:t('Walk to the front door','走到正门'),
+    dismountHint:t('The timber door is under the canopy. Leave the car here to try your key.',
+      '木门就在雨棚下。把车停在这里，下车试试你的钥匙。'),
     title:t('Residence entrance','住宅正门')};
   const desk={id:'home-evening-desk',site:'home',x:home.x+hillsideHome.deskApproach.x,z:home.z+hillsideHome.deskApproach.z,radius:1.23,pinRange:7,
     pinX:home.x-4.04,pinY:1.94,pinZ:home.z-1.68,
@@ -155,8 +169,7 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     update(elapsed,dt,player) {
       const x=player.x-home.x,z=player.z-home.z;
       const walking=player.active && player.mode==='walk';
-      const atThreshold=walking && evening.get().door && Math.abs(x+2.42)<1.1 && z>=1 && z<2.45;
-      tour.update(elapsed,dt,player,atThreshold);
+      tour.update(elapsed,dt,player);
       inRoom=Boolean(tour.level==='main' && walking && insideHome(x,z));
       // Keep an open exit while the player is behind the threshold (a new
       // evening or another tab can have reset the persisted door state).

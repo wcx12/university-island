@@ -12,6 +12,8 @@ export function createSunResident({lang, onOpen, canDrive, goPlay, getBoard}) {
   let chat, atTable = false;
 
   function open(options = {}) {
+    const portrait = dialog.querySelector('[data-sun-portrait]');
+    if (!portrait.hasAttribute('src')) portrait.src = portrait.dataset.src;
     if (dialog.open) return;
     onOpen();
     atTable = Boolean(options.atTable);

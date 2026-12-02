@@ -15,7 +15,7 @@ await cp(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: tr
 await cp(path.join(root, 'favicon.svg'), path.join(output, 'favicon.svg'));
 await cp(path.join(source, 'node_modules', 'three', 'LICENSE'), path.join(assets, 'three-license.txt'));
 await build({
-  entryPoints: { play: path.join(source, 'main.js'), university: path.join(source, 'university/main.js') },
+  entryPoints: { play: path.join(source, 'main.js') },
   outdir: assets,
   bundle: true,
   format: 'iife',
@@ -23,6 +23,16 @@ await build({
   target: 'es2020',
   minify: true,
   legalComments: 'eof',
+});
+
+await build({
+  entryPoints: {
+    'campus-boot': path.join(source,'university/boot.js'),
+    illustrated: path.join(source,'university/illustrated.js'),
+    university: path.join(source,'university/main.js'),
+  },
+  outdir:assets, bundle:true, format:'esm', platform:'browser', target:'es2020',
+  minify:true, legalComments:'eof',
 });
 
 // Keep the cascade in gameplay order. Shipping it as one file also lets the
@@ -33,7 +43,8 @@ const campusStyles = ['coast', 'exhibits', 'university', 'university-exhibits', 
   'after-class'];
 const styles = await Promise.all(campusStyles.map(name => readFile(path.join(assets,name+'.css'),'utf8')));
 await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
-const versionedAssets = ['university.js', 'campus.css', 'hero-preview.webp', 'hero-portrait.webp', 'wolf-turntable.webp', 'eleven-portrait.webp',
+const versionedAssets = ['campus-boot.js', 'illustrated.js', 'university.js', 'campus.css', 'hero-preview.webp', 'hero-portrait.webp', 'wolf-turntable.webp', 'eleven-portrait.webp',
+  'thumb-hero.webp','thumb-wolf.webp','thumb-sun.webp','thumb-eleven.webp',
   'university-view.webp', 'north-lake.webp', 'hillside-terrace.webp', 'hillside-living.webp',
   'hillside-dining.webp', 'hillside-suite.webp', 'hillside-suite-open.webp', 'hillside-cinema.webp', 'hillside-clustering.mp4',
   'hillside-arrival.webp', 'hillside-probe-day.webp', 'hillside-probe-dusk.webp', 'hillside-probe-deck.webp', 'hillside-probe-facade.webp',

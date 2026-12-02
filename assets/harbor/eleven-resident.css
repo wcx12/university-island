@@ -71,3 +71,20 @@
   .eleven-portrait img { height:73px; }
   .eleven-panel .wolf-log { max-height:22dvh; }
 }
+/* Stagger labels above or below their actual venue; the court and gym share a wall. */
+.university .pin.eleven-venue-pin {
+  padding:5px 8px;
+  min-height:28px;
+  color:#492c18;
+  border-color:#945528;
+  background:#fff6db;
+  font:650 12px/1.1 var(--sans);
+}
+.eleven-venue-pin:before { display:none }
+.university .eleven-venue-pin[data-venue="eleven-court"] { transform:translate(-50%,8px) }
+.eleven-venue-pin[data-venue="eleven-court"]:after { top:auto; bottom:100% }
+.university .eleven-venue-pin[data-venue="eleven-gym"] { transform:translate(-72%,-100%) }
+.eleven-venue-pin[data-venue="eleven-gym"]:after { left:72% }
+.university .eleven-venue-pin[data-venue="eleven-canteen"] { transform:translate(-16%,-100%) }
+.eleven-venue-pin[data-venue="eleven-canteen"]:after { left:16% }
+.atlas-sheet:has(.static-mode) [data-district="eleven"] { display:none }

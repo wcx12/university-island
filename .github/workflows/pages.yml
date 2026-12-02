@@ -23,10 +23,26 @@ jobs:
           cache-dependency-path: harbor/package-lock.json
       - run: npm ci
         working-directory: harbor
+      - name: Run application and worker tests
+        run: node --test
       - run: npm run build
         working-directory: harbor
         env:
           WOLF_CHAT_ENDPOINT: ${{ vars.WOLF_CHAT_ENDPOINT }}
+      - name: Install smoke-test browser
+        working-directory: harbor
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Exercise the built site at its Pages project path
+        timeout-minutes: 12
+        run: |
+          mkdir "$RUNNER_TEMP/pages-preview"
+          ln -s "$GITHUB_WORKSPACE/dist" "$RUNNER_TEMP/pages-preview/university-island"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/pages-preview" > "$RUNNER_TEMP/pages-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          site="http://127.0.0.1:4173/university-island/"
+          curl --silent --show-error --fail --retry 6 --retry-connrefused --retry-delay 1 "$site" --output /dev/null
+          npm --prefix harbor run smoke -- "$site"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

@@ -4,6 +4,7 @@ import { createMouseDriver } from './mouse-driver.js';
 import { createGuidanceUI } from './guidance.js';
 import { createRouteArrow } from './route-arrow.js';
 import { createPhotoHunt } from './photo-hunt.js';
+import { visiblePhotoDetails } from './photo-landmarks.js';
 import { createPocketTicket } from './grill-ticket.js';
 import { hillsideLot } from './hillside-footprint.js';
 
@@ -25,6 +26,7 @@ export function createDriveActivities({
   const routePlanner = stop => stop.field && car.mode==='walk' ? footpaths : roads;
   const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
   let destination = null, route = null, mousePoint = null;
+  let followingDestination = false;
   let trip = null, arrivalTime = 0;
   let lastUpdate = 0, nextPlan = 0, routeIndex = 0, lastMouseStatus = 'idle';
   let lastMode = car.mode;
@@ -41,11 +43,18 @@ export function createDriveActivities({
   scene.add(marker);
   const arrow = createRouteArrow(scene);
   const guide = createGuidanceUI({ stage, lang, onSelect:select,
+    onFollow:() => trip && moveTo(goalFor(destination),true),
     onCancel:clearDestination, onMouseCancel:stopMouse });
   const hunt = createPhotoHunt({ stage, lang, stops,
     startDriving() { clearDestination(); startDriving(); },
     getPosition:() => car.root.position,
-    captureView() { renderScene(); return renderer.domElement; },
+    captureView(stop) {
+      renderScene();
+      const canvas = renderer.domElement;
+      const points = stop ? visiblePhotoDetails({stop, camera:getCamera(), scene, traveler:car.root,
+        width:canvas.width, height:canvas.height}) : [];
+      return {canvas, points};
+    },
     clearInput() { clearInput(); stopMouse(); },
   });
   const shortcut = document.querySelector('#photo-shortcut');
@@ -62,6 +71,7 @@ export function createDriveActivities({
   };
 
   function clearDestination() {
+    if (followingDestination && mouse.active) stopMouse();
     destination = route = trip = null;
     delete stage.dataset.routeTo;
     arrow.hide();
@@ -94,7 +104,7 @@ export function createDriveActivities({
     if (lastMode !== car.mode) {
       lastMode = car.mode;
       if (trip?.field) { route=null; nextPlan=0; }
-      if (mouse.active && mousePoint) moveTo(mousePoint);
+      if (mouse.active && mousePoint) moveTo(followingDestination && trip ? goalFor(destination) : mousePoint,followingDestination);
     }
     if (lastMouseStatus !== mouse.status) {
       lastMouseStatus = mouse.status;
@@ -153,6 +163,7 @@ export function createDriveActivities({
   }
 
   function takeOver() {
+    followingDestination = false;
     mouse.cancel();
     lastMouseStatus = 'idle';
     marker.visible = false;
@@ -193,7 +204,7 @@ export function createDriveActivities({
       onMini ? miniAt(event) : groundAt(event);
     moveTo(point);
   }
-  function moveTo(point) {
+  function moveTo(point, followTrip = false) {
     // A seated visitor's hips are inside the solid cushion. Start a new
     // walking route from their unobstructed aisle, as keyboard movement does.
     if (point && car.isSeated && !car.standUp()) return false;
@@ -212,6 +223,7 @@ export function createDriveActivities({
       return true;
     }
     mouse.setRoute(path.points);
+    followingDestination = followTrip;
     mousePoint = point;
     marker.position.set(point[0],(car.walkingStoreyHeight ?? .075)+.055,point[1]);
     marker.visible = true;

@@ -47,47 +47,57 @@ function read(raw) {
 }
 
 export function createEveningState(host = window) {
-  let storage;
-  try { storage = host.localStorage; } catch { /* The outing also works in memory. */ }
-  let raw;
-  try { raw = storage?.getItem(storageKey); } catch { storage = null; }
-  let state = read(raw);
+  let raw = null;
+  let state = clean(null);
   const listeners = new Set();
+  function currentStore() {
+    try {
+      const storage = host.localStorage;
+      const latest = storage.getItem(storageKey);
+      if (latest !== raw) {
+        raw = latest;
+        return {storage, current:read(latest)};
+      }
+      return {storage, current:state};
+    } catch { return {storage:null, current:state}; }
+  }
+  state = currentStore().current;
   function publish(next) {
     if (JSON.stringify(next) === JSON.stringify(state)) return;
     state = next;
     for (const listener of listeners) listener(state);
   }
-  function change(make) {
-    let current = state;
-    if (storage) {
-      try {
-        const latest = storage.getItem(storageKey);
-        if (raw !== latest) { current = read(latest); raw = latest; }
-      } catch { storage = null; }
-    }
+  function change(make, requireStorage = false) {
+    const {storage, current} = currentStore();
     const next = clean(make(current));
     const encoded = JSON.stringify(next);
-    if (storage && raw !== encoded) {
-      try { storage.setItem(storageKey,encoded); raw = encoded; } catch { storage = null; }
+    let saved = false;
+    if (storage) {
+      try {
+        if (raw !== encoded) storage.setItem(storageKey,encoded);
+        raw = encoded;
+        saved = true;
+      } catch { /* A later attempt can succeed once space or permission returns. */ }
     }
-    publish(next);
-    return state;
+    // Keep a failed note edit in the form. Ordinary game progress can continue in memory.
+    publish(requireStorage && !saved ? current : next);
+    return {state, saved};
   }
   function onStorage(event) {
-    if (!storage || (event.key !== storageKey && event.key !== null)) return;
-    try { raw = storage.getItem(storageKey); publish(read(raw)); } catch { storage = null; }
+    if (event.key === storageKey || event.key === null) publish(currentStore().current);
   }
   host.addEventListener?.('storage',onStorage);
   return {
     get:() => state,
-    set:patch => change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}})),
+    set:patch => change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}})).state,
+    saveNote:(key,value) => noteFields.includes(key) && change(s =>
+      ({...s,notes:{...s.notes,[key]:value}}), true).saved,
     start:() => change(s => s.active ? s : {
       active:true, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
-    }),
+    }).state,
     finish:item => change(s => !s.active || !homeMementos(s).includes(item) ? s : {
       ...s, active:false, deskItem:item, deskPath:item==='annotated' ? s.draftPath : s.deskPath, shelf:[...s.shelf,item],
-    }),
+    }).state,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     dispose() { host.removeEventListener?.('storage',onStorage); listeners.clear(); },
   };

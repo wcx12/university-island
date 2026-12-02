@@ -33,6 +33,8 @@ export function createElevenResident({lang,onOpen,canDrive,goToEleven}) {
     }
   }
   function open(options={}) {
+    const portrait = dialog.querySelector('[data-eleven-full]');
+    if (!portrait.hasAttribute('src')) portrait.src = portrait.dataset.src;
     if (options.place) place=options.place;
     const wasOpen=dialog.open;
     if (!wasOpen) {

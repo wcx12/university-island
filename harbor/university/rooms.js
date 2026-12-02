@@ -65,7 +65,7 @@ export function createRoom(stop, lang, initialWork, options = {}) {
     return { id, work, tab, panel };
   });
 
-  function select(id) {
+  function select(id, notify = true) {
     for (const entry of entries) {
       const selected = entry.id === id;
       entry.tab.setAttribute('aria-selected', String(selected));
@@ -75,7 +75,7 @@ export function createRoom(stop, lang, initialWork, options = {}) {
         entry.panel.append(workContents(entry.work, lang, options));
       }
     }
-    options.onSelectWork?.(id);
+    if (notify) options.onSelectWork?.(id);
   }
 
   tabs.addEventListener('keydown', event => {
@@ -94,6 +94,7 @@ export function createRoom(stop, lang, initialWork, options = {}) {
     select(ids[next]);
     entries[next].tab.focus();
   });
-  select(ids.includes(initialWork) ? initialWork : ids[0]);
+  // Opening a place keeps its shareable place URL until a visitor chooses a work.
+  select(ids.includes(initialWork) ? initialWork : ids[0], false);
   return room;
 }

@@ -1,5 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { withinResidencePlatform } from './hillside-terrace-plan.js';
+import { residenceSite, northLakeStop } from './sites.js';
+export { residenceSite };
 
 // A single shoreline in X/Z. The long eastern inlet, southern creek and
 // western narrows all open to the sea; the inland ends can be driven around.
@@ -42,7 +44,7 @@ export const landContours = [softenCorners(shoreline)];
 // The lakeside stop opens onto the north side of an existing campus lane.
 // The same two rings define the scenery, the minimap and the water boundary.
 export const northLake = {
-  stop: {x:33, z:-66, parkX:33, parkZ:-60},
+  stop: northLakeStop,
   shoreline: softenCorners([
     [20.5,-75.3],[20.9,-70.8],[23.3,-68.2],[25.8,-67.2],
     [26.6,-70.3],[28,-73.1],[29.9,-71.7],[30.5,-68.7],
@@ -82,7 +84,6 @@ export function isLand(x,z) {
 
 // Keep the approach on the residential street. The rear terrace extends out
 // over the western inlet; the coastline and water underneath it stay intact.
-export const residenceSite = {x:-110,z:43};
 export function nearResidenceSite(x,z,margin=0) {
   const dx=x-residenceSite.x,dz=z-residenceSite.z;
   return dx>=-24-margin && dx<=27.3+margin && dz>=-35.6-margin && dz<=1.85+margin;

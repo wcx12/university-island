@@ -39,7 +39,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   ).join('')}</dd></div>`;
   const sourceLink = item => `<a href="${portfolioUrl(item.href)}">${item.title} ↗</a>`;
   const readingLinks = info => [...info.items, ...(info.all ? [info.all] : [])].map(sourceLink).join(' ');
-  const noScriptStory = stop => {
+  const readingStory = stop => {
     const info = stop[lang];
     const works = stop.workIds.map(id => {
       const work = worksById[id][lang];
@@ -48,7 +48,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     const editions = stop.id === 'home' ? profileEditions.map(edition =>
       sourceLink({ href: edition.href, title: `${edition.date} · ${edition[lang].title}` })
     ).join(' ') : '';
-    return `<details><summary>${info.name}</summary><p>${info.intro}</p>${readingLinks(info)}${editions}${works}</details>`;
+    return `<details data-reading-place="${stop.id}"><summary>${info.name}</summary><p id="visit-${stop.id}">${info.intro}</p>${readingLinks(info)}${editions}${works}</details>`;
   };
 
   return `<!doctype html>
@@ -69,15 +69,23 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <div class="island-actions"><button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}</button>${eveningStart(t)}
     <button class="primary" id="drive" type="button">${icon('map')}<span>${t('Set off from home','从小窝出发')}</span>${icon('arrow')}</button></div>
   </div>
+  <div class="campus-boot-notice">
+    <span role="status"><span data-boot-message>${t('The places are ready to read.','现在可以先阅读岛上地点。')}</span><span data-read-message>${t('Illustrated tour','图文导览')}</span><span data-fail-message>${t('The game could not load. You can still read all eight places.','游戏未能加载，八处地点仍可阅读。')}</span></span>
+    <a data-boot-directory href="#destinations">${t('Read the places','浏览地点')}</a>
+    <a data-campus-retry href="" onclick="event.preventDefault();location.reload()">${t('Retry the game','重新加载游戏')}</a>
+  </div>
+  <noscript><style>[data-campus-retry]{display:none!important}</style></noscript>
   <div class="atlas-sheet">
     <nav class="district-nav" aria-label="${t('Filter places on the map','筛选地图上的地点')}">
       ${districts.map(([id, label]) => `<button type="button" data-district="${id}" aria-pressed="${id==='all'}">${id==='all'?icon('map'):'<i aria-hidden="true"></i>'}<span>${label}</span></button>`).join('')}
+      <button type="button" data-district="eleven" aria-pressed="false" hidden>${t('Meet Eleven','约十一号')}</button>
       <span class="map-edition"><span>${t('Places from memory · ','记忆里的地点 · ')}</span>${t('Imagined routes','路线自由绘制')}</span>
     </nav>
     <section class="stage" aria-label="${t('University Island travel map','大学岛出行地图')}">
       <div class="scene" id="scene" role="region" tabindex="0" style="background-image:url('${base}assets/harbor/university-view.webp${revision}')" aria-label="${t('Map. Drag or use arrow keys to pan. Right-click a road to travel there. Plus and minus zoom, Home shows the island.','地图。拖动或用方向键平移，右键点路面前往，加减键缩放，Home 键查看全岛。')}"></div>
       <div id="pins" class="pins"></div>
       <div class="map-tag"><span class="crosshair" aria-hidden="true"></span> ${t('Drag to explore','拖动地图探索')}<span class="context-hint">${t(' · Right-click to travel',' · 右键点路面前往')}</span></div>
+      <button class="map-touch-toggle" type="button" aria-controls="scene" aria-pressed="false" data-pan-label="${t('Pan the map','拖动地图')}" data-scroll-label="${t('Finish panning','结束拖动')}">${t('Pan the map','拖动地图')}</button>
       <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}">
         <option value="">${t('Choose a destination','选目的地')}</option>
         <optgroup label="${t('Island stops','岛上地点')}">${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</optgroup>
@@ -88,8 +96,9 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
         <button type="button" id="fit-world" aria-label="${t('Show the whole island','查看全岛')}">${icon('expand')}${t('Fit island','全图')}</button>
       </div>
       <div class="scene-tools">
-        <div class="travel-selector" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
-        <div class="camera-selector" role="group" aria-label="${t('Camera view','游玩视角')}">
+        <button class="tools-toggle" type="button" aria-expanded="false" aria-controls="travel-options camera-options audio reset">${t('Travel & view','出行与视角')}</button>
+        <div class="travel-selector" id="travel-options" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
+        <div class="camera-selector" id="camera-options" role="group" aria-label="${t('Camera view','游玩视角')}">
           <button class="observer-toggle" type="button" data-view-third hidden aria-pressed="true" title="${t('Overhead view','第三人称俯视')}">${t('Overhead','俯视')}</button>
           <button class="observer-toggle" type="button" data-toggle-first-person hidden aria-pressed="false" aria-keyshortcuts="P" title="${t('Look through your own eyes (P)','从主角自己的眼睛看大学岛（P）')}">${icon('eye')}${t('First person','第一人称')}<kbd aria-hidden="true">P</kbd></button>
           <button class="observer-toggle" type="button" data-toggle-second-person hidden aria-pressed="false" aria-keyshortcuts="V" aria-label="${t('Second-person view through Lang Erxia’s eyes','第二人称视角，从狼二夏眼里看自己')}" title="${t('Look through Lang Erxia’s eyes (V)','从狼二夏眼里看自己（V）')}">${t('Lang Erxia','狼二夏视角')}<kbd aria-hidden="true">V</kbd></button>
@@ -110,24 +119,26 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   </div>
   <section class="dock" id="destinations" aria-labelledby="dock-title">
     <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><a class="evening-directory" href="#evening-journal" data-evening-open aria-haspopup="dialog">${t('Evening journal','放学手记')} ↗</a></header>
+    <div class="text-stops">${stops.map(readingStory).join('')}</div>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
       <h3>${t('Island residents','岛上人物')}</h3>
-      <a class="resident-card hero-directory-card" href="#protagonist-portrait" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/hero-portrait.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Chenxu Wang','王晨旭')}</b><small>${t('View the protagonist','近看主角')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
-      <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/lang-er-xia.jpg" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
-      <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/sun123zxy.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <a class="resident-card hero-directory-card" href="#protagonist-portrait" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-hero.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Chenxu Wang','王晨旭')}</b><small>${t('View the protagonist','近看主角')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-wolf.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
+      <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-sun.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       ${elevenDirectoryCard({lang,base,revision})}
-      <noscript><p id="sun123zxy">${t('Xingyu Zhong studies algebra, combinatorics and formal mathematics.','钟星宇喜欢代数、组合和数学形式化。')} <a href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p></noscript>
-      <noscript><p id="lang-er-xia">${t('Lang Erxia is a friend and neighbour who studies spectral graph theory in the library and talks maths at the Innovation Center on Friday evenings.','狼二夏是住在小窝附近的朋友，喜欢在图书馆学谱图理论，周五晚上常在创新中心给同学讲题。')}</p></noscript>
+      <p class="native-resident" id="protagonist-portrait"><a href="${base}assets/harbor/hero-portrait.webp${revision}">${t('View Chenxu Wang’s portrait','查看王晨旭的角色像')}</a></p>
+      <p class="native-resident" id="sun123zxy">${t('Xingyu Zhong studies algebra, combinatorics and formal mathematics.','钟星宇喜欢代数、组合和数学形式化。')} <a href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p>
+      <p class="native-resident" id="lang-er-xia">${t('Lang Erxia is a friend and neighbour who studies spectral graph theory in the library and talks maths at the Innovation Center on Friday evenings.','狼二夏是住在小窝附近的朋友，喜欢在图书馆学谱图理论，周五晚上常在创新中心给同学讲题。')}</p>
     </div>
     <nav aria-labelledby="works-title" class="work-index">
       <h3 id="works-title">${t('Coursework & research', '课程与作品索引')}</h3>
       <dl>${rooms.map(workGroup).join('')}</dl>
     </nav>
-    <noscript><style>.intro .primary,.evening-start,.evening-directory,.map-controls,.map-tag,.scene-tools,.district-nav,.tickets,.dock-hint,.work-index{display:none}</style><div class="text-stops">${stops.map(noScriptStory).join('')}</div></noscript>
+
   </section>
 </main>
-<footer><span>© Chenxu Wang · wcx12</span><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
+<footer><span>© Chenxu Wang · wcx12</span><a data-read-link href="?view=read">${t('Illustrated tour','图文导览')}</a><a href="https://github.com/wcx12" rel="noopener" target="_blank">GitHub ${icon('external')}</a></footer>
 ${eveningDialog({lang,base,revision})}
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
 <dialog id="hero-dialog" aria-labelledby="hero-title">
@@ -143,7 +154,7 @@ ${eveningDialog({lang,base,revision})}
   <div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-sun-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div>
   <div class="sun-dialog-inner">
     <header class="sun-profile">
-      <a class="sun-art" href="${base}assets/harbor/sun123zxy.webp${revision}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open the full island portrait of sun123zxy','查看 sun123zxy 的大学岛原创角色大图')}"><img data-sun-portrait src="${base}assets/harbor/sun123zxy.webp${revision}" alt="${t('Original island portrait of sun123zxy','sun123zxy 的大学岛原创角色画像')}" width="125" height="125" loading="lazy"></a>
+      <a class="sun-art" href="${base}assets/harbor/sun123zxy.webp${revision}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open the full island portrait of sun123zxy','查看 sun123zxy 的大学岛原创角色大图')}"><img data-sun-portrait data-src="${base}assets/harbor/sun123zxy.webp${revision}" alt="${t('Original island portrait of sun123zxy','sun123zxy 的大学岛原创角色画像')}" width="125" height="125" loading="lazy"></a>
       <div class="sun-identity"><h2 id="sun-title">sun123zxy</h2><p class="sun-name">${t('Xingyu Zhong · BIT mathematics graduate','钟星宇 · 北理工数学本科')}</p><p class="sun-bio">${t('Studies Mahjong with combinatorics and formalizes the proofs in Lean 4.','用组合数学研究麻将听牌，也用 Lean 4 把证明写成可以检查的代码。')}</p>
         <div class="sun-links"><a data-sun-play href="#play-sun123zxy">${t('Visit the table','去九莲牌桌')}</a><a data-sun-lab href="#nine-gates-lab">${t('Try the eight hands','试试八种全听')}</a><a data-sun-github href="https://github.com/sun123zxy" target="_blank" rel="noopener noreferrer">GitHub ${icon('external')}</a></div>
       </div>
@@ -153,6 +164,6 @@ ${eveningDialog({lang,base,revision})}
   </div>
 </dialog>
 ${elevenDialog({lang,base,revision})}
-<script src="${base}assets/harbor/university.js${revision}" defer></script>
+<script type="module" src="${base}assets/harbor/campus-boot.js${revision}" onerror="document.body.dataset.campusState='failed';document.body.dataset.campusRecovery='failed'"></script>
 </body></html>`;
 }

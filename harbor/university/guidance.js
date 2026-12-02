@@ -1,6 +1,6 @@
 // Presents the destination the visitor picked. Movement and route calculations
 // stay with the driving engine so opening a story never changes the car's position.
-export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCancel }) {
+export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, onMouseCancel }) {
   const t = (en, zh) => lang === 'zh' ? zh : en;
   const make = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -46,7 +46,12 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
   const distance = make('span', 'uni-route-distance');
   cue.append(direction, instruction);
   details.append(cue, distance);
-  destination.append(header, details);
+  const follow = make('button', 'uni-route-follow', t('Follow route', '沿路线前往'));
+  follow.type = 'button';
+  follow.addEventListener('click', () => {
+    if (onFollow() && !stopMouse.hidden) stopMouse.focus({preventScroll:true});
+  });
+  destination.append(header, details, follow);
 
   const mouse = make('div', 'uni-mouse-status');
   const mouseText = make('span', '');
@@ -61,6 +66,21 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
   stack.append(destination, mouse, live);
   rail.append(stack);
   const originalTools = stage.querySelector('.scene-tools');
+  const toolsToggle = originalTools.querySelector('.tools-toggle');
+  function toggleTools(open) {
+    toolsToggle.setAttribute('aria-expanded', String(open));
+    originalTools.classList.toggle('tools-open', open);
+  }
+  toolsToggle.addEventListener('click', () => toggleTools(!originalTools.classList.contains('tools-open')));
+  originalTools.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toolsToggle.offsetWidth && originalTools.classList.contains('tools-open')) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleTools(false);
+      toolsToggle.focus();
+    }
+  });
+  stage.querySelector('#overview').addEventListener('click', () => toggleTools(false));
   stage.append(rail);
   if (originalTools) rail.append(originalTools);
   destination.hidden = mouse.hidden = true;
@@ -71,24 +91,24 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
   let toastTimer = 0;
 
   function addPanelAction(stop, body) {
-    const intro = body.querySelector(':scope > p');
+    const jump = body.querySelector('#park-here');
+    if (!jump) return;
     const action = make('button', 'uni-route-start');
     action.type = 'button';
     action.id = 'drive-to-stop';
     const icon = make('span', 'uni-route-flag');
     icon.setAttribute('aria-hidden', 'true');
-    action.append(icon, document.createTextNode(t('Travel there','前往这里')));
+    action.append(icon, document.createTextNode(t('Set as destination','设为目的地')));
     action.addEventListener('click', () => onSelect(stop));
-    if (intro) intro.after(action); else body.prepend(action);
-    const jump = body.querySelector('#park-here');
-    if (jump) {
-      jump.textContent = t('Start from this stop', '直接从这里出发');
-      jump.classList.add('uni-instant-park');
-    }
+    jump.before(action);
+    const arrival = {home:'家门前', grill:'店前', fish:'店前', 'north-lake':'湖边'};
+    jump.textContent = t('Jump to ' + stop.en.short, '立即到' + (arrival[stop.id] ?? '楼前'));
+    jump.classList.add('uni-instant-park');
   }
 
   function setDestination(stop) {
     selected = stop || null;
+    follow.hidden = !stop;
     destination.hidden = !stop;
     document.querySelectorAll('.pin[data-stop-id], .ticket[data-stop]').forEach(button => {
       const active = !!stop && (button.dataset.stopId || button.dataset.stop) === stop.id;
@@ -111,6 +131,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onCancel, onMouseCance
     const nextCue = arrived ? 'arrived' : offRoute ? 'offRoute' : turns[turn] ? turn : '';
     if (cueKey !== nextCue) {
       cueKey = nextCue;
+      follow.hidden = Boolean(arrived) || turn === 'dismount';
       let symbol = '', text = '';
       if (arrived) { symbol = '✓'; text = t('You have arrived', '已到达'); }
       else if (offRoute) { symbol = '↝'; text = t('Head back to the road', '请回到附近道路'); }

@@ -54,3 +54,35 @@ test('a damaged or unavailable store still allows a complete evening',()=>{
   assert.equal(renders,2);
   assert.equal(journey.get().deskItem,'key');
 });
+
+test('a failed note leaves the saved copy intact and can be retried alongside another visit',()=>{
+  const host=browser(), journey=createEveningState(host);
+  assert.equal(journey.saveNote('turn','old'),true);
+  const store=host.localStorage, write=store.setItem;
+  store.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};
+  assert.equal(journey.saveNote('turn','new'),false);
+  assert.equal(journey.get().notes.turn,'old');
+  assert.equal(createEveningState(host).get().notes.turn,'old');
+
+  store.setItem=write;
+  createEveningState(host).saveNote('meal','noodles');
+  assert.equal(journey.saveNote('turn','new'),true);
+  assert.deepEqual(createEveningState(host).get().notes,{
+    turn:'new',meal:'noodles',object:'',graduation:'',
+  });
+});
+
+test('note saving can recover in the same visit after the browser grants storage access',()=>{
+  const {localStorage}=browser();
+  let allowed=false;
+  const journey=createEveningState({get localStorage(){
+    if (!allowed) throw new DOMException('Blocked','SecurityError');
+    return localStorage;
+  }});
+  journey.start();
+  assert.equal(journey.saveNote('object','keepsake'),false);
+  allowed=true;
+  assert.equal(journey.saveNote('object','keepsake'),true);
+  assert.equal(createEveningState({localStorage}).get().notes.object,'keepsake');
+  assert.equal(journey.get().active,true);
+});
