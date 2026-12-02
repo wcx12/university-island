@@ -14,7 +14,7 @@ export function keepsakeObstacles(stops) {
   });
 }
 
-export function createWorldKeepsakes({scene,lang,stops,activities}) {
+export function createWorldKeepsakes({scene,lang,stops,activities,evening}) {
   const t = (en,zh) => lang==='zh' ? zh : en;
   const home=stops.find(stop=>stop.id==='home'), library=stops.find(stop=>stop.id==='library');
   const studio=stops.find(stop=>stop.id==='studio');
@@ -55,7 +55,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
     else desk.showEdition(profileEditions[editionIndex],lang);
   }
   function selectEdition(index) {
-    editionIndex=index; cardOpen=false; updateDesk(); refresh();
+    editionIndex=index; cardOpen=false; evening.remember('profile-'+profileEditions[index].date); updateDesk(); refresh();
     const edition=profileEditions[index];
     return edition.date+' · '+edition[lang].title;
   }
@@ -73,6 +73,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   }
   function toggleDesk() {
     reading=reading==='home'?'':'home';
+    if(reading==='home' && !cardOpen) evening.remember('profile-'+profileEditions[editionIndex].date);
     refresh();
   }
   function returnSlip() {
@@ -95,6 +96,9 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
     })) : [];
     if(atHome) {
       homeChoices.push({id:'home-postcard',label:t('Postcard','明信片'),mesh:desk.card,selected:cardOpen,act:selectCard});
+      if(!cardOpen) homeChoices.push({id:'home-keep-edition',label:t('File this edition','把这一版夹进手册'),act(){
+        evening.remember('profile-'+edition.date,'keep');return t('Edition filed in your island book.','这一版已夹进离岛手册。');
+      }});
       if(!cardOpen) homeChoices.push({id:'home-original',label:t('Original on GitHub ↗','GitHub 原版 ↗'),act:openEdition});
     }
     const stampHint=stamps.filter(Boolean).length+' / 2';
@@ -138,6 +142,7 @@ export function createWorldKeepsakes({scene,lang,stops,activities}) {
   window.addEventListener('islanddiningchange',readStamps);
   desk.paintCard(stamps); updateDesk(); catalogue.show(topics[0],results[0]); refresh();
   return {
+    archiveSpot:deskSpot,
     interactions() { return atArchiveStorey ? available : awayFromArchive; },
     update(elapsed,dt,player) {
       desk.group.visible=getHomeStorey(scene)==='main';

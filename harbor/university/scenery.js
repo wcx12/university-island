@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {buildCampusWalks,nearQuadWalk} from './campus-walks.js';
 import { addAutumnCampus } from './autumn-campus.js';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, nearResidenceSite, residenceSite, routes } from './geography.js';
@@ -115,10 +116,11 @@ export function addScenery(kit) {
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
+    return !nearQuadWalk(x,z,r) && !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
+  buildCampusWalks(kit,occupy);
   const animateLeaves=addAutumnCampus(kit,occupy);
   function block(x,z,wx,wz) { obstacles.push({ x, z, halfX: wx/2, halfZ: wz/2 }); }
   function pitch(parent,x,y,z,halfW,h,d,color) {

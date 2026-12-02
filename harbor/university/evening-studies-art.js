@@ -9,6 +9,14 @@ export function drawSheet(ctx,t,stage,blackboard,letters) {
   const background=blackboard?'#294a46':'#fff0cc';
   ctx.fillStyle=background; ctx.fillRect(0,0,pageWidth,pageHeight);
   ctx.lineCap='round'; ctx.lineJoin='round'; ctx.textAlign='left'; ctx.textBaseline='middle';
+  if(stage==='first-year'){
+    ctx.fillStyle='#1e4044';ctx.fillRect(0,0,pageWidth,pageHeight);
+    ctx.fillStyle='#e7bf7a';ctx.font='600 24px "Microsoft YaHei",Arial';ctx.fillText(t('FIRST YEAR','大一'),44,61);
+    ctx.fillStyle='#fff3cb';ctx.font='500 40px "Microsoft YaHei",Arial';
+    ctx.fillText(t('Studying in the teaching building,','基本在教学楼自习，'),44,174,550);
+    ctx.fillText(t('or sleeping at home.','或者家里睡觉。'),44,235,550);
+    ctx.font='22px "Microsoft YaHei",Arial';ctx.fillText(t('Chenxu · campus recollection','晨旭 · 大学回忆'),44,341);return;
+  }
   if (blackboard) {
     // A few rubbed-away strokes on the secondhand slate, behind the fresh chalk.
     ctx.strokeStyle='#30504b'; ctx.lineWidth=6;
@@ -117,6 +125,10 @@ function studyStation(scene,place,t,blackboard) {
     box(0,.23,-.26,1.17,.075,.08,oak);
     for (const x of [-.57,.57]) box(x,.78,0,.095,.10,.70,oak);
     box(0,.89,0,1.48,.078,.86,oak);
+    for(const x of [-.19,.19]) for(const z of [.77,1.10]) box(x,.23,z,.044,.43,.044,iron);
+    box(0,.45,.94,.46,.055,.41,oak);
+    for(const x of [-.2,.2]) box(x,.64,1.13,.035,.40,.035,iron);
+    box(0,.79,1.13,.44,.16,.042,endgrain);
     // The slope's local y axis follows the paper, so the brass clip rests on its top edge.
     for (const x of [-.48,.48]) box(x,1.034,-.219,.063,.23,.065,endgrain);
     box(0,faceY-.044,faceZ-.024,1.32,.84,.065,endgrain,tilt);

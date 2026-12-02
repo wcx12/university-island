@@ -18,7 +18,7 @@ export function hasLakePhoto(id) {
   catch { return false; }
 }
 
-function capturedFrame(id) {
+export function capturedFrame(id) {
   try {
     const url = currentVisit.get(id) || localStorage.getItem(imagePrefix + id);
     return typeof url === 'string' && url.startsWith('data:image/jpeg;base64,') ? url : null;

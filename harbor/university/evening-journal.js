@@ -1,4 +1,5 @@
 import {eveningDestinations,eveningItems} from './evening-markup.mjs';
+import {createMemoryBook} from './memory-book.js';
 import {createTextWalk} from './evening-text-walk.js';
 
 export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
@@ -8,6 +9,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const route=$('#evening-route-page'), archive=$('#evening-shelf-page');
   const picker=$('[data-evening-picker]'), textPage=$('[data-evening-text]');
   const walkHost=$('[data-evening-walk]'), shelf=$('[data-evening-shelf]');
+  const albumPage=$('#evening-album-page'), book=createMemoryBook({host:albumPage,lang,evening});
   const textarea=$('[data-evening-note]'), noteKey=$('[data-evening-note-key]');
   const saved=$('[data-evening-saved]'), form=$('[data-evening-form]');
   const tabs=Array.from(dialog.querySelectorAll('[data-evening-tab]'));
@@ -17,12 +19,30 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const noteDrafts=new Map();
   const textWalk=createTextWalk({host:walkHost,lang,evening,onChange(id){textPlace=lastPlace=id;}});
 
+  const walks=[
+    [t('顺着一道题','Follow a question'),['teaching','library','center']],
+    [t('去找朋友','Meet friends'),['canteen','eleven','sun']],
+    [t('散步回家','Take the long way home'),['north-lake','grill','home']],
+  ];
+  function showWalk(index){
+    const holder=$('[data-interest-stops]');holder.replaceChildren();
+    const buttons=$('[data-interest-buttons]').children;
+    for(let i=0;i<buttons.length;i++) buttons[i].setAttribute('aria-pressed',String(i===index));
+    for(const [order,id] of walks[index][1].entries()){
+      const data=destinations.get(id),b=document.createElement('button');b.type='button';
+      b.textContent=t(data[1],data[2]);b.onclick=()=>routeTo(id);
+      if(order) holder.append(' → ');holder.append(b);
+    }
+  }
+  for(const [i,[label]] of walks.entries()){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>showWalk(i);$('[data-interest-buttons]').append(b);}
+  showWalk(0);
   function selectTab(name) {
     for(const tab of tabs) {
       const selected=tab.dataset.eveningTab===name;
       tab.setAttribute('aria-selected',String(selected)); tab.tabIndex=selected?0:-1;
     }
-    route.hidden=name!=='route'; archive.hidden=name!=='shelf';
+    route.hidden=name!=='route'; archive.hidden=name!=='shelf';albumPage.hidden=name!=='album';
+    if(!albumPage.hidden) book.render();
     if(!archive.hidden) loadNote();
   }
   function loadNote() {
@@ -41,6 +61,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   }
   function render(){
     if(!dialog.open) return;
+    if(!albumPage.hidden) book.render();
     const state=evening.get(), world=canPlay();
     $('[data-evening-route-hint]').textContent=world
       ? t('选一个地方，沿地图上的指引自己走过去。','Choose a stop and follow the directions on the map.')
@@ -82,13 +103,13 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
       opener=active instanceof HTMLElement && active!==document.body?active:null;
       dialog.showModal();
     }
-    selectTab('route');
+    selectTab(id==='album'?'album':'route');
     if(id && destinations.has(id) && !canPlay()) chooseText(id);
     else {backToPicker();dialog.scrollTop=0;}
     render();
   }
   function clearJournalHash(){
-    if(location.hash==='#evening-journal') history.replaceState(history.state,'',location.pathname+location.search);
+    if(['#evening-journal','#island-album'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
   }
   function close(){
     if(dialog.open){clearJournalHash(); dialog.close();}
@@ -98,6 +119,8 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     else chooseText(id);
   }
   const unsubscribe=evening.subscribe(render);
+  const events=['storage','lakephotochange','islanddiningchange'];
+  for(const type of events) window.addEventListener(type,render);
   for(const trigger of document.querySelectorAll('[data-evening-open]')){
     trigger.addEventListener('click',event=>{
       // A directory link remains shareable. A driving control leaves the
@@ -149,5 +172,5 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     evening.set({notes:{[noteKey.value]:value}});
     noteDrafts.delete(noteKey.value); saved.textContent=t('已保存','Saved');
   });
-  return {open,close,isOpen:()=>dialog.open,dispose(){unsubscribe?.();textWalk.dispose?.();close();}};
+  return {open,close,isOpen:()=>dialog.open,dispose(){for(const type of events) window.removeEventListener(type,render);unsubscribe?.();textWalk.dispose?.();close();}};
 }

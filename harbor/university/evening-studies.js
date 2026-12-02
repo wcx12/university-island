@@ -19,7 +19,7 @@ export function eveningStudyObstacles(stops) {
 
 const neighbors={A:['B','C'],B:['A','C'],C:['A','B','D'],D:['C']};
 
-export function createEveningStudies({scene,lang,stops,world,evening}) {
+export function createEveningStudies({scene,lang,stops,world,evening,traveler,guideToFieldStation}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
   const places=studyPlaces(stops);
   for(const p of Object.values(places)) p.y=world.heightAt(p.x,p.z);
@@ -38,6 +38,11 @@ export function createEveningStudies({scene,lang,stops,world,evening}) {
   const boardView={x:center.x,y:center.y+1.14,z:center.z,width:4.75,height:3.8,table:true};
   let deskPhase='',boardPhase='',path=[];
 
+  function openStudy(){
+    traveler.sitAt(teaching.x,teaching.z+.94,Math.PI/2,.47,{exit:{x:desk.x,z:desk.z}});
+    deskPhase='memory';evening.remember('study');
+  }
+  function leaveSeat(){if(traveler.isSeated) traveler.standUp();}
   function beginEvening() {
     if (!evening.get().active) evening.start();
   }
@@ -48,24 +53,25 @@ export function createEveningStudies({scene,lang,stops,world,evening}) {
   function deskSite(state) {
     const carried=state.active && state.draft!=='none', annotated=state.draft==='annotated' && carried;
     const storedRoute=state.draftPath==='DCBA'?['D','C','B','A']:['D','C','A','B'];
-    const shown=deskPhase==='linked'?'sketch':deskPhase==='open'?'blank':annotated?'annotated':carried?'sketch':'blank';
+    const shown=deskPhase==='memory'?'first-year':deskPhase==='linked'?'sketch':deskPhase==='open'?'blank':annotated?'annotated':carried?'sketch':'blank';
     art.teaching.paint(shown,storedRoute);
     if (!deskPhase) return {...desk,
       label:carried?t('Unfold your paper','摊开随身草稿'):t('Unfold the graph paper','展开图论草稿'),
       hint:carried?t('Read the sheet you are carrying.','课上画的那一页还夹在书里。'):
         t('A question to take away from combinatorics class. Try it here or carry it to the club.','组合数学下课了。窗边有张图论草稿，可以带去学创中心接着想。'),
       act(){ deskPhase=carried?'read':'open'; },
-      choices:[{id:'study-first-year',label:t('Chenxu’s first year','晨旭的大一'),act(){deskPhase='memory';}}]};
+      choices:[{id:'study-first-year',label:t('Chenxu’s first year','晨旭的大一'),act:openStudy}]};
     if (deskPhase==='memory') return {...desk,view:deskView,
       title:t('Chenxu remembers his first year','晨旭回忆大一'),hint:firstYearMemory[lang],
-      label:t('Back to the desk','回到书桌'),act(){deskPhase='';}};
+      label:t('Turn to combinatorics','翻到组合数学那一页'),act(){leaveSeat();deskPhase='open';},
+      choices:[{id:'study-rise',label:t('Leave the seat','起身'),act(){leaveSeat();deskPhase='';}}]};
     if (deskPhase==='open') {
       const link=()=>{deskPhase='linked';};
       return {...desk,label:t('Connect C to D','给 C 和 D 连一条边'),act:link,view:deskView,
         hint:t('A, B and C form a triangle. Tap the loose point D to join it to C.','A、B、C 已连成三角形。点纸上单独的 D，把它和 C 连起来。'),
         choices:[{id:'study-link-D',label:t('Draw C–D','画 C—D'),mesh:art.teaching.hits.D,act:link}]};
     }
-    const putAway=()=>{carryDraft(); deskPhase=''; return t('Paper in your book. Take it to the club or leave it at home.','草稿夹进书里了。可以带去学创中心，也可以带回小窝。');};
+    const putAway=()=>{carryDraft();evening.remember('graph'); deskPhase=''; return t('Paper in your book. Take it to the club or leave it at home.','草稿夹进书里了。可以带去学创中心，也可以带回小窝。');};
     return {...desk,view:deskView,label:t('Put the sheet in your book','夹好草稿，带走'),act:putAway,
       hint:annotated?t('Your marked route visits each point exactly once.','你的批注留在纸上，每个顶点恰好经过一次。'):
         t('Can a path that visits all four points once start anywhere?','想一想：四个点各过一次，随便从哪个点出发都行吗？')};
@@ -113,7 +119,7 @@ export function createEveningStudies({scene,lang,stops,world,evening}) {
     }
     if(phase==='complete') return {...board,view,label:t('Save the marked sheet','收起批注，带回家'),hint:
       t(path.join(' → ')+' visits every point once. Which endpoint you choose matters.',path.join(' → ')+'，四个点各过一次。能走完这张图，起点却不能任意选。'),
-      act(){evening.set({draft:'annotated',draftPath:path.join('')}); boardPhase=''; return t('Your marked sheet is ready for the desk at home.','带批注的草稿收好了，可以带回小窝。');}};
+      act(){const route=path.join('');evening.set({draft:'annotated',draftPath:route});evening.remember('graph','find',route);boardPhase=''; return t('Your marked sheet is ready for the desk at home.','带批注的草稿收好了，可以带回小窝。');}};
     return {...board,view,label:t('Fold up the sheet','叠好草稿'),act(){boardPhase='';},
       hint:t('D has degree one. Starting at C leaves a whole branch out of reach.','D 的度为 1，必须是端点；从 C 起笔则会遗漏一侧。'),
       choices:[{id:'study-repeat',label:t('Host again','再主持一次'),act:openDiscussion}]};
@@ -126,6 +132,8 @@ export function createEveningStudies({scene,lang,stops,world,evening}) {
     interactions(){
       const state=evening.get();
       const paper=deskSite(state), slate=boardSite(state);
+      if(!deskPhase && state.album.found.includes('graph')) paper.choices.push({id:'study-to-library',
+        label:t('Take this question to the library','带着图的问题去图书馆'),act:()=>guideToFieldStation('library-recommend')});
       // Close-ups leave room for the mobile controls and expose an exit at
       // every step, including before a visitor has put a pen to the page.
       if(deskPhase==='open') paper.choices.push({id:'study-leave-desk',label:t('Step away','离开讲桌'),act(){deskPhase='';}});

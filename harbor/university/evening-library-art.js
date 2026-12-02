@@ -103,9 +103,21 @@ export function createRecommendationDesk(scene,x,z,groundY,t) {
     face.rotation.x=tilt; face.name='Paper · '+id;
     cards[id]=face; group.add(face);
   }
+  const leaf=labelPlane(2.12,.66,880,272);
+  leaf.face.rotation.x=tilt;leaf.face.name='Library · first lab recollection';
+  leaf.face.position.set(0,1.32,.09);group.add(leaf.face);
+  leaf.paint((c,w,h)=>{
+    c.fillStyle='#f6e8c7';c.fillRect(0,0,w,h);c.fillStyle='#9d573e';c.fillRect(0,0,13,h);
+    c.fillStyle='#785443';printLine(c,t('FIRST LAB  /  CHENXU','第一次进实验室   /   晨旭回忆'),30,46,w-60,27);
+    c.fillStyle='#2d483f';printLine(c,t('A paper recommender for the school library.','给学校图书馆做论文推荐。'),30,117,w-60,43);
+    printLine(c,t('I learned the methods but never got the result I hoped for.','推荐方法学了很多，最终没做出满意的成果。'),30,179,w-60,34);
+    c.fillStyle='#907a56';printLine(c,t('Recollection, paraphrased','据晨旭自述整理'),30,236,w-60,23);
+  });
   let previousHeading=null;
+  const motions=new Map();
   const previousRows=new Map();
-  function show({rows,rule,reader,selected}) {
+  function show({rows,rule,reader,selected,memory=false}) {
+    leaf.face.visible=memory;
     const caption=[reader,rule].filter(Boolean).join('  ·  ');
     if (caption!==previousHeading) {
       heading.paint((c,w,h)=>{
@@ -117,19 +129,33 @@ export function createRecommendationDesk(scene,x,z,groundY,t) {
     }
     rows.forEach((row,i)=>{
       const chosen=row.id===selected, paper=papers[row.id];
-      paper.face.position.set((i-1)*.733,chosen ? 1.339 : 1.258,chosen ? .023 : -.044);
+      paper.face.visible=!memory;
+      const goal=new THREE.Vector3((i-1)*.733,chosen ? 1.339 : 1.258,chosen ? .023 : -.044);
+      if(!motions.has(row.id)) paper.face.position.copy(goal);
+      const old=motions.get(row.id);
+      if(!old || !old.goal.equals(goal)) motions.set(row.id,{from:paper.face.position.clone(),goal,time:0,order:i});
       const key=JSON.stringify([row.title,row.score,i,chosen]);
       if (previousRows.get(row.id)!==key) {
         showPaper(paper,row,i+1,chosen,t); previousRows.set(row.id,key);
       }
     });
   }
+  function update(dt,reduced){
+    for(const [id,motion] of motions) {
+      if(motion.time>=1) continue;
+      motion.time=reduced?1:Math.min(1,motion.time+dt*2.7);
+      const t=motion.time,blend=t*t*(3-2*t),paper=papers[id].face;
+      paper.position.lerpVectors(motion.from,motion.goal,blend);
+      const lift=Math.sin(t*Math.PI)*(motion.from.distanceTo(motion.goal)>.30?.17:.045);
+      paper.position.y+=lift*(1+motion.order*.22);paper.position.z+=lift*.50;
+    }
+  }
   function dispose() {
     group.removeFromParent();
     mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose();
-    for (const {face} of [heading,...Object.values(papers)]) {
+    for (const {face} of [heading,leaf,...Object.values(papers)]) {
       face.material.map.dispose(); face.material.dispose(); face.geometry.dispose();
     }
   }
-  return {group,mesh,cards,show,dispose};
+  return {group,mesh,cards,show,update,dispose};
 }

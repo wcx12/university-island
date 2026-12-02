@@ -67,3 +67,15 @@
   .evening-note-form select,.evening-note-form textarea{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.evening-group summary span{transition:none}}
+#evening-album-page{padding:1rem clamp(1rem,3vw,2rem) 2rem;color:#304138}
+#evening-album-page[hidden]{display:none}
+.book-walks{padding:0 0 .8rem;border-bottom:1px solid #c2b598}
+.book-walks h3,.island-memory-page h4{margin:.5rem 0;font-family:Georgia,"Songti SC",serif}
+[data-interest-buttons],[data-book-entries]{display:flex;flex-wrap:wrap;gap:.45rem}
+.book-walks button,[data-book-entries] button{border:1px solid #9d9a7c;border-radius:4px;background:#f5f0dc;color:#34473a;padding:.42em .65em;cursor:pointer;font:inherit}
+.book-walks button[aria-pressed=true],[data-book-entries] button[aria-pressed=true]{background:#34584b;color:#fff9df}
+[data-interest-stops] button{border:0;background:transparent;text-decoration:underline;text-underline-offset:.22em}
+.island-memory-page{margin:1rem 0;padding:1rem clamp(.8rem,2vw,1.4rem);background:#fff9e9;border-left:4px solid #ac744c;box-shadow:0 2px 8px #4e3a201a}
+.island-memory-page img,.island-memory-page audio{max-width:100%;border-radius:3px}
+.book-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.7rem}
+.book-rankings ol{padding-left:1.45rem}.book-stamp{display:inline-block;padding:.28em .65em;margin:.3em;border:1px dashed #998f76}.book-stamp.stamped{color:#91492f;border:2px solid #a45a43}

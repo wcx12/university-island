@@ -1,5 +1,6 @@
+import {comparison} from './memory-book-data.js';
 import {createExhibit} from './exhibits.js';
-import {stops} from './content.js';
+import {profileEditions,firstYearMemory,stops} from './content.js';
 import {homeMementos, packingMementos} from './evening-home-items.js';
 import {libraryQuery, libraryWords, rankSamplePapers, sampleReaders} from './recommendation-study.js';
 
@@ -84,7 +85,7 @@ export function createTextWalk({host,lang,evening,onChange}) {
       }
       if (route.length===4) {
         say(t('Your route is '+route.join(' → ')+'. It visits all four points exactly once.','你的路线是 '+route.join(' → ')+'，恰好经过四点各一次。'));
-        button('annotate',t('Keep both traces on the sheet','把两条笔迹带在身上'),()=>patch({draft:'annotated',draftPath:route.join('')}));return;
+        button('annotate',t('Keep both traces on the sheet','把两条笔迹带在身上'),()=>{const drawn=route.join('');evening.remember('graph','find',drawn);patch({draft:'annotated',draftPath:drawn});});return;
       }
       say(t('Your neighbour traces C → A → B. D is stranded. Try starting from the leaf instead.','同桌从 C 走到 A，再走到 B。D 落下了。换你从末端的顶点试一条路。'));
       if (route.length) say(route.join(' → '));
@@ -116,7 +117,7 @@ export function createTextWalk({host,lang,evening,onChange}) {
         say(t(...row.paper.title)+' · '+libraryWords(row.paper.format,t));
         say(row.interest ? t('“That is the sort of paper I wanted.”','“这正是我想读的形式。”')
           :t('“Same subject, but I was hoping for '+libraryWords(picked.wants,t)+'.”','“主题是相关的，但我想看的是'+libraryWords(picked.wants,t)+'。”'));
-        if(compared) button('file',t('File the comparison','收好实验记录'),()=>{delivered='filed';patch({experiment:reader});});
+        if(compared) button('file',t('File the comparison','收好实验记录'),()=>{evening.remember('lab-'+reader,'keep',comparison(reader,delivered));delivered='filed';patch({experiment:reader});});
         button('try-again',t('Try another paper','换篇试试'),()=>{delivered='';});
       } else {
         say(rule==='topic'?t('Sorted by subject matches. Hand one paper to the reader.','已按主题命中数排行。挑一篇递给读者。'):t('Sorted by reader preference. Hand one paper to the reader.','已按偏好命中数排行。挑一篇递给读者。'));
@@ -176,9 +177,11 @@ export function createTextWalk({host,lang,evening,onChange}) {
     }
     switch(place) {
       case 'teaching':
+        button('study-memory',t('Sit at the first-year desk','坐到大一自习的位置'),()=>{sceneStep=1;evening.remember('study');});
+        if(sceneStep===1)say(firstYearMemory[lang]);
         if(state.draft==='none') {
           say(t('A, B and C form a triangle on a loose sheet. D stands outside it. Add the edge C—D before you go.','课桌上摊着张草稿，A、B、C 围成三角形，D 孤零零落在外边。下课前还差一笔 C—D。'));
-          button('draw',t('Draw C—D and take the sheet','补上 C—D，夹走草稿'),()=>patch({draft:'sketch'}));
+          button('draw',t('Draw C—D and take the sheet','补上 C—D，夹走草稿'),()=>{evening.remember('graph');patch({draft:'sketch'});});
         } else {
           say(state.draft==='annotated'?t('Both attempts are marked on your graph.','纸上已经留下了两条路线。'):t('The four-point sketch is in your pocket. There is still room in the margin.','四点图已经收进衣袋，页边还留着空白。'));
           visit('center',t('Take it to the discussion table','去学创中心继续画'));visit('home',t('Take it home','直接带回小窝'));
@@ -205,12 +208,18 @@ export function createTextWalk({host,lang,evening,onChange}) {
         for(const [id,name] of Object.entries(meals)) button('order-'+id,t(...name),()=>patch({meal:id,mealEaten:false}));
         break;
       case 'north-lake':
+        button('keep-bells',t('File the chimes in your island book','把听风栏的铃声夹进手册'),()=>evening.remember('bells','keep'));
         say(state.pause==='lake'?t('From the bench, ducks circle their little house. There is a fallen leaf beside your shoe.','坐在岸边，能看见鸭子绕着湖中的小屋游。一片落叶停在你鞋边。'):t('There is an empty seat by the water.','水边空着一个座位。'));
         if(state.pause!=='lake')button('rest',t('Sit for a while','坐一会儿'),()=>patch({pause:'lake'}));
         else if(!state.souvenirs?.includes('leaf') && state.souvenir!=='leaf')button('leaf',t('Pick up the leaf','拾起落叶'),()=>patch({souvenir:'leaf'}));
         else say(t('The leaf is tucked in your pocket.','落叶已经收进衣袋。'));
         break;
-      case 'home':home();break;
+      case 'home':
+        home();
+        for(const edition of profileEditions) button('archive-'+edition.date,edition.date+' · '+edition[lang].term,()=>{
+          evening.remember('profile-'+edition.date);feedback=edition[lang].title+' · '+edition[lang].note;
+        });
+        break;
       case 'graduation':
         say(state.packed?t('You packed the '+t(...objects[state.packed])+'.','毕业行李箱里放着'+t(...objects[state.packed])+'。'):t('The suitcase is open. Pick something from this room for your next trip.','行李箱开着。挑一件屋里的东西，带它去下一段旅程。'));
         for(const item of packingMementos(state)) button('pack-'+item,t(...objects[item]),()=>evening.set({packed:item}),state.packed===item);

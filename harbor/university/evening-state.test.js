@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {comparison} from './memory-book-data.js';
 import {createEveningState} from './evening-state.js';
 
 function browser() {
@@ -38,6 +39,34 @@ test('changes from separate visits merge notes and keep every collected object i
   assert.equal(b.get().notes.meal,'汤面');
   assert.equal(a.finish('ticket').deskItem,'ticket');
   assert.deepEqual(a.start().friends,[]);
+});
+
+test('an edited book keeps both recorded rankings and merges finds across visits',()=>{
+  const host=browser(), first=createEveningState(host), other=createEveningState(host);
+  first.start();
+  const record=comparison('implementation','code');
+  first.remember('lab-implementation','keep',record);
+  other.remember('bells','keep');
+  first.remember('lab-implementation','remove');
+  first.finish('key');
+  const album=first.start().album;
+  assert.deepEqual(album.selected,['bells']);
+  assert.deepEqual(album.experiments.implementation,record);
+  assert.deepEqual(other.remember('lab-implementation','keep').album.selected,['bells','lab-implementation']);
+  assert.deepEqual(createEveningState(host).get().album.found,['lab-implementation','bells']);
+  first.remember('graph','find','DCBA');
+  other.remember('graph','keep');
+  assert.equal(createEveningState(host).get().album.graphPath,'DCBA');
+});
+
+test('old or damaged album entries cannot make up new paper rankings',()=>{
+  const host=browser(), key='university-island.after-class.v1';
+  host.localStorage.setItem(key,JSON.stringify({notes:{turn:'正门'}}));
+  const visit=createEveningState(host), record=comparison('implementation','code');
+  assert.deepEqual(visit.get().album.selected,[]);
+  visit.remember('lab-implementation','keep',{...record,interest:record.interest.map(()=>record.interest[0])});
+  assert.deepEqual(visit.get().album.experiments,{});
+  assert.equal(visit.get().notes.turn,'正门');
 });
 
 test('a damaged or unavailable store still allows a complete evening',()=>{

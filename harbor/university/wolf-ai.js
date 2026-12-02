@@ -1,3 +1,4 @@
+import {attachCampusScene} from './campus-company.js';
 // The backend owns the character prompt and provider credentials.
 export function wolfApiEndpoint(raw = document.body.dataset.wolfApi) {
   if (!raw?.trim()) return null;
@@ -28,7 +29,7 @@ export async function requestResidentReply({endpoint, payload, signal}) {
       method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
       referrerPolicy: 'no-referrer', signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload),
+      body: JSON.stringify(attachCampusScene(payload)),
     });
     if (!response.ok) {
       const error = new Error('Chat request failed');

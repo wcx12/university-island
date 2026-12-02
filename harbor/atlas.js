@@ -281,6 +281,40 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       if (!evening.get().active && evening.get().deskItem) journal.open();
       else startAfterClass();
     }
+    else if(campus && location.hash==='#campus-archive'){
+      if(!field || !car)journal?.open('home');
+      else{
+        startAt(stops.find(s=>s.id==='home'));changeTransport('walk');
+        const desk=field.homeArchive;
+        if(field.restoreHomeCheckpoint([desk.x,desk.z,Math.PI/2],'main') || car.canWalkAt(desk.x,desk.z)){
+          car.reset(desk.x,desk.z,Math.PI/2);field.chooseStation(desk.id);
+          selectCamera('first',true);
+        }else guideEvening('home');
+      }
+    }
+    else if(campus && location.hash==='#meet-table-friends'){
+      startAtSunTable('play');field?.inviteWolfToSun();
+    }
+    else if (campus && location.hash==='#island-album') journal?.open('album');
+    else if(campus && ['#campus-fork','#lakeside-chimes'].includes(location.hash)){
+      const lake=location.hash==='#lakeside-chimes';
+      if(!field || !car) journal?.open(lake?'north-lake':'gate');
+      else {
+        startAt(stops.find(s=>s.id===(lake?'north-lake':'center')));changeTransport('walk');
+        const site=field.station(lake?'lake-chimes':'walk-route-wheel');
+        if(site && car.canWalkAt(site.x,site.z)){car.reset(site.x,site.z,Math.PI/2);field.chooseStation(site.id);}
+        else if(site) guideToFieldStation(site.id);
+      }
+    }
+    else if (campus && location.hash==='#first-lab') {
+      if(!field || !car) journal?.open('library');
+      else {
+        startAt(stops.find(s=>s.id==='library'));changeTransport('walk');
+        const desk=field.station('library-recommend');
+        if(desk && car.canWalkAt(desk.x,desk.z)) {car.reset(desk.x,desk.z,Math.PI/2);field.chooseStation(desk.id);}
+        else guideToFieldStation('library-recommend');
+      }
+    }
     else if (location.hash==='#evening-journal' && journal) journal.open();
     else if (location.hash === '#first-person' && campus) selectCamera('first',true);
     else if (location.hash === '#second-person' && campus) selectCamera('second',true);
@@ -328,7 +362,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       });
     });
     window.addEventListener('hashchange', event => {
-      if (journal?.isOpen() && !['#evening-journal','#after-class'].includes(location.hash)) journal.close();
+      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
@@ -667,7 +701,7 @@ export function startAtlas({ buildWorld, geography, stops, createExhibit, create
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
       clearInput, guideToFieldStation,
     });
-    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,
+    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,guideToFieldStation,soundEnabled:()=>sound,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     bumperRide=createBumperRide?.({stage,lang,geography,world,scene,field,traveler:car,replay:startBumperRide});
     const tableCard=stage.querySelector('.field-card');

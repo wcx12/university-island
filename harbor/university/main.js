@@ -30,6 +30,7 @@ import { createElevenResident } from './eleven-resident.js';
 import { elevenPlaceObstacles } from './eleven-places.js';
 import { createHeroView } from './hero-view.js';
 import { sunTableObstacles } from './sun-table.js';
+import {walkProps} from './campus-walks.js';
 import {createEveningState} from './evening-state.js';
 import {createEveningJournal} from './evening-journal.js';
 import {eveningStudyObstacles} from './evening-studies.js';
@@ -46,6 +47,7 @@ function buildWorld(scene) {
     addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground, architecturalOcclusion) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles(),
     ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles());
+  for(const [key,p] of Object.entries(walkProps)) world.obstacles.push({...p,halfX:key==='lake'?.73:.38,halfZ:.25});
   const model = createWolfModel(scene, appearance);
   companion = createWolfBehavior({model, appearance, stops, geography, obstacles:world.obstacles, heightAt:ground.heightAt});
   return {...world, companion, heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
