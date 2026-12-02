@@ -21,25 +21,62 @@ function bankOffset(ring, distance) {
   });
 }
 
+function addShingle(kit,ring,waterSide,pockets) {
+  const wet=bankOffset(ring,.48*waterSide), dry=bankOffset(ring,-.19*waterSide);
+  const slate=['#687b72','#788b7e','#8a9484'], limestone=['#b5b19a','#c9bd9d','#a7ab94'];
+  let seed=7147;
+  function random() {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  for(let i=0;i<ring.length;i++) {
+    const next=(i+1)%ring.length;
+    const length=Math.hypot(ring[next][0]-ring[i][0],ring[next][1]-ring[i][1]);
+    const steps=Math.ceil(length/.42);
+    for(let j=0;j<steps;j++) {
+      const t=(j+.18+.64*random())/steps;
+      const x=ring[i][0]+t*(ring[next][0]-ring[i][0]);
+      const z=ring[i][1]+t*(ring[next][1]-ring[i][1]);
+      // Deposits gather in bays rather than forming a stone border all around the lake.
+      if (!pockets.some(([cx,cz,r])=>Math.hypot(x-cx,z-cz)<r)) continue;
+      const exposed=random();
+      const at=axis=>{
+        const a=wet[i][axis]+t*(wet[next][axis]-wet[i][axis]);
+        const b=dry[i][axis]+t*(dry[next][axis]-dry[i][axis]);
+        return a+exposed*(b-a);
+      };
+      const size=.13+.22*random()**2;
+      const palette=exposed>.57 ? limestone : slate;
+      kit.stone(at(0),.058+exposed*.018,at(1),size,size*(.28+.18*random()),size*(.62+.36*random()),
+        palette[Math.floor(random()*palette.length)],random()*Math.PI).castShadow=false;
+    }
+  }
+}
+
 export function addNorthLake(kit, inscription) {
-  const {root,group,box,stone,obstacles} = kit;
+  const {root,group,box,stone,obstacles,surfaces} = kit;
   const {shoreline,island} = northLake;
   const flat=(points,y,color)=>kit.groundPolygon(root,points,y,color);
   // From the outer edge of the running path down to the blue-green shallows.
+  const track=surfaces.gravel.clone();
+  track.color.set('#e6babc');
   flat(bankOffset(shoreline,2.05),.018,'#d4bf9c');
-  flat(bankOffset(shoreline,1.87),.031,'#b37358');
+  flat(bankOffset(shoreline,1.87),.031,track);
   flat(bankOffset(shoreline,.73),.044,'#d7c6a5');
-  flat(bankOffset(shoreline,.49),.057,'#a5b17d');
-  flat(bankOffset(shoreline,.18),.068,'#c1bda0');
+  flat(bankOffset(shoreline,.49),.057,surfaces.lawn);
+  flat(bankOffset(shoreline,.18),.068,surfaces.sand);
 
   const animateWater=addLakeWater(kit,northLake);
 
-  flat(island,.116,'#c2b694');
-  flat(bankOffset(island,-.28),.13,'#a1b27a');
+  flat(island,.116,surfaces.sand);
+  flat(bankOffset(island,-.28),.13,surfaces.lawn);
+  addShingle(kit,shoreline,-1,[[21,-76,3.5],[27.1,-71.4,2.8],[35.1,-66.8,3.6],[50.3,-70.7,3.1],
+    [56.7,-83.3,3.1],[32.6,-88.8,3.9],[23.8,-87,2.3]]);
+  addShingle(kit,island,1,[[38.4,-72.9,2],[43.1,-74.6,2.4]]);
   addLakeBridge(kit);
 
   // A paved threshold connects the jogging path and boardwalk to the lane.
-  flat([[29.6,-62.63],[35.7,-62.63],[35.25,-65.67],[31.7,-66.03]],.115,'#d8c6a2');
+  flat([[29.6,-62.63],[35.7,-62.63],[35.25,-65.67],[31.7,-66.03]],.115,surfaces.pavers('#d8c6a2'));
   for (const [x,z,len] of [[31.4,-63.12,2.5],[33.8,-63.74,2.1],[32.65,-64.52,3.1]]) {
     box(root,x,.13,z,len,.012,.035,'#ac9a7d');
   }

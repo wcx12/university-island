@@ -3,6 +3,7 @@ import {batchStatic} from '../batch.js';
 import {houseFloorOutline,mainEnvelopePiers,mainEnvelopeWalls,upperEnvelopeWalls,planPoint} from './hillside-envelope.js';
 import {addHillsideTerrace} from './hillside-terrace.js';
 import {cladLimestonePanel,honedLimestone} from './hillside-limestone.js';
+import {cladOakBoard,cladDistantScreen} from './hillside-timber.js';
 import {innerCourtWater} from './hillside-terrace-plan.js';
 import {addArrivalArchitecture,addGalleryBalustrade,galleryOpening} from './hillside-arrival.js';
 import {addCourtyardTree,addBalconyPlanting} from './hillside-planting.js';
@@ -89,8 +90,7 @@ function bandedWall(kit,wall,width,bottom,top,finish,surfaces,poolSide) {
     kit.box(wall,0,mid,0,width,h,.13,'#5d4739');
     const count=Math.max(1,Math.floor(width/.155));
     for(let i=0;i<count;i++) {
-      const tone=['#9b7151','#aa805d','#876248','#b18a65','#9d7557'][i%5];
-      kit.box(wall,x0+(i+.5)*width/count,mid,0,.081,h,.215,tone);
+      cladOakBoard(kit.box(wall,x0+(i+.5)*width/count,mid,0,.081,h,.215,oak),i);
     }
     for(const y of [bottom+.045,top-.045]) kit.box(wall,0,y,0,width,.086,.22,bronze);
   } else {
@@ -109,7 +109,8 @@ function walls(kit,fixed,near,spans,base,head,surfaces,overview=false) {
   for(const {a,b,finish,front} of spans) {
     const [wall,width]=wallFrame(front?near:fixed,a,b);
     if(overview && finish!=='glass') {
-      kit.box(wall,0,(base+head)/2,0,width,head-base,.19,finish==='slats'?oak:travertine);
+      const surface=kit.box(wall,0,(base+head)/2,0,width,head-base,.19,finish==='slats'?oak:travertine);
+      if(finish==='slats') cladDistantScreen(surface,width);
     } else bandedWall(kit,wall,width,base,head,finish,surfaces,!front);
   }
 }
@@ -122,8 +123,7 @@ function timberCeiling(kit,group,xa,za,xb,zb,y) {
   const count=Math.max(1,Math.floor((x2-x1)/.18));
   for(let i=0;i<count;i++){
     const x=x1+(x2-x1)*(i+.5)/count;
-    kit.box(group,x,y-.042,(z1+z2)*.5,(x2-x1)/count-.035,.050,z2-z1,
-      ['#ad805e','#c1956f','#a47957','#bc926b','#a98160'][i%5]);
+    cladOakBoard(kit.box(group,x,y-.042,(z1+z2)*.5,(x2-x1)/count-.035,.050,z2-z1,oak),i,true);
   }
 }
 

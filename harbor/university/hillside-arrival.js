@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {cladOakBoard} from './hillside-timber.js';
 
 // Island-side approach to the architect's existing entrance and open tree court.
 // The street, gate threshold and upstairs suites stay at their surveyed axes.
@@ -10,7 +11,6 @@ const piers=[
 ];
 const gardenEdge={x:-8.78,z:1.74,w:4.96,d:.68};
 const courtColumns=[[2.86,-4.67],[6.84,-5.12]];
-const timber=['#aa7e60','#b48967','#946f54','#b58b65'];
 const bronze='#75604a',lightStone='#e0d5c5',shadow='#463e36';
 
 function shapeSurface(kit,root,outline,top,color,ground=false) {
@@ -65,7 +65,7 @@ function porteCochere(kit,street,led) {
   const bays=56,pitch=(width-.45)/bays;
   for(let i=0;i<bays;i++) {
     const cx=x-width/2+.225+(i+.5)*pitch;
-    kit.box(street,cx,underside-.023,z,pitch-.022,.045,depth-.39,timber[i%4]);
+    cladOakBoard(kit.box(street,cx,underside-.023,z,pitch-.022,.045,depth-.39,'#aa7e60'),i,true);
   }
   for(const zEdge of [z-depth/2,z+depth/2]) {
     kit.box(street,x,3.894,zEdge,width-.02,.08,.038,bronze);

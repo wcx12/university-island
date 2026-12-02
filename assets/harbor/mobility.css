@@ -29,6 +29,11 @@
 .university .scene-tools :is(.travel-selector,.camera-selector) button[aria-pressed="true"] { background:#315846; color:#fff9e8; }
 .university .scene-tools :is(.travel-selector,.camera-selector) button:hover:not([aria-pressed="true"]) { background:#e5eada; }
 .university :is(.travel-selector,.camera-selector) button:focus-visible { outline:2px solid #d98643; outline-offset:-3px; }
+.university #render-quality {
+  align-self:stretch; min-height:36px; padding:0 5px;
+  border:1px solid #788e7c; border-radius:5px; color:#304b40; background:#faf8ed;
+  font:600 12px/1.2 var(--sans); cursor:pointer;
+}
 .university :is(.travel-selector,.camera-selector) svg { width:17px; height:17px; }
 .university .scene-tools .camera-selector button[hidden], .stage .first-look-tip { display:none }
 .stage.driving[data-camera-view="first"] .first-look-tip { display:inline }
@@ -80,7 +85,7 @@
     transform: translateY(-2px) rotate(45deg);
   }
   .university .scene-tools.tools-open .tools-toggle::after { transform: translateY(2px) rotate(225deg) }
-  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#audio,#reset) { display: none }
+  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#render-quality,#audio,#reset) { display: none }
   .university .stage:not(.driving) .scene-tools.tools-open { max-width: calc(100% - 109px) }
   .university .stage.driving[data-travel-mode=walk] #speed { display: none }
 }

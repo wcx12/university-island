@@ -34,11 +34,35 @@ function unpackTexture(name, width, height, encoded) {
   return map;
 }
 
-let complexion, eyes;
+let complexion, eyes, roughness;
 export function getHeroFaceTexture() {
   return complexion ??= unpackTexture('Hero · painted skin, brows and lips', 224, 416, skinSwatch);
 }
 
 export function getHeroEyeTexture() {
   return eyes ??= unpackTexture('Hero · brown iris and lid margin', 160, 64, eyeSwatch);
+}
+
+export function getHeroSkinRoughness() {
+  if (roughness) return roughness;
+  // Use the same mirrored face coordinates as the painted complexion. Soft
+  // specular zones let the nose bridge and lower lip catch the moving light
+  // while the cheek stays matte. No extra geometry or transparent skin layer.
+  const width=64,height=112,data=new Uint8Array(width*height*4);
+  for (let row=0;row<height;row++) {
+    const y=(row+.5)/height*.36-.025;
+    for (let column=0;column<width;column++) {
+      const z=(column+.5)/width*.192;
+      const oval=(cy,cz,ry,rz)=>Math.exp(-(((y-cy)/ry)**2+((z-cz)/rz)**2));
+      const finish=.80-.23*oval(.164,0,.046,.025)-.10*oval(.266,0,.040,.063)
+        -.09*oval(.181,.112,.023,.045)-.28*oval(.075,.012,.010,.039);
+      const i=(row*width+column)*4;
+      data[i]=data[i+1]=data[i+2]=Math.round(255*finish); data[i+3]=255;
+    }
+  }
+  roughness=new THREE.DataTexture(data,width,height);
+  roughness.name='Hero · skin and lip roughness';
+  roughness.generateMipmaps=true; roughness.magFilter=THREE.LinearFilter;
+  roughness.minFilter=THREE.LinearMipmapLinearFilter; roughness.needsUpdate=true;
+  return roughness;
 }

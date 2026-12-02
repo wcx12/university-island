@@ -14,11 +14,11 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
     let jointIndex=bones.indexOf(joint);
     if (jointIndex === -1) jointIndex=bones.push(joint)-1;
     const first=vertices.length/3;
-    tint.setHex(color);
     for (let r=0;r<rows.length;r++) {
       const [y,cx,rx,rz,cz=0]=rows[r];
       for (let j=0;j<sides;j++) {
         const a=2*Math.PI*j/sides;
+        tint.setHex(typeof color==='function'?color(r,a):color);
         vertices.push(cx+rx*Math.cos(a),y+(r===0 && edge?edge(a):0),cz+rz*Math.sin(a));
         colors.push(tint.r,tint.g,tint.b);
         joints.push(jointIndex,0,0,0); weights.push(1,0,0,0);
@@ -35,14 +35,25 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
   shape(root,trousers,[[-.073,-.017,.078,.11],[.055,-.008,.126,.17]]);
   shape(chest,jacket,[[.043,0,.145,.195],[.10,0,.153,.205],[.485,.009,.165,.252],[.57,0,.136,.200],[.62,0,.10,.11]]);
   shape(chest,shirt,[[.022,.122,.024,.132],[.078,.150,.013,.081],[.38,.177,.015,.079],[.47,.178,.015,.082],[.58,.124,.013,.080],[.615,.072,.025,.06]]);
-  if (mode!=='drive') shape(chest,sling,[[.200,-.171,.039,.089,-.047],[.257,-.189,.055,.162,-.008],
-    [.368,-.197,.054,.172,.012],[.455,-.187,.041,.098,.041]]);
+  if (mode!=='drive') {
+    shape(chest,sling,[[.200,-.171,.039,.089,-.047],[.257,-.189,.055,.162,-.008],
+      [.368,-.197,.054,.172,.012],[.455,-.187,.041,.098,.041]]);
+    // Match the crossing on the real sling even when the entire jacket is
+    // only a few screen pixels across.
+    shape(chest,0x373c40,[[.229,.032,.011,.021,-.196],[.272,.126,.010,.024,-.137],
+      [.344,.171,.009,.024,-.039],[.415,.192,.009,.024,.037],
+      [.515,.160,.009,.023,.110],[.570,.084,.011,.018,.148]]);
+  }
   shape(chest,skin,[[.596,.001,.078,.074],[.727,.01,.084,.079]]);
   shape(head,skin,[[-.010,.067,.073,.077],[.071,.025,.135,.137],[.204,-.016,.184,.174],
     [.345,-.026,.171,.167],[.423,-.043,.098,.11]]);
-  shape(head,0x322d31,[[.197,-.029,.171,.181],[.305,-.034,.199,.202],
-    [.405,-.046,.180,.184],[.476,-.065,.088,.094]],
-    a=>.095*Math.cos(a)-.018*Math.sin(3*a));
+  // The exposed forehead, lifted front and side part are large enough to
+  // keep their silhouette and a broad value change at atlas scale.
+  shape(head,(row,angle)=>row===0 ? 0x332f32 :
+    (Math.cos(angle+.75)>.40 && row>1 ? 0x4c4340 : 0x3d3838),
+    [[.202,-.029,.171,.181],[.322,-.031,.195,.197],[.412,-.036,.171,.176,.006],
+      [.469,-.048,.094,.095,-.015],[.481,-.050,.041,.042,-.019]],
+    a=>.108*Math.cos(a)-.013*Math.sin(3*a)+.010*Math.cos(2*a+.6));
   for (const {shoulder,forearm,hand} of arms) {
     shape(shoulder,jacket,[[-.314,0,.071,.074],[-.10,0,.083,.085],[.013,0,.079,.084]]);
     shape(forearm,jacket,[[-.247,0,.050,.053],[-.153,0,.064,.069],[.020,0,.072,.074]]);
@@ -51,7 +62,8 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
   for (const {thigh,shin,shoe} of legs) {
     shape(thigh,trousers,[[-.469,.002,.077,.076],[-.29,0,.100,.094],[.022,-.009,.114,.108]]);
     shape(shin,trousers,[[-.449,0,.070,.069],[-.19,-.013,.090,.084],[.023,.004,.082,.078]]);
-    shape(shoe,0xe2ddcd,[[-.088,.047,.151,.068],[-.050,.051,.163,.076],[.036,-.008,.103,.062]]);
+    shape(shoe,row=>row<2?0xb8b4a9:0xe9e4d8,[[-.088,.047,.151,.068],
+      [-.069,.050,.162,.076],[-.054,.051,.163,.076],[.036,-.008,.103,.062]]);
   }
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));

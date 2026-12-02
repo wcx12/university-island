@@ -4,6 +4,7 @@ import { createFrameClock } from '../frame-clock.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createTravelModels } from './travel-models.js';
 import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
+import { createPixelRatioLimit } from './render-scale.js';
 
 // The island lends this view its canvas. The parked car, the player's position
 // and the island camera all stay where the visitor left them.
@@ -20,6 +21,7 @@ export function createHeroView({getRenderer, onOpen}) {
   const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3(), portraitAnchor = new THREE.Vector3();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
   let renderer, owner, scene, models, car, figure, head;
+  let originalRatio, limitRatio;
   let mode = 'walk', detail = false, yaw = .63, pitch = .10, fullHeight = 2.4;
   let pointer = null, lastX = 0, lastY = 0;
   let playing = false, clipTime = 0, dirty = true;
@@ -99,11 +101,14 @@ export function createHeroView({getRenderer, onOpen}) {
     const width=stage.clientWidth, height=stage.clientHeight;
     if (!width || !height) return;
     renderer.getSize(renderSize);
-    const resized=width!==renderSize.x || height!==renderSize.y;
+    // This compact portrait can afford its own sampling density even when a
+    // large island view had to reduce its resolution on the same device.
+    const ratio=limitRatio(width,height,Math.max(2,window.devicePixelRatio || 1));
+    const resized=width!==renderSize.x || height!==renderSize.y || ratio!==renderer.getPixelRatio();
     if (!playing && !dirty && !resized) return;
     const dt=clock.sample(time);
     if (dt===null) return;
-    if (resized) renderer.setSize(width,height,false);
+    if (resized) renderer.setDrawingBufferSize(width,height,ratio);
     dirty=false;
     if (playing && dt>0) advanceClip(dt);
     const aspect=width/height;
@@ -132,7 +137,7 @@ export function createHeroView({getRenderer, onOpen}) {
   function release() {
     if (renderer && owner) {
       owner.append(renderer.domElement);
-      renderer.setSize(originalSize.x,originalSize.y,false);
+      renderer.setDrawingBufferSize(originalSize.x,originalSize.y,originalRatio);
     }
     renderer=null; owner=null; pointer=null; clock.reset();
   }
@@ -148,7 +153,9 @@ export function createHeroView({getRenderer, onOpen}) {
     if (!renderer) { staticView(); return; }
     owner=renderer.domElement.parentNode;
     renderer.getSize(originalSize);
+    originalRatio=renderer.getPixelRatio();
     try {
+      limitRatio=createPixelRatioLimit(renderer);
       if (!scene) studio();
       setPlaying(!reduced.matches);
       select('walk');

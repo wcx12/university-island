@@ -300,7 +300,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     if(scenicSites.some(([sx,sz])=>Math.abs(x-sx)<6.2+r && Math.abs(z-sz)<4+r)) return false;
     return roadDistance(x,z)>r+2.78;
   }
-  const animateScenery=addScenery({root,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,
+  const animateScenery=addScenery({root,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,surfaces,
     obstacles,isLand,isClear,landContours,lookouts,hills,roadDistance,routes});
   // Low crests in the outer water avoid overloading the coast with an even grid.
   const ripple=campus ? null : new THREE.MeshBasicMaterial({color:'#a6dacf'});

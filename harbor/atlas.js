@@ -626,6 +626,18 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.7));
     const updateScale=createCampusRenderScale?.(renderer);
+    const quality = $('#render-quality');
+    if (quality && updateScale) {
+      const key = 'university-island.render-quality';
+      try { quality.value = localStorage.getItem(key) === 'high' ? 'high' : 'auto'; } catch {}
+      updateScale.setMode(quality.value);
+      quality.hidden = false;
+      quality.onchange = () => {
+        updateScale.setMode(quality.value);
+        try { localStorage.setItem(key, quality.value); } catch {}
+        if (driving) mount.focus({preventScroll:true});
+      };
+    }
     if (campus && typeof IntersectionObserver!=='undefined') {
       const visibility=new IntersectionObserver(([entry])=>{mapOnScreen=entry.isIntersecting;});
       visibility.observe(stage);
@@ -637,7 +649,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
     mount.append(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color('#89cabc');
-    const updateCampusLight=createCampusDaylight?.(scene);
+    const updateCampusLight=createCampusDaylight?.(scene, renderer, () => quality?.value === 'high');
     if (!updateCampusLight) {
       scene.add(new THREE.HemisphereLight(0xfff7e5,0xffcd9c,1.63));
       const sun=new THREE.DirectionalLight(0xffeed7,2.15);
@@ -848,9 +860,10 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       elapsed += dt;
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;
-      updateScale?.(w,h,time,driving && !paused);
       const resized = w !== width || h !== height;
-      if (resized) { width=w; height=h; renderer.setSize(w,h,false); }
+      if (updateScale) updateScale(w,h,time,driving && !paused);
+      else if (resized) renderer.setSize(w,h,false);
+      if (resized) { width=w; height=h; }
       const ratio = w/h;
       const portraitMap = window.innerWidth <= 700 && ratio < 1.5;
       const atlasAngle = portraitMap ? portraitView : wideView;

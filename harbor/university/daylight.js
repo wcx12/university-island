@@ -6,7 +6,7 @@ export const eveningSunOffset=new Vector3(-158,66,54);
 export const nightMoonOffset=new Vector3(-128,97,-69);
 export const dawnSunOffset=new Vector3(135,40,-118);
 const blueHourOffset=new Vector3(-165,36,58);
-const daylight={direction:sunOffset,sun:0xffead1,power:2.28,sky:0xe5f1fa,ground:0xdbc5ab,fill:1.60};
+const daylight={direction:sunOffset,sun:0xffedd6,power:2.30,sky:0xe1efff,ground:0xb9af9d,fill:1.54};
 const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
 const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
 const night={direction:nightMoonOffset,sun:0xadc8ee,power:.23,sky:0x899ec3,ground:0x535b71,fill:.36};
@@ -20,22 +20,24 @@ export function hillsideLightMode(scene,evening=false) {
   return evening?'sunset':'day';
 }
 
-export function createCampusDaylight(scene) {
-  const fill=new HemisphereLight(0xe5f1fa,0xdbc5ab,1.60);
-  const sun=new DirectionalLight(0xffead1,2.28);
+export function createCampusDaylight(scene,renderer,highQuality=()=>false) {
+  const fill=new HemisphereLight(daylight.sky,daylight.ground,daylight.fill);
+  const sun=new DirectionalLight(daylight.sun,daylight.power);
   sun.position.copy(sunOffset);
   sun.castShadow=true;
   const shadow=sun.shadow;
-  shadow.mapSize.set(2048,2048);
+  const maxSize=renderer?.capabilities?.maxTextureSize??2048;
+  const normalSize=Math.min(2048,maxSize);
+  const fineSize=globalThis.matchMedia?.('(pointer: coarse)').matches ? normalSize : Math.min(4096,maxSize);
+  shadow.mapSize.set(normalSize,normalSize);
   Object.assign(shadow.camera,{near:1,far:560});
-  shadow.bias=-.00007;
   shadow.autoUpdate=false;
   scene.add(fill,sun,sun.target);
 
   const horizontal=new Vector3(), right=new Vector3();
-  let direction, sinElevation;
+  let direction, sinElevation, cosElevation;
   const focus=new Vector3(), forward=new Vector3();
-  let previousSpan=0, lastShadow=-Infinity, previousCamera;
+  let previousSpan=0, previousHeight=0, lastShadow=-Infinity, previousCamera;
 
   return function update(center,viewWidth,aspect,camera,driving,time,evening=false) {
     const light=lights[hillsideLightMode(scene,evening)];
@@ -45,6 +47,7 @@ export function createCampusDaylight(scene) {
       horizontal.set(direction.x,0,direction.z).normalize();
       right.set(horizontal.z,0,-horizontal.x);
       sinElevation=direction.y/direction.length();
+      cosElevation=Math.sqrt(1-sinElevation*sinElevation);
       // Amber west light on brick and leaves, with enough blue skylight for
       // the shaded doorways, blackboard and the road east of the campus gate.
       sun.color.setHex(light.sun);
@@ -52,39 +55,58 @@ export function createCampusDaylight(scene) {
       fill.color.setHex(light.sky);
       fill.groundColor.setHex(light.ground);
       fill.intensity=light.fill;
+      // Open sky from the side opposite the sun shapes shaded faces and stone
+      // steps. Use the existing hemisphere so the scene still has one shadow pass.
+      if (light===daylight) fill.position.set(-horizontal.x*.48,1,-horizontal.z*.48).normalize();
+      else fill.position.set(0,1,0);
     }
     focus.copy(center);
     let radius;
     if (camera.isPerspectiveCamera) {
       // Keep the paths and the facades ahead of the player inside the lit region.
       camera.getWorldDirection(forward);
-      focus.copy(camera.position).addScaledVector(forward,10);
-      radius=36;
+      focus.copy(camera.position);
+      focus.x+=forward.x*12; focus.z+=forward.z*12;
+      radius=MathUtils.clamp(17+10*Math.tan(MathUtils.degToRad(camera.fov*.5))*Math.max(1,aspect),27,40);
     } else {
       radius=MathUtils.clamp(Math.max(viewWidth,viewWidth/aspect*1.35)*.76,11,280);
     }
     // A fixed extent and a texel-aligned origin prevent the shadow grid from
     // crawling over window frames or shoes as the follow camera eases to a stop.
+    const size=highQuality()?fineSize:normalSize;
+    const resized=size!==shadow.mapSize.x;
+    if (resized) {
+      shadow.map?.dispose();
+      shadow.map=null;
+      shadow.mapSize.set(size,size);
+    }
     const span=Math.ceil(radius);
-    const texel=span*2/shadow.mapSize.x;
+    // Ground is foreshortened on the vertical light-space axis. Keep extra
+    // room for rooftops and treetops while concentrating samples on the street.
+    const height=Math.ceil(Math.min(radius, radius*sinElevation+12*cosElevation));
+    const texel=span*2/size, texelY=height*2/size;
     const a=Math.round(focus.dot(right)/texel)*texel;
-    const b=Math.round(focus.dot(horizontal)*sinElevation/texel)*texel/sinElevation;
+    const vertical=focus.dot(horizontal)*sinElevation-focus.y*cosElevation;
+    const b=Math.round(vertical/texelY)*texelY/sinElevation;
     const x=a*right.x+b*horizontal.x, z=a*right.z+b*horizontal.z;
-    const moved=changed || span!==previousSpan || x!==sun.target.position.x || z!==sun.target.position.z;
-    if (moved) {
+    const refit=resized || span!==previousSpan || height!==previousHeight;
+    // A move to another building or a camera cut needs a fresh map now. Small
+    // movements can reuse the previous world-space shadow until the next sample.
+    const leap=Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>span*.20;
+    const interval=driving ? 32 : viewWidth<70 ? 65 : 200;
+    if (changed || refit || leap || previousCamera!==camera || time-lastShadow>=interval) {
       sun.target.position.set(x,0,z);
       sun.position.copy(direction).add(sun.target.position);
-      if (span!==previousSpan) {
-        Object.assign(shadow.camera,{left:-span,right:span,top:span,bottom:-span});
+      if (refit) {
+        Object.assign(shadow.camera,{left:-span,right:span,top:height,bottom:-height});
         shadow.camera.updateProjectionMatrix();
-        shadow.normalBias=Math.min(.046,.004+span*.00038);
+        // Bias in world metres: shoes and chair legs keep their contact shadows
+        // when zooming in, even though the light's depth range covers the island.
+        shadow.normalBias=MathUtils.clamp(texel*.6,.004,.046);
+        shadow.bias=-MathUtils.clamp(texel*.24,.0025,.030)/(shadow.camera.far-shadow.camera.near);
         previousSpan=span;
+        previousHeight=height;
       }
-    }
-    // Once the atlas settles, only the miniature residents move. Keep their
-    // shadows alive without redrawing the entire island on every map frame.
-    const interval=driving ? 32 : viewWidth<70 ? 65 : 200;
-    if (moved || previousCamera!==camera || time-lastShadow>=interval) {
       shadow.needsUpdate=true;
       lastShadow=time;
       previousCamera=camera;

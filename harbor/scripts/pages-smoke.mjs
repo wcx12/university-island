@@ -40,6 +40,27 @@ async function visitEveryPlace(page) {
 }
 
 try {
+  await check('High quality increases the drawing buffer and survives a reload', async page => {
+    await page.setViewportSize({width:960, height:640});
+    await page.goto(campus);
+    const quality = page.locator('#render-quality');
+    await quality.waitFor();
+    assert.equal(await quality.inputValue(), 'auto');
+    await quality.selectOption('high');
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('#scene canvas');
+      return canvas?.clientWidth > 0 && canvas.width > canvas.clientWidth && canvas.height > canvas.clientHeight;
+    });
+    await page.reload();
+    await quality.waitFor();
+    assert.equal(await quality.inputValue(), 'high');
+    await quality.selectOption('auto');
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('#scene canvas');
+      return canvas?.width > 0 && canvas.width === canvas.clientWidth;
+    });
+  });
+
   await check('Eight 3D exhibits open and dismiss; sharing preserves the selected work', async page => {
     await page.goto(campus);
     await page.locator('#scene[data-ready=true]').waitFor();

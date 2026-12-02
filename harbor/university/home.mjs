@@ -96,7 +96,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
         <button type="button" id="fit-world" aria-label="${t('Show the whole island','查看全岛')}">${icon('expand')}${t('Fit island','全图')}</button>
       </div>
       <div class="scene-tools">
-        <button class="tools-toggle" type="button" aria-expanded="false" aria-controls="travel-options camera-options audio reset">${t('Travel & view','出行与视角')}</button>
+        <button class="tools-toggle" type="button" aria-expanded="false" aria-controls="travel-options camera-options render-quality audio reset">${t('Travel & view','出行与视角')}</button>
         <div class="travel-selector" id="travel-options" hidden role="group" aria-label="${t('Travel mode','出行方式')}">${travelButtons}</div>
         <div class="camera-selector" id="camera-options" role="group" aria-label="${t('Camera view','游玩视角')}">
           <button class="observer-toggle" type="button" data-view-third hidden aria-pressed="true" title="${t('Overhead view','第三人称俯视')}">${t('Overhead','俯视')}</button>
@@ -104,6 +104,10 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
           <button class="observer-toggle" type="button" data-toggle-second-person hidden aria-pressed="false" aria-keyshortcuts="V" aria-label="${t('Second-person view through Lang Erxia’s eyes','第二人称视角，从狼二夏眼里看自己')}" title="${t('Look through Lang Erxia’s eyes (V)','从狼二夏眼里看自己（V）')}">${t('Lang Erxia','狼二夏视角')}<kbd aria-hidden="true">V</kbd></button>
         </div>
         <span id="travel-notice" role="status"></span>
+        <select id="render-quality" aria-label="${t('3D rendering quality','3D 画质')}" hidden>
+          <option value="auto">${t('Quality · Auto','画质 · 自动')}</option>
+          <option value="high">${t('Quality · High','画质 · 高清')}</option>
+        </select>
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle engine sound','切换引擎音效')}" title="${t('Engine sound','引擎音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
         <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>
       </div>

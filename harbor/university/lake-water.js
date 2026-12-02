@@ -9,7 +9,7 @@ function waterColour(shore, island, bounds) {
     const [nx,nz]=ring[(i+1)%ring.length], dx=nx-x, dz=nz-z;
     segments.push({x,z,dx,dz,reciprocal:1/(dx*dx+dz*dz)});
   });
-  const shallow=[169,187,145], middle=[94,155,139], deep=[54,123,115];
+  const shallow=[190,197,157], middle=[83,160,148], deep=[42,116,119];
   for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
     const x=bounds.x+(i+.5)*bounds.w/width, z=bounds.z+(j+.5)*bounds.h/height;
     let d2=Infinity;
@@ -23,7 +23,8 @@ function waterColour(shore, island, bounds) {
     const mottling=(Math.sin(x*.72+z*.44)+Math.sin(z*1.36-x*.49))*(2.8-bed);
     const index=(j*width+i)*4;
     for(let k=0;k<3;k++) data[index+k]=THREE.MathUtils.lerp(THREE.MathUtils.lerp(shallow[k],middle[k],s),deep[k],bed)+mottling;
-    data[index+3]=255;
+    // The fourth channel holds metres to the bank (0–4) for the shallow bed.
+    data[index+3]=Math.round(255*Math.min(1,depth/4));
   }
   const texture=new THREE.DataTexture(data,width,height);
   texture.colorSpace=THREE.SRGBColorSpace; texture.generateMipmaps=true;
@@ -32,17 +33,62 @@ function waterColour(shore, island, bounds) {
   return texture;
 }
 
+// A repeatable tile supplies the pebble bed (red) and refracted light
+// (green). Baking the cell search keeps it out of the per-pixel shader.
+function lakebedTile() {
+  const size=128, cells=7, pixels=new Uint8Array(size*size*4);
+  let seed=5429;
+  const random=()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  const sites=Array.from({length:cells*cells},()=>({
+    x:.17+.66*random(), y:.17+.66*random(), tone:random(), width:.75+.43*random(),
+  }));
+  const wrap=i=>(i+cells)%cells;
+  for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+    const u=x/size, v=y/size, turn=2*Math.PI;
+    const px=u*cells+.19*Math.sin(v*2*turn)+.10*Math.cos((v+u)*turn);
+    const py=v*cells+.21*Math.sin(u*2*turn)+.09*Math.cos((v-u)*turn);
+    const col=Math.floor(px), row=Math.floor(py);
+    let nearest=Infinity, second=Infinity, lit=0;
+    for (let j=row-1;j<=row+1;j++) for (let i=col-1;i<=col+1;i++) {
+      const site=sites[wrap(j)*cells+wrap(i)];
+      const dx=px-i-site.x, dy=py-j-site.y;
+      const d=dx*dx*site.width+dy*dy/site.width;
+      if (d<nearest) {
+        second=nearest; nearest=d; lit=.25+.49*site.tone+.23*dy-.16*dx;
+      } else second=Math.min(second,d);
+    }
+    const margin=second-nearest;
+    const stone=THREE.MathUtils.smoothstep(margin,.035,.28);
+    const index=(y*size+x)*4;
+    pixels[index]=255*THREE.MathUtils.clamp(.25+stone*(lit-.17),0,1);
+    pixels[index+1]=255*(1-THREE.MathUtils.smoothstep(margin,.025,.16));
+    pixels[index+3]=255;
+  }
+  const map=new THREE.DataTexture(pixels,size,size);
+  map.name='North Lake · filtered shoal detail';
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.generateMipmaps=true; map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter; map.anisotropy=4; map.needsUpdate=true;
+  return map;
+}
+
 export function addLakeWater(kit,{shoreline,island}) {
   const xs=shoreline.map(p=>p[0]), zs=shoreline.map(p=>p[1]);
   const bounds={x:Math.min(...xs),z:Math.min(...zs),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...zs)-Math.min(...zs)};
   const time={value:0};
-  const material=new THREE.MeshStandardMaterial({map:waterColour(shoreline,island,bounds),roughness:.76});
+  const detail=lakebedTile();
+  const material=new THREE.MeshStandardMaterial({map:waterColour(shoreline,island,bounds),roughness:.39});
   material.onBeforeCompile=shader=>{
     shader.uniforms.lakeTime=time;
+    shader.uniforms.lakeDetail={value:detail};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 lakeXZ;')
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nlakeXZ=(modelMatrix*vec4(transformed,1.)).xz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       uniform float lakeTime;
+      uniform sampler2D lakeDetail;
       varying vec2 lakeXZ;
       // A softened footprint at eye-ray height gives the two roofs and the
       // reed-dark willows a reflection without rendering the scene twice.
@@ -59,6 +105,17 @@ export function addLakeWater(kit,{shoreline,island}) {
         float crossWave=sin(p.x*3.59-p.y*4.65+lakeTime*.82);
         float fade=1.-smoothstep(.22,1.25,fwidth(phase));
         vec2 broken=vec2(.085*crossWave+.12*swell,.043*cos(phase*1.67))*fade;
+        float bankDistance=diffuseColor.a*4.;
+        diffuseColor.a=1.;
+        float shoal=1.-smoothstep(.25,3.25,bankDistance);
+        // Refraction moves the view of the bed beneath a ripple. Light
+        // bands travel across it at a separate scale and speed.
+        vec2 bedUv=p*vec2(.47,.57)+broken*.07;
+        float gravel=texture2D(lakeDetail,bedUv).r-.5;
+        float caustic=texture2D(lakeDetail,p*.274+broken*.32+vec2(lakeTime*.018,-lakeTime*.013)).g;
+        float visibility=shoal*(.32+.68*max(eye.y,0.));
+        diffuseColor.rgb*=1.+gravel*.87*visibility;
+        diffuseColor.rgb+=vec3(.12,.16,.10)*caustic*visibility;
         vec2 roofSample=p-2.9*slope+broken;
         float roof=footprint(roofSample,vec2(41.8,-72.2),vec2(1.65))
                   +footprint(p-1.93*slope+broken,vec2(39.1,-80.6),vec2(1.49,.99));
@@ -72,6 +129,12 @@ export function addLakeWater(kit,{shoreline,island}) {
         float breeze=smoothstep(.09,.90,sin(p.x*1.27+p.y*.29+sin(p.y*.64))*.55+crossWave*.32+cos(p.x*.37-p.y*.57)*.26);
         float glint=smoothstep(.79,1.,swell)*breeze*fade;
         diffuseColor.rgb+=vec3(.067,.083,.072)*glint+vec3(.004,.007,.006)*swell*fade;
+      `)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        // Shade the crests with the same daylight that falls on the bridge.
+        // Fade sub-pixel crests in the overhead map to avoid specular crawl.
+        vec2 tilt=vec2(.035*cos(phase)+.040*crossWave,.105*cos(phase)-.025*crossWave)*fade;
+        normal=normalize(mat3(viewMatrix)*vec3(tilt.x,1.,tilt.y));
       `);
   };
   // Keep the one animated surface outside the static merger. Merging would
