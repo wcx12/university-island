@@ -3,12 +3,23 @@ import { chromium } from 'playwright';
 
 const root = new URL(process.argv[2] || 'http://127.0.0.1:4173/university-island/');
 const campus = new URL('zh/', root).href;
+// Spread the CPU-rendered journeys evenly across the Pages runners. Local
+// smoke runs exercise every journey sequentially unless explicitly sharded.
+const index = Number(process.env.SMOKE_INDEX ?? 0);
+const total = Number(process.env.SMOKE_TOTAL ?? 1);
+assert.ok(Number.isInteger(index) && Number.isInteger(total) && index >= 0 && index < total, 'Invalid smoke shard');
+let journey = 0;
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 
 async function check(name, test) {
+  if (journey++ % total !== index) return;
+  console.time(name);
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  page.setDefaultTimeout(30_000);
+  // On a CPU-only browser a reload can block on retiring a full WebGL
+  // scene. Give navigation a separate deadline from a single interaction.
+  page.setDefaultTimeout(60_000);
+  page.setDefaultNavigationTimeout(120_000);
   const errors = [];
   context.on('weberror', event => errors.push(event.error().message));
   page.on('console', message => {
@@ -17,6 +28,7 @@ async function check(name, test) {
   try {
     await test(page);
     assert.deepEqual(errors, [], 'Uncaught errors in the player');
+    console.timeEnd(name);
     console.log('PASS', name);
   } catch (error) {
     console.error('FAIL', name, page.url(), errors);
@@ -333,6 +345,7 @@ try {
     await stories.first().locator('summary').click();
     await stories.first().locator('p').first().waitFor();
   });
+  assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();
 }
