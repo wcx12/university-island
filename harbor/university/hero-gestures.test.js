@@ -76,3 +76,14 @@ test('idle attention respects reduced motion, travel and manually activated gest
   assert.ok(track.play('wave'));
   assert.equal(track.step(.1,false,true).automatic,false);
 });
+
+test('a long portrait sitting keeps eye contact until a deliberate gesture',()=>{
+  const models=createTravelModels();
+  for (let i=0;i<240;i++) {
+    models.animate('walk',.1,0,0,0,{studio:true});
+    assert.equal(models.activeGesture,null);
+  }
+  assert.ok(models.gesture('wave'));
+  models.animate('walk',.1,0,0,0,{studio:true});
+  assert.equal(models.activeGesture,'wave');
+});

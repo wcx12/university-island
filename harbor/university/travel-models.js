@@ -68,7 +68,7 @@ export function createTravelModels() {
         goal=contact(motion?.reach);
         touch=reach;
       } else touch=Math.max(0,touch-5.9*dt);
-      const clip=gestures.step(dt,Boolean(motion?.reach || touch || distance>dt*.06 || Math.abs(turn)>dt*.15),reduced?.matches);
+      const clip=gestures.step(dt,Boolean(motion?.reach || touch || distance>dt*.06 || Math.abs(turn)>dt*.15),reduced?.matches || motion?.studio);
       walker.poseWalk(step,lookAhead,touch,elapsed,terrain.floor,-neckYaw*.71,clip,goal);
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);

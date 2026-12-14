@@ -7,14 +7,16 @@ import {complexion,eyeMaterial,pigment,portraitSurface} from './hero-complexion.
 // breadth in neck-local space. +X is forward. The tapered menton and jaw
 // hinge project into different planes when seen from a three-quarter turn.
 const skull=[
-  [-.011,.133,.130,.002],[-.008,.142,.096,.025],[-.002,.150,.056,.044],
-  [.017,.156,-.012,.076],[.043,.154,-.070,.111],[.065,.156,-.104,.133],
-  [.082,.154,-.123,.142],[.112,.153,-.146,.154],[.151,.151,-.170,.165],
-  [.181,.149,-.184,.175],[.218,.146,-.196,.183],[.270,.157,-.205,.188],
+  [-.011,.133,.130,.002],[-.009,.143,.098,.026],[-.004,.152,.063,.039],
+  [.015,.157,-.003,.069],[.043,.1558,-.060,.105],[.058,.1552,-.089,.121],
+  [.074,.1545,-.113,.131],[.112,.153,-.146,.146],[.151,.151,-.170,.16],
+  [.181,.149,-.184,.172],[.218,.146,-.196,.181],[.270,.157,-.205,.188],
   [.32,.151,-.198,.187],[.365,.126,-.178,.167],[.403,.086,-.150,.130],
   [.43,.040,-.108,.076],[.441,-.032,-.046,.016],
 ];
-const Y_EYE=.208, EYE_HALF=.045, EYE_CENTER=.077;
+// In the levelled drawing, pupils are 116 px apart for 199 px from eye
+// line to chin. The 0.945 width correction below applies to this spacing.
+const Y_EYE=.208, EYE_HALF=.043, EYE_CENTER=.072;
 const vertexMaterial=portraitSurface();
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -39,8 +41,8 @@ function section(y, field) {
     + (-2*k+3*q)*b[field] + (k-q)*h*tangent(i+1);
 }
 function lipLine(z) {
-  const t=z/.057;
-  return .0775+.0045*t*t+.0021*t+.00065*Math.cos(2*Math.PI*t);
+  const t=clamp(z/.057,-1,1);
+  return .080+.00071*Math.cos(t*2.15*Math.PI)+.0008*t**6-.0011*t;
 }
 function relief(y,z) {
   const a=Math.abs(z), seam=lipLine(z);
@@ -50,16 +52,17 @@ function relief(y,z) {
     -.0028*bump(y,a,.108+.55*(a-.118),.113,.043,.05)
     -.0065*bump(y,a,.210+.11*(a-.076),.081,.03,.048)
     +.0061*bump(y,a,.246+.09*(a-.08),.080,.022,.061);
-  const nose=.019*bump(y,z,.209,0,.059,.026)
-    +.022*bump(y,z,.167,0,.049,.022)
-    +.0153*bump(y,z,.143,0,.018,.019)
-    +.0089*bump(y,a,.136,.023,.014,.014)
-    +.004*bump(y,z,.126,0,.015,.012);
+  const nose=.016*bump(y,z,.212,0,.065,.023)
+    +.029*bump(y,z,.162,0,.045,.020)
+    +.014*bump(y,z,.143,0,.016,.017)
+    +.011*bump(y,a,.135,.022,.015,.013)
+    +.006*bump(y,z,.124,0,.014,.011)
+    -.0023*bump(y,a,.128,.015,.007,.009);
   const mouth=.0106*bump(y,z,.089,0,.030,.051)
-    +.004*bump(y,a,seam+.006,.009,.007,.024)
+    +.0038*bump(y,a,seam+.006,.011,.008,.025)
     -.0013*bump(y,z,seam,0,.003,.042)
-    +.0047*bump(y,z,seam-.0077,0,.0075,.032)
-    -.0028*bump(y,z,.053,0,.010,.033)
+    +.0046*bump(y,z,seam-.008,0,.008,.026)
+    -.0017*bump(y,z,.055,0,.010,.021)
     +.0018*bump(y,z,.025,0,.017,.031)
     -.0022*bump(y,a,seam,.057,.010,.015);
   return bone+nose+mouth;
@@ -108,6 +111,18 @@ function sculptFace(parent) {
   parent.children.at(-1).name='hero-face';
   // The seam runs up the back. Weld its normals before the batch is expanded.
   const normals=geometry.attributes.normal, normal=new THREE.Vector3(), end=new THREE.Vector3();
+  // Keep the silhouette of the mandibular angle but turn the light
+  // gradually across the broader side planes, away from the lip line.
+  const position=geometry.attributes.position, raw=normals.clone();
+  for (let k=3*(cols+1);k<position.count-3*(cols+1);k++) {
+    const y=position.getY(k), z=Math.abs(position.getZ(k));
+    const weight=bump(y,z,.061,.098,.032,.068)*THREE.MathUtils.smoothstep(z,.022,.062);
+    if (weight<.01) continue;
+    normal.set(0,0,0);
+    for(let d=-3;d<=3;d++) normal.add(end.fromBufferAttribute(raw,k+d*(cols+1)));
+    normal.normalize().lerp(end.fromBufferAttribute(raw,k),1-weight).normalize();
+    normals.setXYZ(k,normal.x,normal.y,normal.z);
+  }
   for (let j=0;j<=rows;j++) {
     const a=j*(cols+1), b=a+cols;
     normal.fromBufferAttribute(normals,a).add(end.fromBufferAttribute(normals,b)).normalize();
@@ -116,11 +131,11 @@ function sculptFace(parent) {
 }
 function eyeAt(u,side) {
   const z=side*(EYE_CENTER+(u*2-1)*EYE_HALF);
-  const baseline=Y_EYE+.013*(u-.46)+.00035*side;
+  const baseline=Y_EYE+.0025*(u-.46)+.00035*side;
   const arch=Math.max(0,Math.sin(Math.PI*u));
-  const top=baseline+.0123*arch**.71*(1.17-.4*u)*(1+.035*side);
-  const bottom=baseline-.0111*arch**.93*(1.012-.12*u);
-  const closed=baseline-.0047*arch;
+  const top=baseline+.0099*arch**.91*(1.27-.47*u)*(1+.035*side);
+  const bottom=baseline-.0071*arch**.70*(.91+.19*u);
+  const closed=baseline-.0031*arch;
   return {z,baseline,top,bottom,arch,closed};
 }
 function eyeDepth(y,z,side) {
@@ -152,7 +167,7 @@ function sculptEye(fixed,eyes,side) {
     const {z,top,bottom,closed}=eyeAt(u,side);
     const y=mix(bottom,top,v);
     uv.push(u,v);
-    iris.push(0,Y_EYE+.0037+.00055*side,side*(EYE_CENTER-.0007));
+    iris.push(0,Y_EYE+.0027+.00055*side,side*(EYE_CENTER-.0025));
     shut.push(surface(closed,z)+.001,closed+(v-.5)*.00035,z);
     return [eyeDepth(y,z,side),y,z];
   },side<0);
@@ -166,14 +181,14 @@ function sculptEye(fixed,eyes,side) {
     const lid=makeGrid(fixed,38,5,(u,v)=>{
       const {z,top,bottom,closed,arch}=eyeAt(u,side);
       const rim=upper?top:bottom;
-      const fold=rim+(upper ? .010 : -.009)*arch;
+      const fold=rim+(upper ? .013 : -.011)*arch;
       const t=upper?v:1-v;
       const y=mix(rim,fold,t),shutY=mix(closed,fold,t);
       const depth=eyeDepth(rim,z,side)-surface(rim,z);
       const roll=.0011*Math.sin(t*Math.PI)*arch;
       const offset=mix(depth,-.0007,t)+roll;
       closedLid.push(surface(shutY,z)+mix(.0015,-.0007,t)+1.3*roll,shutY,z);
-      const c=complexion(y,z,1).lerp(pigment(upper?0xab6045:0xb87155),.61*(1-t)**2);
+      const c=complexion(y,z,1).lerp(pigment(upper?0x8d4e3b:0xaf674a),.70*(1-t)**2);
       return [surface(y,z)+offset,y,z,c];
     },side<0);
     blendFaceNormals(lid,.83);
@@ -181,43 +196,43 @@ function sculptEye(fixed,eyes,side) {
     const lashShut=[];
     const lash=makeGrid(fixed,38,2,(u,v)=>{
       const {z,top,bottom,closed,arch}=eyeAt(u,side);
-      const thickness=upper ? .0006+.0047*arch**.61*(.33+1.2*u) : .0003+.0016*arch**.57*(.29+1.28*u);
+      const thickness=upper ? .001+.0051*arch**.52*(.74+.75*u) : .0004+.00195*arch**.57*(.35+1.5*u);
       const delta=(v-(upper ? .32 : .58))*thickness;
       const rim=upper?top:bottom;
       const y=rim+delta,shutY=closed+delta*(upper ? .80 : .28);
       lashShut.push(surface(shutY,z)+.0026,shutY,z);
-      const ink=pigment(upper?0x753923:0xbd6d56).clone().lerp(pigment(0x281719),Math.min(1,u*(upper?4.1:.83)));
-      return [eyeDepth(rim,z,side)+.0013,y,z,ink];
+      const ink=pigment(upper?0x643420:0xd98164).clone().lerp(pigment(0x231819),Math.min(1,u*(upper?5.1:.96)));
+      return [eyeDepth(rim,z,side)+.0018,y,z,ink];
     },side<0);
     blendFaceNormals(lash,.93);
     lash.morphAttributes.position=[new THREE.Float32BufferAttribute(lashShut,3)];
   }
   // Taper both corners, leaving the warm waterline visible in the centre.
   faceStrip(fixed,side,(u,v)=>({
-    y:Y_EYE+.0071+.00035*side+.0034*u+(v-.51)*.0033*(1-u),
-    z:side*(.120+.008*u),offset:.003*(1-u)+.0006,
+    y:Y_EYE+.0017+.00035*side+.0008*u+(v-.51)*.0038*(1-u),
+    z:side*(EYE_CENTER+EYE_HALF-.002+.011*u),offset:.003*(1-u)+.0006,
   }),0x2c1718,8,1);
   faceStrip(fixed,side,(u,v)=>{
-    const {z,top,arch}=eyeAt(.073+.822*u,side);
-    const y=top+.0086*arch+(v-.5)*.0019*Math.sin(Math.PI*u);
-    return {z,y,offset:.0012};
-  },(u,v)=>pigment(0xe39575).clone().lerp(pigment(0x794131),Math.sin(Math.PI*u)*(.97-.25*v)),28,2);
+    const {z,top,arch}=eyeAt(.031+.913*u,side);
+    const y=top+.0094*arch**.63+(v-.5)*.00175*Math.sin(Math.PI*u)**.69;
+    return {z,y,offset:.0045};
+  },(u,v)=>pigment(0xb9765c).clone().lerp(pigment(0x59301f),Math.sin(Math.PI*u)*(.95-.25*v)),28,2);
   // The crease under an open eye catches light near the cheek and fades
   // out by the inner corner. Wide pigment strokes stay legible at game scale.
   faceStrip(fixed,side,(u,v)=>{
-    const {z,bottom,arch}=eyeAt(.22+.61*u,side);
-    const y=bottom-.0076*arch+(v-.5)*.0016*Math.sin(Math.PI*u);
-    return {z,y,offset:.0016};
-  },(u,v)=>pigment(0xd78b67).clone().lerp(pigment(0xa45f4d),.53*Math.sin(u*Math.PI)),26,2);
+    const {z,bottom,arch}=eyeAt(.18+.68*u,side);
+    const y=bottom-.0105*arch+(v-.5)*.0026*Math.sin(Math.PI*u);
+    return {z,y,offset:.0031};
+  },(u,v)=>pigment(0xce7b58).clone().lerp(pigment(0x994b36),.46*Math.sin(u*Math.PI)),26,2);
   faceStrip(fixed,side,(u,v)=>{
     const {z,bottom,arch}=eyeAt(.27+.47*u,side);
-    const y=bottom-.0052*arch+(v-.5)*.0014*Math.sin(Math.PI*u);
-    return {z,y,offset:.0018};
-  },0xf2af87,22,1);
+    const y=bottom-.0054*arch+(v-.5)*.0018*Math.sin(Math.PI*u);
+    return {z,y,offset:.0049};
+  },0xf4b68e,22,1);
   for(let n=0;n<2;n++) {
     faceStrip(fixed,side,(u,v)=>{
       const {z,top}=eyeAt(.963-.038*n+.033*u,side);
-      const y=top+.0046*u+(v-.5)*.0014*Math.sin(Math.PI*u);
+      const y=top+.0024*u+(v-.5)*.0012*Math.sin(Math.PI*u);
       return {z:z+side*.0058*u,y,offset:.0038-.002*u};
     },0x56362e,8,1);
   }
@@ -233,80 +248,105 @@ function blendFaceNormals(geometry,weight) {
   }
 }
 function sculptBrow(parent,side) {
-  const mid=(u)=>.241+.014*u+.0043*Math.sin(Math.PI*u)-.009*(u**5)+.00125*side;
+  const mid=(u)=>.238+.015*u+.0032*Math.sin(Math.PI*u)-.020*(u**5)-.00125*side;
   const profile=(u,v)=>{
-    const w=.0112*(.18+.89*Math.sin(Math.PI*u)**.61)*(1-u**4)+.0005;
-    return {z:side*(.029+.106*u+.0042*(1-v)*(1-u)**3),y:mid(u)+(v-.5)*w+.0014*v*(1-u),offset:.0025+.0016*Math.sin(Math.PI*v)};
+    const w=.0157*(.78+.235*Math.sin(Math.PI*u)**.60)*(1-u**4)+.00022;
+    const root=.0042*(1-u)**3;
+    return {z:side*(.015+.118*u+root*(v+.8*(1-v)**4)),y:mid(u)+(v-.5)*w,offset:.0025+.0016*Math.sin(Math.PI*v)};
   };
-  const brow=faceStrip(parent,side,profile,(u,v)=>pigment(0x251d22).clone()
-    .lerp(pigment(0x754939),.22*v+.56*(1-u)**8),36,4);
+  const brow=faceStrip(parent,side,profile,(u,v)=>pigment(0x211b20).clone()
+    .lerp(pigment(0xba7356),.052*v+.75*(1-u)**11),40,4);
   blendFaceNormals(brow,.97);
-  for(let n=0;n<9;n++) {
-    faceStrip(parent,side,(u,v)=>{
-      const at=n*.09+.105*u, height=.22+.835*u+(v-.5)*.145*Math.sin(Math.PI*u);
-      const p=profile(at,height); p.offset+=.0017;
+  for(let n=0;n<17;n++) {
+    const strand=faceStrip(parent,side,(u,v)=>{
+      const at=.046*n+.008*Math.sin(6*n)+(.086+.1*n/17)*u;
+      const height=-.09+.10*Math.sin(n*3.7)+1.12*u**.73+(v-.5)*.131*Math.sin(Math.PI*u);
+      const p=profile(at,height); p.offset+=.0015;
       return p;
-    },0x422f2b,9,1);
+    },n%3===0?0x563829:0x22191a,9,1);
+    blendFaceNormals(strand,.9);
   }
 }
 function sculptNostril(parent,side) {
   const opening=faceStrip(parent,side,(u,v)=>{
     const arch=Math.sin(Math.PI*u);
-    const y=.1257+.0024*u+.0023*arch+(v-.5)*.0027*Math.sqrt(arch);
-    return {y,z:side*(.010+.0165*u),offset:.00105};
-  },(u,v)=>pigment(0xdc8867).clone().lerp(pigment(0x743928),(.51+.48*v)*Math.sin(Math.PI*u)**.36),18,3);
+    const y=.1229+.0018*u+.0038*arch+(v-.5)*.0034*Math.sqrt(arch);
+    return {y,z:side*(.0075+.0178*u),offset:.0015};
+  },(u,v)=>pigment(0xb86647).clone().lerp(pigment(0x49221a),(.57+.48*v)*Math.sin(Math.PI*u)**.26),18,3);
   blendFaceNormals(opening,.90);
   // One warm brush of reflected light follows the front of the nasal ridge.
   if(side===1) faceStrip(parent,side,(u,v)=>({
-    y:.146+.024*u, z:.0019+.0018*u+.0014*Math.sin(3*u)+(v-.5)*.0036*Math.sin(Math.PI*u), offset:.0013,
-  }),0xffe1ba,12,2);
+    y:.144+.006*u, z:.0019+.0014*u+.0014*Math.sin(3*u)+(.5-v)*.0052*Math.sin(Math.PI*u), offset:.0023,
+  }),0xffedcd,12,2);
   faceStrip(parent,side,(u,v)=>{
     const a=(u-.39)*1.58;
-    const r=.013+(v-.5)*.0014*Math.sin(Math.PI*u);
+    const r=.013+(.5-v)*.0014*Math.sin(Math.PI*u);
     return {y:.133+r*Math.sin(a),z:side*(.019+r*Math.cos(a)),offset:.00105};
   },0xca795c,12,1);
 }
 function sculptLips(parent) {
   for(const upper of [false,true]) {
     const lip=faceStrip(parent,1,(u,v)=>{
-      const z=(u-.5)*.115, arch=Math.sin(u*Math.PI);
-      const thickness=upper ? .006+.0028*Math.sin(Math.abs(z)*122) : .0126;
+      const z=(u-.5)*.117, arch=Math.sin(u*Math.PI);
+      const thickness=upper ? .0088+.0035*Math.sin(Math.abs(z)*122) : .0159;
       const y=lipLine(z)+(upper?v:v-1)*thickness*arch**.71;
       return {y,z,offset:.0012};
     },(u,v)=>{
       const t=upper?v:1-v;
-      return pigment(upper?0xc7755b:0xe99477).clone().lerp(pigment(0xffbf9b),.94*t*t);
+      return pigment(upper?0xad5a42:0xe3856c).clone().lerp(pigment(upper?0xf1a37e:0xfeb190),.92*t*t);
     },40,4);
     blendFaceNormals(lip,.80);
   }
   const mouth=faceStrip(parent,1,(u,v)=>{
-    const z=(u-.5)*.119, arch=Math.sin(Math.PI*u);
-    const w=.0016*arch**.38+.0011*Math.sin(2*Math.PI*u)**2+.0017*(1-arch)**5*Math.min(1,35*arch);
-    return {y:lipLine(z)+(v-.5)*w,z,offset:.00205};
-  },(u,v)=>pigment(0x874430).clone().lerp(pigment(0xaa5740),.53*v+.30*Math.sin(Math.PI*u)),48,3);
+    const z=(u-.5)*.117, arch=Math.sin(Math.PI*u);
+    const w=.0021*arch**.49+.0038*Math.exp(-(((arch-.076)/.154)**2))*Math.min(1,20*arch);
+    return {y:lipLine(z)+(v-.5)*w,z,offset:.00245};
+  },(u,v)=>pigment(0x341916).clone().lerp(pigment(0x994b37),.14*v+.41*Math.sin(Math.PI*u)),72,3);
   blendFaceNormals(mouth,.96);
   faceStrip(parent,1,(u,v)=>{
     const z=(u-.4)*.024;
-    return {y:lipLine(z)-.0069+(v-.5)*.0018*Math.sin(Math.PI*u),z,offset:.002};
-  },0xffd4af,14,1);
+    return {y:lipLine(z)-.0075+(v-.5)*.0024*Math.sin(Math.PI*u),z,offset:.0023};
+  },0xffdfbd,14,1);
 }
 function sculptEar(parent,side) {
-  const bowl=pigment(0x8b4135), skin=pigment(0xffbe9a);
+  const bowl=pigment(0x8d4730), skin=pigment(0xffbe9a);
   // Tilt the pinna back and away from the temple. Its outer roll, forked
   // inner ridge and tragus all share one continuous surface with the lobe.
-  makeGrid(parent,40,18,(u,r)=>{
-    const angle=u*Math.PI*2, a=r*Math.cos(angle), b=r*Math.sin(angle);
-    const helix=Math.exp(-(((r-.79)/.135)**2))*(.77+.23*b);
-    const branch=bump(b,a,.09,-.34+.21*b,.46,.18)+.71*bump(b,a,.35,.02,.15,.37);
-    const tragus=bump(b,a,-.10,.42,.18,.17);
+  function earPoint(a,b) {
+    const r=Math.hypot(a,b);
+    const helix=Math.exp(-(((r-.81)/.125)**2))*(.77+.23*b);
+    const branch=bump(b,a,.09,-.34+.21*b,.46,.15)+.71*bump(b,a,.35,.02,.15,.37);
+    const tragus=bump(b,a,-.14,.36,.18,.19);
     const roll=.012*helix+.007*branch+.008*tragus;
     const join=THREE.MathUtils.smoothstep(r,.81,1);
-    const x=-.020+a*(.035+.006*b)-.011*b+.57*roll-.003*r*r;
-    const y=.196+.051*b+.004*a;
-    const depth=.19-.016*a+.007*b+roll-.008*b*b-.041*join;
-    const tint=clamp(.14+.80*helix+.48*branch+.33*tragus+.85*Math.max(0,-b)-.19*a+.48*join,0,1);
+    const x=-.014+a*(.038+.006*b)-.012*b+.75*roll-.003*r*r;
+    // Curl the bottom of the lobe gently into the head, with the rim
+    // remaining below its attachment point when seen from the front.
+    const y=.175+.059*b+.004*a+.017*join*Math.max(0,-b);
+    const depth=.184-.024*a+.007*b+.64*roll-.008*b*b-.041*join;
+    const tint=clamp(.015+.98*helix+.66*branch+.46*tragus+.99*Math.max(0,-b)-.14*a+.88*join,0,1)
+      *(1-.38*join);
     return [x,y,side*depth,bowl.clone().lerp(skin,tint)];
-  },side<0);
+  }
+  makeGrid(parent,44,22,(u,r)=>earPoint(r*Math.cos(u*2*Math.PI),r*Math.sin(u*2*Math.PI)),side<0);
+
+  // Accents run around the rolled rim and split around the concha. Sample
+  // the pinna itself to preserve the folds as the camera moves to the side.
+  function fold(guide,width,tone) {
+    makeGrid(parent,24,2,(u,v)=>{
+      const r=width*(v-.5)*Math.sin(Math.PI*u)**.65;
+      const [a,b]=guide(u,r);
+      const [x,y,z]=earPoint(a,b);
+      return [x+.0013,y,z+side*.0013,pigment(tone)];
+    },side<0);
+  }
+  fold((u,r)=>{
+    const t=.64+3.15*u;
+    return [(.66+r)*Math.cos(t),(.66+r)*Math.sin(t)];
+  },.062,0x783c2a);
+  fold((u,r)=>[.38-.76*u,.37+.08*Math.sin(Math.PI*u)-.25*u+r],.112,0xfdb089);
+  fold((u,r)=>[.34-.62*u,-.12+.30*Math.sin(Math.PI*u)+r],.085,0x693328);
+  fold((u,r)=>[.45-.71*u,-.47+.28*u-.019*Math.sin(2*Math.PI*u)+r],.11,0xf3aa82);
 }
 function finishGroup(group) {
   // The sculpted pieces already occupy head space and carry their own colors.
@@ -412,6 +452,6 @@ export function lookAtPortraitLens(head,lens,time) {
   const glance=heroLook(time);
   features.gaze.set(
     .0175*Math.sin(yaw)*weight-.0026*glance,
-    .0105*Math.sin(lift)*weight+.0008*glance);
-  setHeroSmile(head,weight*(.43+.08*Math.sin(time*1.35)));
+    .008*Math.sin(lift)*weight+.0008*glance);
+  setHeroSmile(head,weight*(.42+.07*Math.sin(time*1.35)));
 }

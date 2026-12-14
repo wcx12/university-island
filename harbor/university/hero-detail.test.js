@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Group, OrthographicCamera, PerspectiveCamera, Vector3} from 'three';
 import {createHeroCockpit} from './hero-cockpit.js';
-import {createHeroTorso} from './hero-torso.js';
+import {createHeroTorso, portraitLean} from './hero-torso.js';
 import {createTravelModels} from './travel-models.js';
 
 function ortho(height) {
@@ -124,4 +124,30 @@ test('map-scale walk and bicycle riders follow moving joints and restore the clo
     models.updateDetail(mode,new PerspectiveCamera(),680);
     assert.deepEqual(visibleGeometry(root),near);
   }
+});
+
+test('tilting the portrait moves the jaw joint while the collar and the rider stay put',()=>{
+  const models=createTravelModels();
+  const neck=models.walk.getObjectByName('Hero neck');
+  const rider=models.bike.getObjectByName('Hero neck');
+  const {position}=neck.geometry.attributes;
+  const atRest=new Vector3(), tilted=new Vector3();
+  let collar=0, jaw=0;
+  neck.morphTargetInfluences[0]=1;
+  for (let i=0;i<position.count;i++) {
+    atRest.fromBufferAttribute(position,i);
+    neck.getVertexPosition(i,tilted);
+    const dz=tilted.z-atRest.z;
+    assert.ok(dz>=-1e-6 && dz<=portraitLean+1e-6);
+    if (atRest.y<.59) {
+      collar++;
+      assert.ok(atRest.distanceTo(tilted)<1e-6);
+    }
+    if (atRest.y>.72) {
+      jaw++;
+      assert.ok(Math.abs(dz-portraitLean)<1e-6);
+    }
+  }
+  assert.ok(collar && jaw);
+  assert.equal(rider.morphTargetInfluences[0],0);
 });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
+import { portraitSurface } from './hero-complexion.js';
 import { createSatchel } from './hero-satchel.js';
 
 // Pattern pieces share a waist origin. X points forward and -Z is the
@@ -17,6 +18,7 @@ const bottom=.038,waist=.107;
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);
 const {lerp:mix,smoothstep:smooth,clamp}=THREE.MathUtils;
 const tau=Math.PI*2;
+export const portraitLean=.026;
 let template;
 
 function size(y) {
@@ -150,7 +152,7 @@ function buildJacket(){
     p.y+=.003*Math.sin(Math.PI*t)*(1+.27*Math.cos(48*a));
     return p;
   }));
-  const neck=add(0xf5ba95,grid(18,42,(t,u)=>{
+  const neck=new THREE.Mesh(grid(32,68,(t,u)=>{
     const a=tau*(u-.5),c=Math.cos(a),s=Math.sin(a);
     const base=(1-t)**3,jaw=smooth(t,.32,.95);
     // Fit the neck inside the pivot, including a deep nod to check the watch.
@@ -160,19 +162,32 @@ function buildJacket(){
     const axis=.004+.004*Math.sin(t*Math.PI)+.003*jaw;
     const rx=c>0?.060+.035*base-.009*jaw:.065+.030*base-.022*jaw;
     const rz=.065+.032*base-.006*jaw;
-    const muscle=.0032*Math.sin(Math.PI*t)*Math.exp(-((Math.acos(c)-.62-1.46*t)**2)/.085);
+    const tendon=Math.acos(c)-.35-1.62*t;
+    const muscle=Math.sin(Math.PI*t)*(.0049*Math.exp(-(tendon**2)/.063)
+      +.0041*Math.exp(-(((t-.44)/.106)**2))*Math.max(0,c)**12);
     return v(axis+(rx+muscle)*c,y,(rz+muscle)*s);
-  }));
-  neck.material.side=THREE.FrontSide;
-  neck.material.emissive.setHex(0xce896b);
-  neck.material.emissiveIntensity=.085;
+  }),portraitSurface());
+  neck.name='Hero neck';
+  neck.castShadow=true;
+  neck.material.color.setHex(0xf9bf99);
   const skin=neck.geometry.attributes.position;
   const underChin=new THREE.Float32BufferAttribute(new Float32Array(3*skin.count),3);
+  // The sternomastoid runs from behind the ear towards the collarbone.
+  // Anchor the lean at the collar and carry it through the entire jaw joint.
+  const tilt=skin.clone();
   for(let i=0;i<skin.count;i++) {
-    const shade=smooth(skin.getY(i),.603,.708)*.8;
-    underChin.setXYZ(i,1-.32*shade,1-.5*shade,1-.52*shade);
+    const x=skin.getX(i),y=skin.getY(i),z=skin.getZ(i);
+    const line=.662-.23*(x-.05)+.88*Math.abs(z)-.48*z;
+    const cast=.93*smooth(y,line-.005,line+.005)+.32*smooth(y,.644,.71);
+    const hollow=Math.abs(z)-.016-.48*(y-.59);
+    const tendon=Math.exp(-((hollow/.009)**2))*smooth(x,0,.048);
+    const shade=Math.min(1,cast+.31*tendon+.17*(1-smooth(y,.573,.594)));
+    underChin.setXYZ(i,1-.59*shade,1-.68*shade,1-.72*shade);
+    tilt.setZ(i,z+portraitLean*smooth(y,.59,.72));
   }
   neck.geometry.setAttribute('color',underChin);
+  neck.geometry.morphAttributes.position=[tilt];
+  neck.updateMorphTargets();
 
   // Ribbed waistband; the stripes use the exact same curved cut as the
   // underlying elastic, including its raised, rolled edges.
@@ -319,6 +334,7 @@ function buildJacket(){
   for(const mat of mats.values())mat.dispose();
   jacket.name='Varsity jacket';
   jacket.children.forEach(fitSeatedHem);
+  jacket.add(neck);
   leather.children.forEach(fitSeatedHem);
   leather.name='Campus satchel';
   leather.add(bag);

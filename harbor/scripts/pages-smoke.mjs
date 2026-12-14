@@ -11,6 +11,9 @@ async function check(name, test) {
   page.setDefaultTimeout(30_000);
   const errors = [];
   context.on('weberror', event => errors.push(event.error().message));
+  page.on('console', message => {
+    if (message.type()==='error' && /WebGLProgram: Shader Error/.test(message.text())) errors.push(message.text());
+  });
   try {
     await test(page);
     assert.deepEqual(errors, [], 'Uncaught errors in the player');
@@ -142,6 +145,14 @@ try {
       await clip.click();
       assert.equal(await clip.getAttribute('aria-pressed'),'true');
     }
+    const shot=page.locator('[data-hero-detail]');
+    await shot.click();
+    assert.equal(new URL(page.url()).hash,'#protagonist-portrait');
+    assert.equal(await page.locator('[data-clip=idle]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-hero-turn="1"]').click();
+    await page.locator('[data-hero-reset]').click();
+    await shot.click();
+    assert.equal(new URL(page.url()).hash,'#protagonist');
     await page.locator('[data-hero-mode=bike]').click();
     await page.locator('[data-hero-detail]').click();
     assert.equal(new URL(page.url()).hash,'#protagonist-bike-portrait');

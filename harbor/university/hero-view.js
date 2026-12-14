@@ -3,6 +3,7 @@ import { renderCampusFrame } from './contact-light.js';
 import { campusReflection } from './campus-reflection.js';
 import { createCar } from '../car.js';
 import { createFrameClock } from '../frame-clock.js';
+import { portraitLean } from './hero-torso.js';
 import { lookAtPortraitLens } from './hero-head.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createTravelModels } from './travel-models.js';
@@ -25,11 +26,11 @@ export function createHeroView({getRenderer, onOpen}) {
   const clips=controls.querySelector('.hero-clips');
   let clip='walk', replayAt=0;
   const originalSize = new THREE.Vector2(), renderSize = new THREE.Vector2();
-  const portraitLens=new THREE.Vector3();
+  const up=new THREE.Vector3(0,1,0), portraitLens=new THREE.Vector3(), restRotation=new THREE.Quaternion();
   const focus = new THREE.Vector3(), bounds = new THREE.Box3();
   const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3(), portraitAnchor = new THREE.Vector3();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
-  let renderer, owner, scene, models, car, figure, head;
+  let renderer, owner, scene, models, car, figure, head, neck;
   let originalRatio, limitRatio;
   let mode = 'walk', detail = false, yaw = .63, pitch = .10, fullHeight = 2.4;
   const pointers=new Map();
@@ -55,20 +56,20 @@ export function createHeroView({getRenderer, onOpen}) {
     backdrop.width=backdrop.height=768;
     const brush=backdrop.getContext('2d');
     const light=brush.createRadialGradient(468,305,36,452,352,631);
-    light.addColorStop(0,'#fff1dd');
-    light.addColorStop(.50,'#e9e4df');
-    light.addColorStop(.86,'#b1c1ca');
-    light.addColorStop(1,'#9aafbe');
+    light.addColorStop(0,'#fff5e8');
+    light.addColorStop(.50,'#faeddf');
+    light.addColorStop(.86,'#f3e2d2');
+    light.addColorStop(1,'#ecdbce');
     brush.fillStyle=light; brush.fillRect(0,0,768,768);
     scene.background=new THREE.CanvasTexture(backdrop);
     scene.background.colorSpace=THREE.SRGBColorSpace;
-    scene.add(new THREE.HemisphereLight(0xe9f3ff,0xe8c8af,1.14));
-    const key = new THREE.DirectionalLight(0xffeedb,2.03);
-    key.position.set(4.8,4.2,-3.2); key.castShadow = true;
+    scene.add(new THREE.HemisphereLight(0xfff3e8,0xdab8a9,1.02));
+    const key = new THREE.DirectionalLight(0xfff0df,1.92);
+    key.position.set(3.3,3.3,-4.4); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .002;
-    const rim = new THREE.DirectionalLight(0xffefd8,2.12);
+    const rim = new THREE.DirectionalLight(0xfff2e6,1.88);
     rim.position.set(-2.2,3.5,3.2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(140,140),
       new THREE.ShadowMaterial({color:0x3f5146,opacity:.32}));
@@ -91,8 +92,8 @@ export function createHeroView({getRenderer, onOpen}) {
     scene.add(models.walk,models.bike);
   }
   function resetCamera() {
-    yaw=mode==='car' ? -1.01 : mode==='bike' ? .99 : -.39;
-    pitch=mode==='car' ? .32 : detail ? .035 : .085;
+    yaw=mode==='car' ? -1.01 : mode==='bike' ? .99 : detail && mode==='walk' ? -.44 : -.39;
+    pitch=mode==='car' ? .32 : detail ? -.085 : .085;
     zoom=1; dirty=true;
   }
   function setShot(close) {
@@ -114,6 +115,7 @@ export function createHeroView({getRenderer, onOpen}) {
     else models.reset(next);
     figure=next==='car' ? car.root : models[next];
     head=figure.getObjectByName('Hero head') ?? figure.getObjectByName('hero-head');
+    neck=figure.getObjectByName('Hero neck');
     figure.updateWorldMatrix(true,true);
     // Frame the visible figure from the road to its crown. The bind-pose
     // bounds of skinned trousers extend beyond the feet in a seated pose.
@@ -122,7 +124,7 @@ export function createHeroView({getRenderer, onOpen}) {
       bounds.setFromObject(head).getSize(headSize);
       fullHeight=bounds.max.y;
       bounds.getCenter(portraitAnchor);
-      portraitAnchor.y-=headSize.y*.32;
+      portraitAnchor.y-=headSize.y*.285;
       head.worldToLocal(portraitAnchor);
     }
     if (next==='bike') fullHeight += .22; // The rider rises from a planted foot onto the saddle.
@@ -178,7 +180,7 @@ export function createHeroView({getRenderer, onOpen}) {
     const pace=mode==='bike'?3.1:clip==='run'?runningSpeed:clip==='walk'?walkingSpeed:0;
     const accel=mode==='walk' ? walkingAcceleration*(clip==='run'?1.65:1) : 3.8;
     const speed=Math.min(pace,clipTime*accel);
-    models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:true});
+    models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:true,studio:true});
   }
   function render(time) {
     if (!renderer) return;
@@ -208,9 +210,23 @@ export function createHeroView({getRenderer, onOpen}) {
       target.y+=headroom/2;
       span+=headroom;
     }
+    const portrait=detail && head && neck && mode==='walk' && clip==='idle';
+    if (portrait) {
+      // The drawing has a raised chin and a tilted eye line. Pose at the
+      // neck, not the camera, so the shoulders stay level when orbiting.
+      restRotation.copy(head.quaternion);
+      neck.morphTargetInfluences[0]=1;
+      head.position.z+=portraitLean;
+      head.rotation.x+=.273;
+      head.rotation.z+=.107;
+      head.rotateOnWorldAxis(up,.279);
+    }
     if (detail && head) {
-      head.localToWorld(headCenter.copy(portraitAnchor));
-      span=Math.max(headSize.y*2.19,headSize.z*1.82/aspect);
+      headCenter.copy(portraitAnchor);
+      if (portrait) headCenter.z+=.047;
+      head.localToWorld(headCenter);
+      span=portrait ? Math.max(headSize.y*1.79,headSize.z*1.52/aspect)
+                    : Math.max(headSize.y*2.19,headSize.z*1.82/aspect);
       target=headCenter;
     }
     span/=zoom;
@@ -222,7 +238,15 @@ export function createHeroView({getRenderer, onOpen}) {
     if(head && mode==='walk' && clip==='idle' && !models.activeGesture) {
       lookAtPortraitLens(head,head.worldToLocal(portraitLens.copy(camera.position)),clipTime);
     }
-    renderCampusFrame(renderer,scene,camera,detail ? .045 : .12);
+    try {
+      renderCampusFrame(renderer,scene,camera,detail ? .045 : .12);
+    } finally {
+      if (portrait) {
+        head.quaternion.copy(restRotation);
+        head.position.z-=portraitLean;
+        neck.morphTargetInfluences[0]=0;
+      }
+    }
   }
   function staticView() {
     still.src=detail?still.dataset.portraitSrc:still.dataset.src; still.hidden=false;
@@ -236,11 +260,12 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer=null; owner=null; pointers.clear(); clock.reset();
   }
   function open(portrait=false, travel='walk') {
+    const changed=detail!==portrait;
     showArt(false);
     setShot(portrait);
     if (dialog.open) {
       if (!renderer) staticView();
-      else if (mode!==travel) select(travel);
+      else if (mode!==travel || changed) select(travel);
       return;
     }
     onOpen();
@@ -275,7 +300,10 @@ export function createHeroView({getRenderer, onOpen}) {
   }
   details.onclick=()=>{
     setShot(!detail);
-    if (mode==='walk') pitch=detail ? .035 : .085;
+    if (mode==='walk') {
+      if (detail) select('walk');
+      else resetCamera();
+    }
     history.replaceState(history.state,'',heroHash(mode,detail));
   };
   controls.querySelector('[data-hero-reset]').onclick=resetCamera;
@@ -287,7 +315,7 @@ export function createHeroView({getRenderer, onOpen}) {
   }
   function orbit(dx,dy) {
     yaw+=dx;
-    pitch=THREE.MathUtils.clamp(pitch+dy,-.03,.83);
+    pitch=THREE.MathUtils.clamp(pitch+dy,-.18,.83);
     dirty=true;
   }
   stage.addEventListener('wheel',e=>{
