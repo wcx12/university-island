@@ -18,15 +18,16 @@ export function createTravelModels() {
   const walker=createHeroRig('walk'), rider=createHeroRig('bike'), cycle=createHeroBicycle();
   walk.add(walker.root); bike.add(cycle.frame); cycle.frame.add(rider.root);
   const gait=createHeroGait(), reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const daypack=walker.chest.getObjectByName('Roll-top canvas and leather harness');
+  Object.defineProperty(walk,'swingFoot',{get:()=>gait.swingFoot});
   const bedRest=createBedRest(walker,scale);
   const terrain=createStepTerrain(walker.legs);
-  let elapsed=0, crank=-.53, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1, neckYaw=0;
+  let elapsed=0, crank=1.12, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1;
+  let plantedSide=1;
+  let neckYaw=0, lookAhead=0;
   function animate(mode,dt,speed,steer=0,reach=0,motion) {
     dt=clamp(dt,0,.15); elapsed+=dt;
     if (mode==='walk') {
       bedRest.undo();
-      daypack.visible=true;
       const dx=motion?.dx ?? speed*dt, dz=motion?.dz ?? 0;
       const previousYaw=walk.rotation.y, distance=Math.hypot(dx,dz);
       // On a sustained strafe the feet turn into the walk while the eyes can
@@ -51,14 +52,19 @@ export function createTravelModels() {
       const stepX=(c*dx-s*dz)/scale,stepZ=(s*dx+c*dz)/scale,turn=wrapYaw(parentTurn+walk.rotation.y-previousYaw);
       gait.advance(dt,stepX,stepZ,turn);
       const step=terrain.pose(gait,motion,c,s,scale,dt,(walk.parent?.position.y??0)/scale,stepX,stepZ,turn);
-      walker.poseWalk(step,steer,reach,elapsed,terrain.floor);
       const glance=clamp(walk.rotation.y,-1.37,1.37);
       neckYaw+=clamp(glance-neckYaw,-3.8*dt,3.8*dt);
-      walker.head.rotation.y-=neckYaw*.71;
+      lookAhead=damp(lookAhead,steer,12,dt);
+      walker.poseWalk(step,lookAhead,reach,elapsed,terrain.floor,-neckYaw*.71);
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);
       if (Math.abs(speed)>.11) held=0;
-      else held+=dt;
+      else {
+        // Step off the higher pedal once, leaving the weight-bearing leg
+        // extended. Keep that choice during brief stop/start corrections.
+        if (held<=.38 && held+dt>.38 && rest<.02) plantedSide=Math.sin(crank)>=0 ? 1 : -1;
+        held+=dt;
+      }
       rest=damp(rest,Number(held>.38),held>.38?6:12,dt);
       const moving=Math.min(1,Math.abs(speed)/2);
       const pedaling=motion?.pedaling!==false;
@@ -70,21 +76,23 @@ export function createTravelModels() {
       crank=(crank-cadence*dt)%(2*Math.PI);
       cycle.front.rotation.z=cycle.rear.rotation.z=roll;
       cycle.fork.rotation.y=steerAngle*.24;
-      cycle.frame.rotation.x=.045*rest+(reduced?.matches?0:.052*steerAngle*moving);
+      cycle.frame.rotation.x=.045*rest*plantedSide+(reduced?.matches?0:.052*steerAngle*moving);
       cycle.cranks.rotation.z=crank;
-      rider.poseBike(cycle,steerAngle,effort,elapsed,rest);
+      rider.poseBike(cycle,steerAngle,effort,elapsed,rest,plantedSide);
     }
   }
   function reset(mode,motion) {
-    if (mode==='walk') {walk.rotation.y=neckYaw=0;gait.reset();terrain.reset();}
-    if (mode==='bike') {held=1; rest=1; effort=cadence=steerAngle=0;}
+    if (mode==='walk') {walk.rotation.y=neckYaw=lookAhead=0;gait.reset();terrain.reset();}
+    if (mode==='bike') {
+      held=1; rest=1; effort=cadence=steerAngle=0;
+      plantedSide=Math.sin(crank)>=0 ? 1 : -1;
+    }
     animate(mode,0,0,0,0,motion);
   }
   function sit(height,dt,floorOffset) {
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
-    daypack.visible=true;
     walker.poseSeated(height/scale,elapsed,floorOffset,scale);
   }
   function recline(height,dt) {
@@ -94,8 +102,7 @@ export function createTravelModels() {
     const breath=reduced?.matches ? 0 : Math.sin(elapsed*1.55);
     // Keep the rig's blinks and cloth pose. Align the back with the raised
     // cushion, curl the neck toward the water and rest the heels on the pad.
-    walker.poseSeated(height/scale,elapsed,null,scale);
-    daypack.visible=false;
+    walker.poseSeated(height/scale,elapsed,null,scale,.46);
     walker.root.position.y=height/scale+.138;
     walker.chest.position.set(0,.002*breath,0);
     walker.chest.rotation.set(-.012,.018,1.38+.004*breath);
@@ -115,8 +122,7 @@ export function createTravelModels() {
   function lieDown(height,dt,asleep) {
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
-    walker.poseSeated(height/scale,elapsed,null,scale);
-    daypack.visible=false;
+    walker.poseSeated(height/scale,elapsed,null,scale,0);
     bedRest.pose(height,reduced?.matches?0:Math.sin(elapsed*1.3));
     if(asleep) poseHeroHead(walker.head,1);
   }

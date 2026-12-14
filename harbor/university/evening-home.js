@@ -20,7 +20,7 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   const roomView={x:home.x-4.57,y:1.26,z:home.z-1.72,width:8.4,height:6.20};
   // Look below the canopy from the street. A short offset also keeps the
   // houses across the road behind the camera, with the car and door in frame.
-  const entranceView={x:home.x-4.1,y:1.5,z:home.z+3.05,width:10.4,height:5.9,
+  const entranceView={allowFollow:true,x:home.x-4.1,y:1.5,z:home.z+3.05,width:10.4,height:5.9,
     cameraOffset:new Vector3(7.55,.85,3.85)};
   const door={id:'home-evening-door',site:'home',x:home.x-2.42,z:home.z+2.13,radius:1.02,
     pinX:home.x-2.42,pinY:2.67,pinZ:home.z+1.25,mesh:art.door,

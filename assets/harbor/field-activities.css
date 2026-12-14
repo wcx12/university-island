@@ -35,15 +35,15 @@
   color: #fff9e6;
 }
 .field-dock {
-  --field-left: max(16px, env(safe-area-inset-left));
-  --field-right: max(16px, env(safe-area-inset-right));
-  --field-bottom: max(55px, calc(env(safe-area-inset-bottom) + 43px));
+  --field-left: var(--rail-left);
+  --field-right: var(--rail-right);
+  --field-bottom: calc(var(--rail-bottom) + 46px);
   position: absolute;
   z-index: 4;
   left: var(--field-left);
   bottom: var(--field-bottom);
   display: grid;
-  gap: 5px;
+  gap: 6px;
   justify-items: start;
   width: min(330px, calc(100% - var(--field-left) - var(--field-right)));
   pointer-events: none;
@@ -52,7 +52,7 @@
 .field-card {
   width: fit-content;
   max-width: 100%;
-  padding: 8px 11px 9px;
+  padding: 10px 12px;
   color: #203a2e;
   background: #faf7eb;
   border: 1px solid #758775;
@@ -62,8 +62,8 @@
   pointer-events: auto;
   overflow-wrap: anywhere;
 }
-.field-title { margin: 0; font: 700 15px/1.3 var(--serif) }
-.field-hint { margin: 3px 0 0; color: #425548; font: 12px/1.4 var(--sans) }
+.field-title { margin: 0; font: 700 16px/1.3 var(--serif) }
+.field-hint { margin: 4px 0 0; color: #425548; font: 12px/1.5 var(--sans) }
 .field-hint:empty, .field-choices:empty { display: none }
 .field-actions, .field-shortcuts {
   display: flex;
@@ -75,7 +75,7 @@
 .field-choices { display: contents }
 .field-actions button {
   min-width: 29px;
-  min-height: 29px;
+  min-height: 32px;
   max-width: 100%;
   padding: 4px 8px;
   border: 1px solid #8d9a86;
@@ -95,7 +95,7 @@
 .field-actions button[aria-pressed="true"] { color: #233e2d; border-color: #476c50; background: #d3e3bf; box-shadow: inset 0 -2px #537449 }
 .field-actions button:not(:disabled):hover { border-color: #955635; box-shadow: inset 0 -2px #bb764f }
 .field-actions kbd, .field-shortcuts kbd {
-  margin-inline-end: 2px;
+  margin-inline-end: 5px;
   padding: 1px 3px;
   border: 1px solid currentColor;
   border-radius: 2px;
@@ -125,18 +125,27 @@
 .field-pin:focus-visible, .field-dock button:focus-visible { outline: 3px solid #bc5533; outline-offset: 2px }
 @media (pointer: coarse), (max-width: 700px) {
   .field-dock {
-    --field-left: max(8px, env(safe-area-inset-left));
-    --field-right: max(8px, env(safe-area-inset-right));
-    --field-bottom: max(78px, calc(env(safe-area-inset-bottom) + 65px));
+    --field-bottom: calc(max(17px,env(safe-area-inset-bottom)) + clamp(42px,12vw,55px) + 8px);
     width: min(360px, calc(100% - var(--field-left) - var(--field-right)));
     gap: 4px;
   }
   .field-card { padding: 6px 8px; }
+  .field-title { font-size:15px }
+  .field-hint { line-height:1.4 }
   .field-pin { min-height: 24px; padding-inline: 8px }
   .field-actions { margin-top: 4px }
   .field-actions button { min-height: 32px; min-width: 32px; }
   .field-actions kbd, .field-shortcuts kbd { display: none }
-  .university .field-shortcuts .interact { min-height: 28px }
+  .university .field-shortcuts .interact { min-height: 32px }
+}
+@media (max-width: 480px) {
+  /* Leaving the driveway, the door projects near the left edge below the route. */
+  .stage.driving[data-camera-view="follow"] .field-pin[data-station="home-evening-door"] {
+    transform: translate(-14%,8px);
+  }
+  .stage.driving[data-camera-view="follow"] .field-pin[data-station="home-evening-door"]::after {
+    left: 14%; top: auto; bottom: 100%; height: 8px;
+  }
 }
 @media (max-height: 520px) and (min-width: 565px) {
   .university .stage { --field-column: min(34vw, 310px) }
@@ -149,13 +158,23 @@
   .field-shortcuts { justify-content: end }
   .stage.driving.has-field:not(.at-sun-table) .field-dock {
     /* Reserve the top row for the photo thumbnail or the restaurant ticket. */
-    max-height: calc(100% - var(--field-bottom) - max(10px, env(safe-area-inset-top)) - 72px);
+    max-height: calc(100% - var(--field-bottom) - var(--rail-top) - 68px);
     grid-template-rows: minmax(0, auto) auto;
   }
   .stage.driving.has-field:not(.at-sun-table) .field-card {
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
+    padding: 5px 7px;
+  }
+  .field-hint { margin-top: 2px; line-height: 1.3 }
+  .field-actions { margin-top: 4px }
+  /* The approach camera frames the door underneath the right-hand action card. */
+  .stage.driving.has-field[data-camera-view="third"] .field-pin[data-station="home-evening-door"] {
+    transform: translate(calc(-100% - 12vw),calc(-100% - 6px));
+  }
+  .stage.driving.has-field[data-camera-view="third"] .field-pin[data-station="home-evening-door"]::after {
+    left: 100%; top: 50%; height: 0; width: 12vw; border: none; border-top: 1px solid #325441;
   }
 }
 

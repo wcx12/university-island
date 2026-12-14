@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
 import {sculptSunHead} from './sun-head.js';
+import {createResidentGlance} from './resident-glance.js';
 
 // The body faces local +Z; the origin is on the ground beneath the stool.
 export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
@@ -202,6 +203,8 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   for(const material of materials.values()) material.dispose();
   body.add(still,head,tileHand); root.add(body);
   root.name='sun123zxy';
+  head.name='sun123zxy · head';
+  tileHand.name='sun123zxy · tile hand';
   root.position.set(x,y,z); root.rotation.y=yaw;
   stool.name='sun123zxy · stool';
   stool.position.copy(root.position); stool.rotation.y=yaw;
@@ -209,6 +212,7 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
   tileHand.position.set(-.448,1.035,.146);
   scene.add(root,stool);
 
+  const glance=createResidentGlance(root);
   let reaction=null, bumpFrame=null, reduced=false;
   function poseBump(frame) {
     bumpFrame=frame;
@@ -218,6 +222,7 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
       head.rotation.set(.12,-.09,0); tileHand.rotation.set(0,0,0);
       return;
     }
+    glance(null);
     const t=frame.progress, air=frame.phase==='air', returning=frame.phase==='return';
     const stand=air ? THREE.MathUtils.smoothstep(t,.16,.84)
       : returning ? 1-THREE.MathUtils.smoothstep(t,.57,1) : 1;
@@ -238,18 +243,31 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
       reaction={kind,age:0,turn:.29+.14*(rank-5)};
     }
   }
-  function update(elapsed,dt,player={}) {
+  function update(elapsed,dt,player={},available=true) {
     reduced=Boolean(player.reduced);
-    if (bumpFrame) return;
+    if (bumpFrame || player.paused) return;
     const phase=player.reduced ? 0 : Math.max(0,Math.sin(elapsed*.64))**2;
     tileHand.rotation.x=-.69*phase;
     tileHand.rotation.z=-.1*phase;
     tileHand.rotation.y=0;
     head.rotation.x=.12+.14*phase;
     head.rotation.y=-.09-.20*phase;
+    const visitor=player.active && player.mode==='walk' && !reduced ? player : null;
+    const look=glance(visitor,dt,available && !reaction);
+    if (look.weight>0) {
+      head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,-.06,look.weight);
+      head.rotation.y=THREE.MathUtils.lerp(head.rotation.y,look.yaw,look.weight);
+      // Look up first, then turn the sample tile toward the visitor. Rotate
+      // the whole forearm from its planted elbow, keeping thumb and tile together.
+      const offer=look.weight*THREE.MathUtils.smoothstep(look.age,.26,.78)*
+        (1-THREE.MathUtils.smoothstep(look.age,1.80,2.54));
+      tileHand.rotation.x=THREE.MathUtils.lerp(tileHand.rotation.x,-.24,offer);
+      tileHand.rotation.y=Math.min(.18,look.yaw*.66)*offer;
+      tileHand.rotation.z=THREE.MathUtils.lerp(tileHand.rotation.z,.24,offer);
+    }
     if (!reaction) return;
     if (player.reduced) { reaction=null; return; }
-    if (!player.paused) reaction.age+=Math.max(0,dt);
+    reaction.age+=Math.max(0,dt);
     const drawing=reaction.kind==='draw';
     const duration=drawing ? 1.6 : 1.05;
     const progress=reaction.age/duration;
@@ -261,7 +279,7 @@ export function createSunModel(scene, {x, z, y=.12, yaw=0}) {
     // Show his sample at the edge of the table on a draw; lift it towards his
     // glasses to inspect it while checking the player's prediction.
     tileHand.rotation.x=THREE.MathUtils.lerp(tileHand.rotation.x, drawing ? .14 : -.65, weight);
-    tileHand.rotation.y=(drawing ? .07+.28*reaction.turn : -.05)*weight;
+    tileHand.rotation.y=THREE.MathUtils.lerp(tileHand.rotation.y,drawing ? .07+.28*reaction.turn : -.05,weight);
   }
   update(0,0);
   return {root,update,react,poseBump,dispose() {

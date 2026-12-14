@@ -226,7 +226,7 @@ export function createSunTable({scene, lang, openSun, evening,world}) {
           if(d<6 && !evening.get().album.found.includes('table-visit')) evening.remember('table-visit');
         }else speech.show(-1);
       }else if(!player.active) speech.show(-1);
-      host.update(elapsed,dt,player);
+      host.update(elapsed,dt,player,!playing && !mirror && !watching);
       const distance=Math.hypot(player.x-base.x,player.z-base.z);
       if ((playing || mirror) && (player.mode!=='walk' || distance>base.radius+.3)) {
         // Following a research link from the original game first returns the

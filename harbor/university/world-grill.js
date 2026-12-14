@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { getMeal, advanceMeal, tableTurn } from './dining-state.js';
 import { createGrillPatio } from './grill-patio.js';
 
@@ -15,12 +16,13 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
   };
   const table = {
     id:'grill-table', mode:'walk', x:site.x-4.10, z:site.z+4.70, radius:1.65,
-    pinX:site.x-4.10, pinY:1.55, pinZ:site.z+3.20,
+    pinX:site.x-4.10, pinY:1.90, pinZ:site.z+2.89,
     title:t('Charcoal grill','炭火烤桌'),
-    view:{x:site.x-4.10,y:.86,z:site.z+3.65,width:7.4,height:5.5},
+    view:{x:site.x-4.10,y:1.12,z:site.z+3.56,width:5.95,height:4.4,
+      cameraOffset:new Vector3(13,50,33).normalize().multiplyScalar(235)},
   };
   const locations = [t('left','左边'), t('middle','中间'), t('right','右边')];
-  const sharedView = {x:site.x-4.25,y:1.10,z:site.z+3.20,width:8.1,height:6.05};
+  const sharedView = {...table.view,x:site.x-4.25,y:1.10,z:site.z+3.20,width:7.2,height:5.4};
   let meal, nextCallAt = -Infinity;
   function invalidate() { nextCallAt = -Infinity; }
   function onOrderChange(event) {
@@ -49,7 +51,7 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
         (player && (player.mode !== 'walk' || Math.hypot(player.x-table.x,player.z-table.z) > 6)))) {
       companion.leaveTable();
     }
-    patio.update(elapsed, dt, meal, meal.waiting, now, meal.sharedPiece);
+    patio.update(elapsed, dt, meal, meal.waiting, now, meal.sharedPiece, player);
   }
   function canInvite() {
     return companion?.following && !companion.diningState &&

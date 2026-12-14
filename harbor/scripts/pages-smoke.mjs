@@ -44,7 +44,16 @@ try {
     await page.setViewportSize({width:960, height:640});
     await page.goto(campus);
     const quality = page.locator('#render-quality');
-    await quality.waitFor();
+    async function openQualityMenu() {
+      await page.locator('#scene[data-ready=true]').waitFor();
+      if (!await quality.isVisible()) await page.locator('.tools-toggle').click();
+      await quality.waitFor();
+      assert.equal(await quality.evaluate(el => {
+        const r=el.getBoundingClientRect();
+        return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
+      }),true,'Quality menu must be reachable');
+    }
+    await openQualityMenu();
     assert.equal(await quality.inputValue(), 'auto');
     await quality.selectOption('high');
     await page.waitForFunction(() => {
@@ -52,7 +61,7 @@ try {
       return canvas?.clientWidth > 0 && canvas.width > canvas.clientWidth && canvas.height > canvas.clientHeight;
     });
     await page.reload();
-    await quality.waitFor();
+    await openQualityMenu();
     assert.equal(await quality.inputValue(), 'high');
     await quality.selectOption('auto');
     await page.waitForFunction(() => {
@@ -92,6 +101,28 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.stage:not(.driving)').waitFor();
     assert.ok(await page.locator(':focus:visible:not(body)').count(), 'Exit restores a visible entry control');
+  });
+
+  await check('Studio links remember the ride and enter a controllable follow view', async page => {
+    await page.goto(campus + '#protagonist-portrait');
+    await page.locator('#hero-dialog[open] canvas').waitFor();
+    await page.locator('[data-hero-mode=bike]').click();
+    await page.locator('[data-hero-detail]').click();
+    assert.equal(new URL(page.url()).hash,'#protagonist-bike-portrait');
+    await page.reload();
+    await page.locator('#hero-dialog[open] [data-hero-mode=bike][aria-pressed=true]').waitFor();
+    await page.locator('.hero-walk-link').click();
+    await page.locator('.stage.driving[data-travel-mode=bike][data-camera-view=follow] #scene canvas').waitFor();
+    await page.keyboard.press('3');
+    await page.locator('.stage[data-travel-mode=walk]').waitFor();
+    await page.locator('#audio[aria-pressed=false]').waitFor();
+    await page.keyboard.press('g');
+    await page.locator('.stage[data-camera-view=third]').waitFor();
+    await page.keyboard.press('g');
+    await page.locator('.stage[data-camera-view=follow]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.stage:not(.driving)').waitFor();
+    assert.equal(new URL(page.url()).hash,'');
   });
 
   await check('Back restores the directory and paper; changing destination keeps the clue', async page => {

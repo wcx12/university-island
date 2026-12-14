@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { teachingPortico } from './teaching-portico.js';
+import { graphEdges, teachingPortico } from './teaching-portico.js';
 import { addClockLantern } from './district-landmarks.js';
 import {coatedSurface} from './building-finishes.js';
 import {brickBox, masonry} from './academic-masonry.js';
 import {addStudio} from './academic-workshop.js';
 import {parkBicycle} from './parked-bicycle.js';
+import {libraryBay, libraryDoor} from './reading-room.js';
 
 // The cupola, classroom and exhibition workshop form an illustrated
 // campus, with each exhibit drawn from its corresponding university story.
@@ -78,31 +79,15 @@ function archTrim(kit,g,x,spring,radius,z) {
 }
 
 function readingWindows(kit,g,arches) {
-  const {box,cyl,beam}=kit, wall=facade(-7.10,.36,5.50,4.26);
+  const {box,beam}=kit, wall=facade(-7.10,.36,5.50,4.26);
   const low=1.16, spring=2.75, radius=.50;
-  const bindings=['#8f604b','#78918b','#ad8b5e','#8a5443','#c5ad82','#556b68'];
   for (const [i,x] of arches.entries()) {
     const hole=new THREE.Path();
     hole.moveTo(x-radius,low); hole.lineTo(x+radius,low);
     hole.lineTo(x+radius,spring); hole.absarc(x,spring,radius,0,Math.PI,false);
     hole.closePath(); wall.holes.push(hole);
     // Beyond the sash, alternating bays look into timber stacks and lamp-lit desks.
-    box(g,x,2.19,-.67,1.06,2.18,.07,i%2?'#59685b':'#52655f');
-    if(i%2===0) {
-      for(let row=0;row<2;row++) {
-        const shelf=1.48+row*.65;
-        box(g,x,shelf,-.44,.98,.075,.24,'#a58359');
-        for(let j=0;j<4;j++) {
-          const h=.25+((row+j+i)%3)*.073;
-          box(g,x-.34+j*.195,shelf+.045+h/2,-.47,.13,h,.15,bindings[(j+i+row)%6]);
-        }
-      }
-    } else {
-      box(g,x,1.59,-.39,.97,.09,.43,'#a58359');
-      box(g,x-.06,1.671,-.31,.35,.052,.18,'#ebd9ac');
-      cyl(g,x+.23,1.81,-.44,.023,.029,.36,'#615847',8);
-      cyl(g,x+.23,2.015,-.44,.11,.185,.135,'#ecce81',12);
-    }
+    libraryBay(kit,g,x,i);
     // The stone surround stands proud of the wall. Recessing the mullions
     // leaves the reveals visible when the visitor walks past the reading room.
     for(const side of [-1,1]) {
@@ -187,19 +172,15 @@ function addLibrary(kit) {
   cyl(g,entry,8.06,-.69,.024,.055,.40,brass,8);
   archedFace(kit,g,entry,.40,.47,1.80,2.24,.17,cream);
   archedFace(kit,g,entry,.44,.656,1.42,2.07,.065,ink);
-  for(const side of [-1,1]) {
-    box(g,entry+side*.35,1.81,.736,.46,1.12,.035,'#486c67');
-    box(g,entry+side*.35,.89,.736,.46,.40,.035,'#3f625a');
-  }
-  box(g,entry,.98,.74,.045,1.13,.035,'#e4cda5');
-  for(const x of [entry-.22,entry+.22]) box(g,x,1.27,.76,.05,.29,.07,brass);
+  libraryDoor(kit,g,entry);
   for(const x of [entry-1.07,entry+1.07]) {
     box(g,x,.58,1.24,.42,.40,.43,sand);
     cyl(g,x,1.79,1.24,.145,.19,2.04,cream,8);
     box(g,x,2.87,1.24,.42,.17,.42,sand);
   }
   hipRoof(kit,g,entry,3.01,.91,3.14,1.89,.48,roof);
-  sign(g,'图 书 馆',entry,4.59,.474,2.48,.65,'#ffebbc',ink);
+  box(g,entry,4.59,.474,2.57,.74,.113,'#c3945a');
+  sign(g,'图 书 馆',entry,4.59,.533,2.48,.65,'#ffebbc',ink);
   for(const [y,z,w] of [[.12,2.57,3.87],[.23,2.18,3.56],[.35,1.85,3.35]]) {
     kit.groundBox(g,entry,y,z,w,.15,.67,sand);
   }
@@ -269,12 +250,14 @@ function stairTower(kit,hall) {
   }
   box(hall,1.29,2.49,-.31,.53,.14,1.36,tread);
   // The crowning clerestory window leaves the upper stair visible below it.
-  for(const x of [-1.50,-.75,0,.75,1.50]) box(hall,x,4.00,.62,.063,3.00,.09,steel);
+  box(hall,0,2.86,.62,3.23,.12,.32,steel);
+  for(const x of [-1.50,-.75,0,.75,1.50]) box(hall,x,4.20,.62,.063,2.65,.09,steel);
   for(let i=0;i<4;i++) box(hall,-1.125+i*.75,5.24,.55,.68,.40,.07,i%2?'#87a79f':'#729791');
   box(hall,0,5.00,.62,3.12,.069,.09,steel);
   box(hall,0,5.68,-.22,3.94,.37,2.19,'#e4cfaa');
   box(hall,0,5.92,-.27,4.13,.15,2.42,'#3f655e');
-  sign(hall,'教 学 楼',0,3.36,1.90,2.86,.44,'#fae5bb','#375a55');
+  sign(hall,'教 学 楼',0,3.36,1.916,2.86,.44,'#fae5bb','#375a55');
+  box(hall,0,3.36,1.891,2.93,.496,.043,'#d2a763');
   box(hall,0,3.36,1.80,3.08,.50,.16,steel);
 }
 
@@ -307,13 +290,6 @@ function addTeaching(kit) {
   stairTower(kit,hall);
   addClockLantern(kit,hall);
   teachingPortico(kit,hall);
-  for(const x of [-.86,.86]) box(hall,x,1.64,.82,.12,2.48,.16,cream);
-  for(const x of [-.43,.43]) {
-    box(hall,x,.74,.84,.78,.73,.09,ink);
-    box(hall,x+.22,1.39,.90,.043,.33,.09,frame);
-  }
-  box(hall,0,1.61,.83,.065,2.42,.10,frame);
-  box(hall,0,2.83,.83,1.85,.11,.16,cream);
   for (const x of [-1.42,1.42]) box(hall,x,1.78,1.46,.20,2.77,.21,cream);
   box(hall,0,3.21,1.08,3.44,.19,1.57,slate);
   for (const [y,z,w] of [[.42,1.56,2.87],[.29,1.95,3.13],[.18,2.32,3.37]]) {
@@ -323,7 +299,7 @@ function addTeaching(kit) {
   box(hall,-4.58,.51,1.23,2.56,.33,1.48,frame);
   const nodes = [[-5.56,.84,1.51],[-5.08,1.86,1.01],[-4.62,2.76,.92],
     [-3.62,1.29,1.37],[-4.32,1.88,1.77],[-4.43,.82,1.16]];
-  for (const [a,b] of [[0,1],[0,4],[0,5],[1,2],[1,5],[2,3],[2,4],[3,4],[3,5],[4,5]]) {
+  for (const [a,b] of graphEdges) {
     beam(hall,nodes[a],nodes[b],.051,ink);
   }
   const bead = new THREE.IcosahedronGeometry(1,1);

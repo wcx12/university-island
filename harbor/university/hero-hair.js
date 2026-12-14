@@ -16,22 +16,21 @@ const perimeter=[
 const mix=THREE.MathUtils.lerp, smooth=THREE.MathUtils.smoothstep;
 const tau=Math.PI*2;
 const v3=(x,y,z)=>new THREE.Vector3(x,y,z);
-const rootInk=new THREE.Color('#10141b'),shortInk=new THREE.Color('#343135');
-const black=new THREE.Color('#222328'), umber=new THREE.Color('#4f4541');
-const slate=new THREE.Color('#706663');
+const rootInk=new THREE.Color('#111115'),shortInk=new THREE.Color('#292427');
+const black=new THREE.Color('#201c1e'), umber=new THREE.Color('#4a413e');
+const slate=new THREE.Color('#89776a');
 const tone=new THREE.Color();
-const sections=32,columns=144;
+const sections=25,columns=104;
 
 function edge(angle) {
   const m=Math.abs(angle);
   let i=1;
   while(i<perimeter.length-1 && m>perimeter[i][0]) i++;
   const [a,low]=perimeter[i-1],[b,high]=perimeter[i];
-  // The high corner of the hairline is on the parted side.
-  const part=.019*Math.exp(-(((angle+.52)/.36)**2));
-  const dipped=.004*Math.exp(-(((angle-.59)/.32)**2));
-  const broken=.0019*Math.sin(27*angle+.4)+.0012*Math.sin(57*angle);
-  return mix(low,high,(m-a)/(b-a))+part-dipped+broken-.008*Math.exp(-(((angle-.09)/.17)**2));
+  const part=.012*Math.exp(-(((angle+.54)/.30)**2));
+  const peak=.009*Math.exp(-(((angle+.17)/.11)**2));
+  const broken=.0019*Math.sin(27*angle+.4)+.0012*Math.sin(43*angle);
+  return mix(low,high,(m-a)/(b-a))+part-peak+broken;
 }
 function skullAt(y) {
   let i=1;
@@ -49,34 +48,28 @@ function cutPoint(angle,t) {
   const s=Math.sin(a),c=Math.cos(a);
   const cross=c<0 ? c : Math.pow(Math.max(0,1-Math.abs(s)**2.32),1/2.32);
   const p=v3((back+fore)/2+(fore-back)*cross/2,h,width*s);
-  const height=Math.max(0,t), roll=Math.sin(Math.PI*height);
-  const top=height*height;
-  const forelock=Math.exp(-(((p.x-.106)/.121)**2)-(((p.z-.036)/.14)**2));
-  const short=smooth(Math.abs(a),.95,1.72)*(1-smooth(height,.09,.38));
-  // As the swept top grows out it bends sideways and lifts from the roots.
-  // The short back and sides keep their volume very close to the skull.
-  const partZ=-.067+.031*smooth(p.x,-.14,.13);
-  const part=Math.exp(-(((p.z-partZ)/.014)**2))*smooth(p.y,.34,.416)*smooth(p.x,-.145,-.085);
-  const flow=a-height*(.82+.50*Math.cos(a))+.045*Math.sin(3*a+4*height)*roll;
-  const rib=Math.cos(17*flow+.68*Math.sin(4*flow+.3));
-  const clump=sweepHeight(a,t);
-  p.addScaledVector(normal(p),.0015+.016*roll+.022*top+.060*forelock*roll
-    +.0048*rib*roll+.008*clump-.005*part);
-  p.y+=.014*roll*forelock;
-  p.z+=.014*roll*forelock-.019*top;
-  p.x+=.007*roll*forelock;
-  return {p,short,part,rib,clump};
+  const roll=Math.sin(Math.PI*t);
+  const front=smooth(p.x,-.118,.13);
+  const lift=front*(.43+.57*smooth(p.z,-.072,.054));
+  const part=Math.exp(-(((p.z+.041-.008*front)/.022)**2))*front;
+  const flow=angle-.60*roll*front*Math.tanh(8*a);
+  const rib=Math.cos(13*flow+.9*Math.sin(4*flow+.3));
+  p.addScaledVector(normal(p),.002+.014*roll+.019*t*t+(.045*lift+.002*rib-.007*part)*roll);
+  p.z+=.010*roll*lift;
+  return {p,part,rib,flow};
 }
 function fibreMap() {
-  const w=192,h=128,data=new Uint8Array(w*h*4);
+  // Pigment varies across a lock. The UVs track its bend and taper so the
+  // fine grain flows all the way to a tip, even in a tight profile view.
+  const w=256,h=128,data=new Uint8Array(w*h*4);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
     const u=x/w,v=y/h;
-    const phase=tau*(u+.008*Math.sin(tau*v)+.005*Math.sin(tau*(v+u)));
-    const light=.87+.055*Math.sin(6*phase)+.055*Math.sin(19*phase+Math.sin(3*phase+.7))+
-      .043*Math.cos(43*phase+Math.sin(2*phase-v))+
-      .020*Math.sin(71*phase+Math.cos(7*phase+v));
+    const phase=tau*(u+.014*Math.sin(tau*v)+.008*Math.sin(tau*(v+u)));
+    const light=.73+.18*Math.sin(5*phase)+.15*Math.sin(11*phase+Math.sin(3*phase+.7))
+      +.175*Math.cos(29*phase+Math.sin(2*phase-v*tau))
+      +.18*Math.sin(67*phase+Math.cos(7*phase+v*tau));
     const i=4*(x+w*y);
-    data[i]=252*light;data[i+1]=250*light;data[i+2]=249*light;data[i+3]=255;
+    data[i]=data[i+1]=data[i+2]=Math.min(255,255*light);data[i+3]=255;
   }
   const map=new THREE.DataTexture(data,w,h);
   map.wrapS=THREE.RepeatWrapping;map.wrapT=THREE.RepeatWrapping;
@@ -85,54 +78,74 @@ function fibreMap() {
   return map;
 }
 
-// The front grows back in a lifted quiff. The longer side sweeps across the
-// crown, and the shorter temple feeds into a clean diagonal part. The profile
-// of each lock stays on the actual scalp as it rounds the occiput.
-const swept=[
-  [.029,.011,[[.16,-.012],[.12,.20],[.16,.47],[.42,.67],[.79,.80],[1.20,.85],[1.72,.83],[2.14,.74],[2.46,.61]]],
-  [.029,.010,[[.40,-.01],[.35,.22],[.39,.43],[.64,.63],[.98,.73],[1.35,.77],[1.72,.73],[2.08,.63],[2.39,.48]]],
-  [.031,.010,[[.66,-.02],[.60,.15],[.67,.37],[.89,.52],[1.18,.62],[1.51,.63],[1.80,.59],[2.12,.48],[2.35,.36]]],
-  [.027,.008,[[.86,-.02],[.85,.15],[.93,.31],[1.13,.42],[1.37,.49],[1.64,.49],[1.92,.43],[2.22,.30]]],
-  [.025,.007,[[1.05,-.015],[1.08,.12],[1.17,.25],[1.41,.33],[1.65,.35],[1.93,.30],[2.16,.20]]],
-  [.026,.010,[[-.07,-.004],[-.12,.22],[-.12,.47],[-.05,.65],[.15,.80],[.52,.90],[1.24,.94],[2.20,.90],[2.59,.76],[2.77,.61]]],
-  [.025,.009,[[-.30,.018],[-.37,.18],[-.43,.39],[-.41,.57],[-.37,.73],[-.19,.87],[.23,.95],[2.51,.93],[2.87,.79]]],
-  [.021,.006,[[-.53,.02],[-.64,.18],[-.75,.33],[-.84,.49],[-.95,.65],[-1.12,.77],[-1.48,.87],[-2.17,.84],[-2.62,.66]]],
-  [.029,.006,[[-.62,.04],[-.82,.13],[-1.01,.27],[-1.22,.38],[-1.48,.48],[-1.82,.50],[-2.08,.43]]],
-  [.025,.005,[[-.81,.02],[-1.02,.095],[-1.24,.20],[-1.51,.31],[-1.77,.33],[-2.09,.29],[-2.30,.20]]],
+// Half-width, depth and spline control points, all in thousandths of a
+// model unit. A lifted C at the part splits into a long wave over +Z and a
+// shorter one above the other temple. The roots are buried in the base.
+const waves=[
+  [38,13,[[142,322,-29],[161,370,-38],[147,428,-27],[97,477,27],[42,481,72],[-30,456,116],[-98,419,127],[-141,390,142]]],
+  [32,11,[[139,345,-24],[158,382,-31],[148,431,-5],[112,467,56],[53,455,115],[-2,429,162],[-54,423,158],[-108,404,161]]],
+  [33,12,[[141,328,-32],[160,373,-30],[158,420,-4],[150,435,59],[119,413,142],[64,393,192],[10,392,201],[-38,404,186],[-87,387,176],[-129,340,176]]],
+  [30,11,[[145,324,-30],[165,370,-18],[165,397,18],[153,404,82],[112,372,156],[58,346,209],[5,351,211],[-50,382,203],[-79,394,182]]],
+  [34,13,[[144,320,-30],[159,358,6],[156,373,61],[127,355,136],[79,317,194],[21,318,213],[-50,354,202],[-114,371,179]]],
+  [25,7,[[141,326,22],[143,347,81],[114,334,144],[75,299,187],[15,287,204],[-64,333,204],[-118,354,182]]],
+  [40,11,[[114,420,-31],[69,458,-21],[4,474,0],[-67,462,41],[-109,441,80],[-135,408,120],[-156,377,132]]],
+  [34,9,[[39,452,-54],[-31,468,-42],[-90,452,9],[-125,441,58],[-171,397,90],[-184,352,108]]],
+  [35,10,[[143,337,-45],[147,380,-52],[117,421,-73],[57,449,-113],[-10,442,-124],[-69,410,-154],[-122,387,-168]]],
+  [35,11,[[140,325,-42],[151,372,-52],[137,407,-88],[98,409,-134],[45,390,-177],[-9,358,-196],[-59,354,-197],[-113,367,-168]]],
+  [26,8,[[142,324,-42],[146,366,-68],[124,389,-118],[91,371,-160],[51,339,-198],[-2,322,-207],[-41,330,-206]]],
+  [26,8,[[136,332,-59],[135,357,-104],[105,342,-150],[69,309,-182],[18,292,-202],[-24,291,-201]]],
+  [37,11,[[106,404,-108],[76,435,-117],[32,436,-149],[-38,410,-171],[-110,373,-168],[-140,324,-165]]],
+  [41,12,[[134,370,-49],[113,427,-56],[62,460,-68],[-4,471,-73],[-67,450,-95],[-125,417,-107],[-165,377,-121]]],
+  [35,10,[[132,385,-54],[105,434,-67],[63,459,-77],[-4,462,-60],[-71,443,-21],[-131,421,27]]],
 ];
-// Sculpt the main locks into one continuous scalp rather than layering
-// intersecting shells. Only the short wisps need separate silhouette edges.
-function combSweep() {
-  const field=new Float32Array(columns*(sections+1));
-  for(const [width,rise,coords] of swept) {
-    const path=new THREE.CatmullRomCurve3(coords.map(([a,h])=>v3(a,h,0)));
-    const points=path.getPoints(72);
-    for(const [i,point] of points.entries()) {
-      const t=i/(points.length-1), taper=Math.sin(t*Math.PI)**.65;
-      const u=columns*point.x/tau, v=sections*point.y;
-      const radius=width*(.22+.78*taper);
-      const ru=radius*columns/(tau*Math.max(.045,.185*Math.cos(point.y*Math.PI/2)));
-      const rv=radius*sections/.24;
-      for(let y=Math.max(0,Math.ceil(v-rv));y<=Math.min(sections,Math.floor(v+rv));y++) {
-        for(let x=Math.ceil(u-ru);x<=Math.floor(u+ru);x++) {
-          const d=((x-u)/ru)**2+((y-v)/rv)**2;
-          if(d>=1) continue;
-          const index=y*columns+(x%columns+columns)%columns;
-          field[index]=Math.max(field[index],(1-d)**2*taper*rise/.011);
-        }
-      }
-    }
-  }
-  return field;
-}
-let sweepField;
-function sweepHeight(a,t) {
-  sweepField??=combSweep();
-  const u=(a/tau+1)%1*columns, v=THREE.MathUtils.clamp(t,0,1)*sections;
-  const x=Math.floor(u), x2=(x+1)%columns, y=Math.floor(v)*columns, y2=Math.ceil(v)*columns;
-  return mix(mix(sweepField[y+x],sweepField[y+x2],u-x),
-    mix(sweepField[y2+x],sweepField[y2+x2],u-x),v%1);
-}
+// Tuck the ends over the brow, leaving a small window between strands.
+const fringe=[
+  [12,6,[[146,420,-6],[162,395,45],[174,354,63],[172,308,60],[168,282,54],[162,249,39]]],
+  [10,5,[[147,424,7],[168,384,63],[162,345,89],[153,306,99],[147,264,97],[146,247,90]]],
+  [11,5,[[146,409,54],[158,367,96],[143,330,122],[128,284,135],[117,229,139]]],
+  [3,2,[[158,393,23],[174,361,50],[178,313,48],[163,269,31]]],
+  [3,2,[[164,388,53],[171,347,75],[166,311,78],[151,267,88]]],
+  [3,2,[[154,361,113],[141,318,135],[131,267,138],[126,249,132]]],
+  [13,6,[[139,371,-70],[128,376,-132],[98,354,-168],[79,307,-185],[74,256,-183]]],
+  [6,3,[[120,364,-140],[101,343,-172],[89,303,-180],[84,278,-168]]],
+];
+
+// These lighter, irregular ribbons trace the outside arcs. Only a few
+// tips separate from the larger wave so the silhouette stays quiet at LOD.
+const wisps=[
+  [7,4,[[159,366,-39],[149,432,-39],[100,482,19],[45,493,61],[-24,465,122],[-65,435,154]]],
+  [4,2,[[146,414,-28],[128,458,-3],[76,489,36],[34,486,74],[-2,470,115]]],
+  [9,5,[[153,429,14],[136,438,106],[71,413,188],[29,395,204],[-14,399,204],[-61,405,186]]],
+  [5,3,[[145,432,58],[111,423,138],[48,389,202],[22,388,213],[-21,396,213]]],
+  [7,5,[[160,420,20],[149,405,99],[99,361,179],[42,343,212],[3,353,215],[-43,385,208]]],
+  [7,4,[[152,387,82],[128,362,144],[82,323,201],[17,315,221],[-39,338,221]]],
+  [5,3,[[149,387,67],[137,349,134],[90,298,187],[62,287,203],[24,300,216]]],
+  [6,4,[[140,379,-77],[124,404,-125],[75,402,-174],[25,375,-199],[-34,359,-204]]],
+  [7,4,[[136,377,-106],[117,376,-155],[85,346,-184],[46,319,-199],[5,318,-208]]],
+  [5,3,[[147,338,-46],[148,378,-66],[131,413,-98],[98,410,-144],[78,398,-162]]],
+  [4,3,[[81,456,-81],[35,466,-108],[-33,440,-145],[-75,409,-167],[-111,399,-175]]],
+  [5,3,[[66,455,-37],[29,467,-46],[-42,472,-26],[-103,456,26],[-147,416,73]]],
+];
+
+const strays=[
+  [3,2,[[154,384,-36],[156,434,-20],[117,474,20],[61,494,67],[21,482,103],[-21,475,137]]],
+  [2,1,[[125,454,-8],[98,477,21],[39,499,58],[-20,485,100],[-69,440,149]]],
+  [2,1,[[130,454,22],[118,469,57],[79,474,104],[19,468,142],[-17,445,163]]],
+  [3,2,[[151,421,19],[142,451,74],[113,439,129],[47,422,173],[11,399,206]]],
+  [3,2,[[144,415,19],[151,435,59],[138,421,112],[95,390,168],[44,387,206],[-22,411,211]]],
+  [3,2,[[161,387,55],[148,378,122],[100,364,166],[71,364,202],[14,382,219],[-23,407,208]]],
+  [3,2,[[139,409,90],[120,379,148],[72,349,208],[12,343,218],[-52,368,216]]],
+  [3,2,[[146,369,98],[126,343,153],[89,307,193],[36,297,212],[15,302,220]]],
+  [3,2,[[142,389,102],[113,340,154],[84,304,181],[49,277,198]]],
+  [3,2,[[147,374,-67],[130,405,-110],[92,407,-155],[58,382,-186]]],
+  [3,2,[[119,416,-88],[89,424,-139],[46,404,-184],[-9,365,-201],[-41,372,-205]]],
+  [3,2,[[135,369,-107],[113,364,-152],[86,339,-188],[66,303,-195],[41,278,-186]]],
+  [3,2,[[130,385,-97],[86,367,-173],[40,357,-203],[-13,347,-212]]],
+  [2,1,[[96,435,-87],[60,457,-116],[10,462,-133],[-26,454,-149]]],
+  [2,1,[[158,389,53],[173,354,77],[162,310,89],[148,263,102]]],
+  [2,1,[[142,367,110],[143,316,122],[133,277,124],[127,244,119]]],
+];
+
 let geometry,material;
 function sculpt() {
   const vertices=[],colors=[],uv=[],indices=[];
@@ -145,76 +158,68 @@ function sculpt() {
   const stride=columns+1;
   for(let j=-1;j<sections;j++) for(let i=0;i<=columns;i++) {
     const a=tau*i/columns,t=Math.max(j,0)/sections;
-    const {p,short,part,rib,clump}=cutPoint(a,t);
-    if(j<0)p.addScaledVector(normal(p),-.005);
-    tone.copy(black).lerp(umber,.28+.16*rib+.32*clump).lerp(shortInk,.75*short).lerp(rootInk,part*.73);
-    const id=vertex(p,tone,6*(a-t*(.82+.50*Math.cos(a)))/tau,t);
+    const {p,part,rib,flow}=cutPoint(a,t);
+    if(j<0)p.addScaledVector(normal(p),-.006);
+    tone.copy(black).lerp(umber,.16+.10*rib).lerp(shortInk,.65*(1-t)).lerp(rootInk,part*.73);
+    const id=vertex(p,tone,7*flow/tau,t);
     if(j>=0 && i) quad(id-stride-1,id-1,id,id-stride);
   }
   const pole=vertex(cutPoint(0,1).p,black,0,1);
   for(let i=0;i<columns;i++)indices.push(pole-stride+i,pole,pole-stride+i+1);
 
-  function lock(width,rise,coords,n) {
-    const path=new THREE.CatmullRomCurve3(coords.map(([a,t,puff=0])=>{
-      const point=cutPoint(a,t).p;
-      return point.addScaledVector(normal(point),puff);
-    }));
-    const small=width<.013,steps=small?9:21,ribs=small?4:10;
-    const start=vertices.length/3;
+  // Draw the locks as closed, flattened ovals. Reuse each section's
+  // boundary vertex for both faces to avoid a hard line along a tapered end.
+  let seed=0;
+  function lock(width,rise,points) {
+    const n=++seed;
+    const path=new THREE.CatmullRomCurve3(points);
+    const small=width<10,fine=width<=3;
+    const steps=small?11:Math.ceil(points.length*2.65),ribs=fine?4:small?6:10;
     for(let j=0;j<=steps;j++) {
-      const t=j/steps,p=path.getPoint(t),tangent=path.getTangent(t).normalize();
-      const side=normal(p).cross(tangent).normalize(),up=tangent.clone().cross(side).normalize();
-      const widthAt=width*Math.max(.006,Math.sin(Math.PI*t**.77)**.87)*(1+.067*Math.sin(t*10+.47*n));
-      const crest=Math.sin(Math.PI*t)**.75;
-      const shine=.10+.19*Math.exp(-(((t-.42)/.24)**2));
-      for(let i=0;i<=ribs;i++){
-        const u=2*i/ribs-1;
-        const ridge=.5+.5*Math.cos((u+.055*Math.sin(3.5*t+n))*Math.PI);
-        const fine=.5+.5*Math.cos(4.4*u*Math.PI+1.1*Math.sin(t*4+.7*n));
-        const blade=Math.max(0,1-Math.abs(u+.22-.13*Math.sin(t*4+n)));
-        const spread=u*widthAt;
-        const lift=rise*.57*crest*(.16+.84*blade)+.00055*fine*crest*ridge
-          -spread*spread/.32-.0007;
+      const t=j/steps,p=path.getPoint(t),tangent=path.getTangent(t);
+      const side=normal(p).cross(tangent).normalize(),up=tangent.clone().cross(side);
+      const taper=.001*Math.max(.004,Math.sin(Math.PI*t**.76)**.83);
+      const shine=.39*Math.exp(-(((t-.39+.14*Math.sin(n))/.095)**2));
+      const twist=.25*Math.sin(t*6+n)+.075*Math.sin(t*12+.92*n);
+      const bend=.22*Math.sin(8*t+.8*n)+.08*Math.sin(12*t+n);
+      const widthAt=width*taper;
+      for(let i=0;i<ribs;i++){
+        const angle=tau*i/ribs,u=Math.sin(angle),top=Math.cos(angle);
+        const grain=.5+.5*Math.cos(2.75*u*Math.PI+Math.sin(t*7+.7*n));
+        const spread=widthAt*(u*(.92+.14*Math.sin(10*t+n))+bend);
+        const lift=rise*taper*top*(.6+.28*grain)+twist*spread-spread*spread/.35;
         const at=p.clone().addScaledVector(side,spread).addScaledVector(up,lift);
-        tone.copy(black).lerp(umber,.18+.51*blade).lerp(slate,shine*crest*blade*(.60+.40*fine));
-        const id=vertex(at,tone,(u+1)*.52+n*.127,t);
-        if(j && i)quad(id-ribs-2,id-1,id,id-ribs-1);
+        const blade=Math.max(0,top)**1.2*(.22+.78*grain);
+        tone.copy(rootInk).lerp(umber,.06+.48*blade).lerp(slate,shine*blade);
+        const id=vertex(at,tone,.127*n+u*width*.010,t);
+        if(j) {
+          const next=i===ribs-1?id+1-ribs:id+1;
+          quad(id-ribs,id,next,next-ribs);
+        }
       }
     }
-    // The underside meets the scalp. It is visible only at the loose ends.
-    for(let j=0;j<=steps;j++){
-      const t=j/steps,p=path.getPoint(t);
-      const bottom=vertex(p.clone().addScaledVector(normal(p),-.002),black,.5,t);
-      if(!j)continue;
-      const left=start+j*(ribs+1), previous=left-ribs-1;
-      quad(previous,bottom-1,bottom,left);quad(bottom-1,previous+ribs,left+ribs,bottom);
-    }
   }
-  swept.forEach(([width,rise,path],i)=>{
-    // The smaller adjacent tuft shares the sweep but finishes in its own tip.
-    const sister=path.map(([a,t],k)=>[a+.07+.018*Math.sin(k*1.3+i),t*.93-.025]);
-    lock(width*.40,rise*.46,sister,90+i);
-  });
-  // Shorter, softly overlapping sections follow the occipital whorl down
-  // toward the neck. Their ridges stay flatter than those on the crown.
-  for(let i=0;i<7;i++) {
-    const end=2.32+.265*i, swing=.25+.14*Math.cos(.9*i);
-    const low=.035+.033*Math.sin(1.87*i)**2;
-    lock(.024+.004*Math.sin(i+.6),.0033,
-      [[end-swing-.24,.65],[end-swing-.20,.54],[end-swing,.41],
-       [end-.10,.27],[end+.025,.16],[end,low]],44+i);
+  for(const [width,rise,controls] of [...waves,...fringe,...wisps,...strays]) {
+    const points=controls.map(xyz=>v3(...xyz).multiplyScalar(.001));
+    lock(width,rise,points);
   }
-  for(let i=0;i<22;i++){
-    const sign=i%2===0?1:-1,j=Math.floor(i/2),a=sign*(1.27+.166*j);
-    const length=.10+.08*Math.sin(3.7*i)**2;
-    lock(.0055+.0018*Math.cos(2.3*i),.0022,
-      [[a-sign*.16,length],[a-sign*.10,length*.64],[a-sign*.05,.035],[a,-.012-.015*Math.sin(1.7*i)**2]],24+i);
+  // Follow the curve of the skull down to the nape. Offsetting the ends
+  // breaks the hard outline of the cut without lifting it off the neck.
+  for(let i=0;i<12;i++) {
+    const end=1.74+.254*i, swing=.48*Math.cos(.49*i+.4);
+    const low=-.006-.018*Math.sin(i*1.7)**2;
+    const points=[[end-swing*1.37,.74],[end-swing*1.29,.55],[end-swing,.42],
+      [end-.65*swing,.29],[end-.16*swing,.15],[end,low]].map(([a,h],k)=>{
+      const p=cutPoint(a,h).p;
+      return p.addScaledVector(normal(p),[0,.003,.003,.004,.004,.001][k]);
+    });
+    lock(35+6*Math.sin(i+.6),6,points);
   }
-  // Fine tapered roots break up the hairline below the broader swept sections.
-  for(let i=0;i<27;i++) {
-    const a=-1.24+i*.092+.017*Math.sin(i*4.3);
-    lock(.0034+.0018*Math.sin(i*2.1)**2,.0019,
-      [[a+.032*Math.sin(a),.17],[a+.015,.094],[a,.025],[a-.010,-.016-.012*Math.sin(i*3.7)**2]],70+i);
+  // Compress only the outermost curls, keeping the undercut on the skull.
+  for(let i=2;i<vertices.length;i+=3) {
+    const z=vertices[i];
+    vertices[i-1]-=.010*smooth(-z,0,.11)*smooth(vertices[i-1],.34,.46);
+    vertices[i]=z-Math.sign(z)*Math.max(0,Math.abs(z)-.193)*.38;
   }
   const result=new THREE.BufferGeometry();
   result.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
@@ -227,8 +232,8 @@ function sculpt() {
     first.fromBufferAttribute(pos,i);
     const scalp=normal(first);
     last.fromBufferAttribute(normals,i);
-    if(last.dot(scalp)>.12) {
-      last.lerp(scalp,.52).normalize();normals.setXYZ(i,last.x,last.y,last.z);
+    if(last.dot(scalp)>-.36) {
+      last.lerp(scalp,.54).normalize();normals.setXYZ(i,last.x,last.y,last.z);
     }
   }
   for(let j=0;j<=sections;j++){
@@ -241,7 +246,7 @@ function sculpt() {
 
 export function addHeroHair(parent) {
   geometry??=sculpt();
-  material??=new THREE.MeshStandardMaterial({vertexColors:true,map:fibreMap(),roughness:.67});
+  material??=new THREE.MeshStandardMaterial({vertexColors:true,map:fibreMap(),roughness:.84});
   const hair=new THREE.Mesh(geometry,material);
   hair.name='Hero \u00b7 brushed-back dark hair';hair.castShadow=true;parent.add(hair);
 }

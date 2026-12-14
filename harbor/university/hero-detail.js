@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 
 const fabric = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88});
-const jacket=0x263340, shirt=0xf0e8d8, skin=0xe6b29a;
-const trousers=0x454448, sling=0x454b50;
+const jacket=0xdcc6ad, shirt=0x253d35, skin=0xe6b29a;
+const trousers=0x38373c;
 
 // At atlas scale the whole figure covers only a handful of pixels. Put all
 // the visible colour blocks in one skin, driven by the same animated joints
 // as the hands on the wheel, the shoes on the pedals and the walking figure.
-function distantFigure({root,chest,head,arms,legs}, mode) {
+function distantFigure({root,chest,head,arms,legs}) {
   const vertices=[], colors=[], indices=[], bones=[], joints=[], weights=[];
   const sides=10, tint=new THREE.Color();
   function shape(joint,color,rows,edge) {
@@ -35,29 +35,21 @@ function distantFigure({root,chest,head,arms,legs}, mode) {
   shape(root,trousers,[[-.073,-.017,.078,.11],[.055,-.008,.126,.17]]);
   shape(chest,jacket,[[.043,0,.145,.195],[.10,0,.153,.205],[.485,.009,.165,.252],[.57,0,.136,.200],[.62,0,.10,.11]]);
   shape(chest,shirt,[[.022,.122,.024,.132],[.078,.150,.013,.081],[.38,.177,.015,.079],[.47,.178,.015,.082],[.58,.124,.013,.080],[.615,.072,.025,.06]]);
-  if (mode!=='drive') {
-    shape(chest,sling,[[.200,-.171,.039,.089,-.047],[.257,-.189,.055,.162,-.008],
-      [.368,-.197,.054,.172,.012],[.455,-.187,.041,.098,.041]]);
-    // Match the crossing on the real sling even when the entire jacket is
-    // only a few screen pixels across.
-    shape(chest,0x373c40,[[.229,.032,.011,.021,-.196],[.272,.126,.010,.024,-.137],
-      [.344,.171,.009,.024,-.039],[.415,.192,.009,.024,.037],
-      [.515,.160,.009,.023,.110],[.570,.084,.011,.018,.148]]);
-  }
-  shape(chest,0xb66c43,[[.551,.008,.133,.142],[.628,.010,.135,.143]]);
+  shape(chest,0xddc6aa,[[.585,-.013,.113,.124],[.679,-.014,.111,.133]]);
+  shape(chest,0xf46a18,[[.328,.159,.010,.012,-.118],[.417,.175,.010,.012,-.110]]);
   shape(chest,skin,[[.596,.001,.078,.074],[.727,.01,.084,.079]]);
   shape(head,skin,[[-.010,.067,.073,.077],[.071,.025,.135,.137],[.204,-.016,.184,.174],
     [.345,-.026,.171,.167],[.423,-.043,.098,.11]]);
   // The exposed forehead, lifted front and side part are large enough to
   // keep their silhouette and a broad value change at atlas scale.
-  shape(head,(row,angle)=>row===0 ? 0x332f32 :
-    (Math.cos(angle+.75)>.40 && row>1 ? 0x4c4340 : 0x3d3838),
+  shape(head,(row,angle)=>row===0 ? 0x231e1f :
+    (Math.cos(angle+.75)>.40 && row>1 ? 0x3a3030 : 0x2b2525),
     [[.202,-.029,.171,.181],[.322,-.031,.195,.197],[.412,-.036,.171,.176,.006],
       [.469,-.048,.094,.095,-.015],[.481,-.050,.041,.042,-.019]],
     a=>.108*Math.cos(a)-.013*Math.sin(3*a)+.010*Math.cos(2*a+.6));
   for (const {shoulder,forearm,hand} of arms) {
-    shape(shoulder,jacket,[[-.314,0,.071,.074],[-.10,0,.083,.085],[.013,0,.079,.084]]);
-    shape(forearm,jacket,[[-.247,0,.050,.053],[-.153,0,.064,.069],[.020,0,.072,.074]]);
+    shape(shoulder,jacket,[[-.314,0,.079,.071],[-.10,0,.094,.085],[.035,0,.086,.084]]);
+    shape(forearm,jacket,[[-.257,0,.055,.05],[-.153,0,.074,.069],[.020,0,.079,.071]]);
     shape(hand,skin,[[-.109,0,.028,.018],[-.055,0,.040,.025],[.012,0,.029,.021]]);
   }
   for (const {thigh,shin,shoe} of legs) {
@@ -94,7 +86,7 @@ export function createHeroDetail(rig,mode) {
     if (!small) {
       full=new THREE.Group();
       full.add(...rig.root.children.slice());
-      small=distantFigure(rig,mode);
+      small=distantFigure(rig);
       rig.root.add(full,small);
     }
     full.visible=!distant;

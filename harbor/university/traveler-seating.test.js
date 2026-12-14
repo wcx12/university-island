@@ -173,8 +173,8 @@ test('a sunbed supports a reclining body and keeps its low pool view through hea
   traveler.update(1/60,{turningHead:true});
   assert.ok(traveler.isReclining && traveler.isSeated);
   const body=traveler.root.getObjectByName('Campus traveller / walk');
-  const pack=body.getObjectByName('Roll-top canvas and leather harness');
-  assert.equal(pack.visible,false);
+  const hem=body.getObjectByName('Sand stand-collar blouson').children.filter(mesh=>mesh.userData.seatedHem);
+  assert.ok(hem.length && hem.every(mesh=>mesh.morphTargetInfluences[0]>0 && mesh.morphTargetInfluences[0]<1));
   const eyes=traveler.getEyePosition(new Vector3());
   assert.ok(eyes.z>15.65 && eyes.z<16);
   assert.ok(eyes.y>cushion+.43 && eyes.y<cushion+.62);
@@ -192,7 +192,7 @@ test('a sunbed supports a reclining body and keeps its low pool view through hea
   traveler.update(1/60,{forward:true,firstPersonHeading:0});
   assert.equal(traveler.isReclining,false);
   assert.equal(traveler.isSeated,false);
-  assert.ok(pack.visible);
+  assert.ok(hem.every(mesh=>mesh.morphTargetInfluences[0]===0),'jacket hem drops back after standing up');
   assert.ok(traveler.root.position.x>13.14 && traveler.canWalkAt(traveler.root.position.x,traveler.root.position.z));
   assert.ok(traveler.getEyePosition(new Vector3()).y>eyes.y+.80);
 });

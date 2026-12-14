@@ -20,6 +20,8 @@ import { createCampusGround } from './ground.js';
 import { createBumperRide } from './bumper-ride.js';
 import { createSecondPersonCamera } from './second-person-camera.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
+import { createCampusSound } from './campus-sound.js';
+import { createFollowCamera } from './follow-camera.js';
 import { createFirstPersonLook } from './first-person-look.js';
 import { createObserverSky } from './observer-sky.js';
 import { createCampusDaylight } from './daylight.js';
@@ -51,7 +53,7 @@ function buildWorld(scene) {
 export function start(canvas) {
   startAtlas({
     ...campusTour(() => companion), THREE, canvas, createExplorer, buildWorld, geography,
-    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, renderCampusFrame,
+    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, renderCampusFrame,
     createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt),
     landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 },
   });

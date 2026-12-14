@@ -99,7 +99,18 @@ function thread(group, color, points, radius) {
 // Paths and panels adhere to the same folded surface as the garment, including
 // where the pocket opening crosses the curved silhouette of the upper thigh.
 function stitch(group, surface, color, path, radius = .0018, lift = .002) {
-  thread(group, color, path.map(([y, angle]) => surface(y, angle, lift)), radius);
+  const points=[];
+  for(let i=0;i<path.length;i++) {
+    const [y,angle]=path[i];
+    if(i) {
+      const [prevY,prevAngle]=path[i-1];
+      const count=Math.ceil(Math.abs(y-prevY)/.019);
+      for(let j=1;j<count;j++) points.push(surface(THREE.MathUtils.lerp(prevY,y,j/count),
+        THREE.MathUtils.lerp(prevAngle,angle,j/count),lift));
+    }
+    points.push(surface(y,angle,lift));
+  }
+  thread(group, color, points, radius);
 }
 
 function panel(group, side, clothPoint, color, rows, lift = .003) {
@@ -116,30 +127,38 @@ function panel(group, side, clothPoint, color, rows, lift = .003) {
   addMesh(group, indexedSurface(vertices, indices, side), color);
 }
 
-// The dark twill blouson uses a fitted sleeve cap and an articulated two-piece elbow.
-const jacket = '#222f3c';
-const topstitch = '#38444d';
-const suiting = '#454448';
-const pressedEdge = '#565454';
+// Both halves of the raglan sleeve use the same eased pattern at the hinge.
+// The little gathers sit on either side of the crease, away from that ring.
+const jacket = '#dcc6ad';
+const topstitch = '#bea88e';
+const suiting = '#38373c';
+const pressedEdge = '#524f51';
+const sleeveFinish = {
+  color:'#bda487',
+  amount:(_y,a)=>.47*Math.max(0,-Math.sin(a))**2,
+};
 function makeUpperSleeve(side) {
   const group=new THREE.Group();
   const surface=cloth(group,side,jacket,[
-    [.068,.027,.029,-.009], [.055,.060,.058,-.009], [.034,.086,.079,-.007],
-    [.006,.098,.090,-.004], [-.045,.096,.087,-.002,.001],
-    [-.109,.089,.080,.001,.002], [-.168,.083,.075,.002,.004],
-    [-.231,.078,.070,.002,.004], [-.285,.074,.066,.002,.002],
+    [.063,.024,.027,-.009,-.040], [.048,.061,.058,-.009,-.025],
+    [.027,.083,.076,-.007,-.015], [.004,.094,.084,-.004,-.006],
+    [-.045,.099,.090,-.002,.001],
+    [-.109,.094,.083,.001,.003], [-.168,.088,.078,.002,.005],
+    [-.231,.085,.075,.002,.005], [-.285,.079,.071,.002,.002],
   ],[
-    [-.17,2.42,.46,.018,.003,-.024],
-    [-.235,2.85,.44,.017,.006,.018],
-    [-.258,.40,.43,.015,.004,-.014],
-  ],.017,-.285);
+    [-.113,1.10,.24,.029,.004,-.068],
+    [-.172,2.42,.46,.022,.006,-.027],
+    [-.209,.24,.33,.019,.009,.038],
+    [-.238,2.83,.44,.016,.011,.032],
+    [-.254,.57,.36,.015,.009,-.031],
+  ],.012,-.285,sleeveFinish);
   stitch(group,surface,topstitch,[
-    [-.084,-.77],[-.043,-.22],[-.004,.45],[.014,1.02],
-    [.020,1.56],[.012,2.07],[-.017,2.69],[-.053,3.18],[-.083,3.56],
+    [-.084,-.77],[-.043,-.22],[-.016,.45],[-.009,1.02],
+    [-.006,1.56],[-.013,2.07],[-.023,2.69],[-.053,3.18],[-.083,3.56],
   ],.00145,.001);
   // The back seam bows around the triceps toward the elbow. Its continuation
   // on the under-sleeve gives the side view a long unbroken plane.
-  stitch(group,surface,'#1c2833',[
+  stitch(group,surface,topstitch,[
     [-.047,2.53],[-.108,2.64],[-.180,2.79],[-.248,2.84],[-.285,2.79],
   ],.00145,.0015);
   return group;
@@ -148,28 +167,40 @@ function makeUpperSleeve(side) {
 function makeLowerSleeve(side) {
   const group=new THREE.Group();
   const surface=cloth(group,side,jacket,[
-    [0,.074,.066,.002,.002],[-.031,.077,.069,.004,.002],
-    [-.075,.075,.067,.006,.001],[-.121,.070,.062,.005],
-    [-.161,.064,.058,.002],[-.189,.062,.056],
-    [-.202,.058,.052],
+    [0,.079,.071,.002,.002],[-.031,.082,.074,.004,.003],
+    [-.075,.080,.072,.006,.002],[-.121,.074,.068,.005,.002],
+    [-.153,.068,.062,.002],[-.167,.065,.059],[-.183,.052,.047],
   ],[
-    [-.031,.47,.44,.010,.006,.009],
-    [-.068,.57,.53,.017,.004,-.017],
-    [-.157,2.03,.59,.014,.005,.013],
-  ],.016,0);
-  stitch(group,surface,'#1c2833',[[0,2.79],[-.055,2.72],[-.119,2.64],[-.187,2.57]],.00145,.0015);
-  const cuff=cloth(group,side,'#202c38',[
-    [-.188,.061,.055,.001],[-.192,.063,.057,.001],
-    [-.217,.058,.052],[-.227,.057,.050],[-.230,.054,.048],
+    [-.026,.24,.42,.014,.012,.017],
+    [-.052,2.11,.32,.016,.009,.037],
+    [-.077,.57,.53,.018,.009,-.029],
+    [-.139,.53,.48,.013,.008,.026],
+    [-.158,2.33,.59,.014,.011,-.018],
+  ],.009,0,{
+    ...sleeveFinish,
+    relief:(y,a)=>.0037*Math.sin(12*a+25*y)*Math.exp(-((y+.157)**2)/.00039),
+  });
+  stitch(group,surface,topstitch,[[0,2.79],[-.055,2.72],[-.119,2.64],[-.18,2.57]],.00145,.0015);
+  const cuff=cloth(group,side,'#ceb79b',[
+    [-.177,.054,.049,.001],[-.182,.055,.049,.001],
+    [-.203,.050,.044],[-.212,.048,.042],[-.214,.045,.039],[-.215,.036,.031],
+  ],[],.018,undefined,{
+    ribs:26,color:'#a58b71',amount:(y,a)=>y<-.214 ? .68 : .16*(1-Math.cos(26*a)),
+  });
+  // A short, tapered wrist stays anchored in the cuff while the hand curls
+  // around a bar or rotates to reach for a door. Round off the hidden join.
+  cloth(group,side,'#e6b29a',[
+    [-.202,.032,.028],[-.214,.034,.028],[-.226,.033,.026],
+    [-.235,.028,.023],[-.242,.019,.015],[-.245,.008,.006],
   ]);
-  panel(group,side,cuff,'#2b3844',[
-    [-.194,1.93,3.06],[-.201,1.79,3.08],[-.214,1.83,3.08],[-.219,1.96,3.03],
+  panel(group,side,cuff,'#d7bea2',[
+    [-.183,1.93,3.06],[-.189,1.79,3.08],[-.203,1.83,3.08],[-.207,1.96,3.03],
   ],.0016);
-  const snap=cuff(-.205,2.02,.0034);
+  const snap=cuff(-.195,2.02,.0034);
   const button=new THREE.SphereGeometry(1,8,5);
   button.scale(.0048,.0048,.0023);
   button.translate(snap.x,snap.y,snap.z);
-  addMesh(group,button,'#555b5c');
+  addMesh(group,button,'#937965');
   return group;
 }
 
@@ -178,16 +209,22 @@ function makeLowerSleeve(side) {
 function crease(y,angle) {
   const front=Math.exp((Math.cos(angle)-1)/.027);
   const back=Math.exp((Math.cos(angle-Math.PI)-1)/.037);
-  const frontDepth=.013*THREE.MathUtils.smoothstep(-y,.045,.25);
+  const frontDepth=.009*THREE.MathUtils.smoothstep(-y,.045,.25);
   return frontDepth*front+.006*back;
 }
 
 function trouserCloth(group,side,rows,folds,origin,join) {
-  return cloth(group,side,suiting,rows,folds,.017,join,{
+  return cloth(group,side,suiting,rows,folds,.014,join,{
     color:pressedEdge,
     relief:(y,a)=>crease(y+origin,a),
-    amount:(y,a)=>.23*Math.exp((Math.cos(a)-1)/.046)
-      *THREE.MathUtils.smoothstep(-(y+origin),.035,.24),
+    // Pressed twill changes value across the crease. Keep it directional
+    // so the long pleat reads on both the lit and shadowed trouser fronts.
+    amount:(y,a)=>{
+      const edge=.28*Math.exp((Math.cos(a)-1)/.041);
+      const plane=.25*Math.max(0,Math.sin(2*a+.05))**1.6;
+      const grain=.027*(1+Math.cos(16*a+y*5));
+      return (edge+plane+grain)*THREE.MathUtils.smoothstep(-(y+origin),.025,.17);
+    },
   });
 }
 
@@ -216,9 +253,11 @@ function makeThigh(side) {
     [-.294,.102,.096,.003],[-.354,.094,.089,.005,.001],
     [-.400,.087,.083,.005,.001],[-.440,.083,.079,.006],
   ],[
-    [-.120,.81,.52,.017,.004,-.024],
-    [-.235,2.58,.35,.021,.003,.035],
-    [-.381,2.88,.49,.017,.005,.021],
+    [-.102,.23,.41,.025,.005,.023],
+    [-.141,.86,.46,.022,.006,-.038],
+    [-.235,2.58,.35,.023,.004,.044],
+    [-.357,2.88,.49,.021,.006,.031],
+    [-.395,2.03,.34,.018,.005,-.025],
   ],0,-.44);
   smoothTrouserRise(group.children[0],side);
   const slash=[[.024,.76],[-.009,.87],[-.044,1.02],[-.087,1.19],[-.122,1.39]];
@@ -236,19 +275,21 @@ function makeShin(side) {
   const surface=trouserCloth(group,side,[
     [0,.083,.079,.006],[-.043,.084,.080,.003],
     [-.116,.093,.085,-.006],[-.190,.092,.085,-.013],
-    [-.262,.084,.079,-.010],[-.338,.076,.073,-.004],
-    [-.384,.074,.072,.001],[-.402,.074,.070,.004],
-    [-.412,.073,.069,.005],[-.418,.071,.068,.006],
+    [-.262,.087,.081,-.010],[-.338,.080,.077,-.004],
+    [-.384,.079,.076,.001],[-.402,.078,.074,.004],
+    [-.412,.077,.073,.005],[-.418,.075,.072,.006],
   ],[
-    [-.052,2.84,.46,.018,.005,.021],
-    [-.335,.34,.40,.023,.005,-.033],
-    [-.381,2.40,.58,.018,.006,.027],
+    [-.052,2.84,.46,.018,.007,.029],
+    [-.301,2.16,.42,.018,.005,.036],
+    [-.338,.34,.40,.019,.010,-.043],
+    [-.367,.58,.41,.017,.008,.025],
+    [-.382,2.40,.58,.018,.008,.031],
   ],-.44,0);
   stitch(group,surface,'#37383a',[[0,1.55],[-.099,1.56],[-.204,1.57],[-.322,1.56],[-.416,1.53]],.0017,.0012);
   // A blind stitched hem falls over the back of the shoe. Only the inside
   // facing and a little charcoal sock appear when the ankle flexes.
   cloth(group,side,'#343539',[
-    [-.409,.071,.068,.005],[-.417,.072,.069,.006],[-.420,.070,.067,.006],
+    [-.409,.076,.072,.005],[-.417,.076,.073,.006],[-.420,.074,.071,.006],
   ]);
   cloth(group,side,'#393a3c',[
     [-.406,.054,.050,-.004],[-.427,.052,.050,-.008],

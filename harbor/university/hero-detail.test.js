@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Group, OrthographicCamera, PerspectiveCamera, Vector3} from 'three';
 import {createHeroCockpit} from './hero-cockpit.js';
+import {createHeroTorso} from './hero-torso.js';
 import {createTravelModels} from './travel-models.js';
 
 function ortho(height) {
@@ -17,6 +18,49 @@ function visibleGeometry(root) {
   });
   return {triangles,meshes};
 }
+
+test('both jacket fronts lift with the lap while the spine and standing collar remain fixed',()=>{
+  const standing=createHeroTorso(), riding=createHeroTorso();
+  const hem=riding.children.filter(mesh=>mesh.userData.seatedHem);
+  assert.ok(hem.length);
+  const lifted=new Set();
+  for(const mesh of hem) {
+    const {position}=mesh.geometry.attributes;
+    const point=new Vector3();
+    mesh.morphTargetInfluences[0]=1;
+    for(let i=0;i<position.count;i++) {
+      const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+      mesh.getVertexPosition(i,point);
+      if (x<-.10 || y>.30) assert.equal(point.y,y);
+      if (x>.10 && y<.075 && Math.abs(z)>.05) {
+        assert.ok(point.y-y>.060);
+        lifted.add(Math.sign(z));
+      }
+    }
+  }
+  assert.equal(lifted.size,2);
+  assert.ok(standing.children.filter(mesh=>mesh.userData.seatedHem)
+    .every(mesh=>mesh.morphTargetInfluences[0]===0),'riding must not bend the walking copy');
+});
+
+test('the sun lights a continuous back panel across the spine',()=>{
+  const shell=createHeroTorso().children.find(m=>m.userData.seatedHem && !m.material.metalness);
+  const {attributes:{position,normal},index}=shell.geometry;
+  const edges=new Map();
+  for(let k=0;k<index.count;k+=3) {
+    for(let j=0;j<3;j++) {
+      const a=index.getX(k+j), b=index.getX(k+(j+1)%3);
+      if(Math.abs(position.getZ(a))>1e-6 || position.getX(a)>-.14 ||
+          position.getY(a)<.20 || position.getY(a)>.36) continue;
+      if(!edges.has(a)) edges.set(a,new Set());
+      edges.get(a).add(Math.sign(position.getZ(b)));
+    }
+  }
+  // A shared centre vertex takes its normal from both sides of the coat.
+  const spine=[...edges].filter(([,sides])=>sides.has(1)&&sides.has(-1));
+  assert.ok(spine.length>0);
+  for(const [i] of spine) assert.ok(normal.getX(i)<-.80);
+});
 
 function checkHeadFollowsPose(root,head) {
   root.updateWorldMatrix(true,false);

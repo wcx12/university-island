@@ -1,4 +1,38 @@
 import * as THREE from 'three';
+import {batchStatic} from '../batch.js';
+
+// The skeleton of a pergola is too narrow to pull the entire camera up over
+// it. Dither only its foreground pixels around the traveller's silhouette.
+// Depth passes are deliberately untouched, keeping the shade on the path.
+function fadeNearPosts(frames) {
+  batchStatic(frames);
+  const focus=new THREE.Vector4(0,0,0,0);
+  frames.traverse(mesh=>{
+    if (!mesh.isMesh) return;
+    const material=mesh.material;
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.followFocus={value:focus};
+      shader.fragmentShader='uniform vec4 followFocus;\n'+shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (followFocus.w>0.) {
+          vec3 centre=(viewMatrix*vec4(followFocus.xyz,1.)).xyz;
+          float t=vViewPosition.z/max(.01,-centre.z);
+          if (t>0. && t<1.) {
+            vec2 offset=vViewPosition.xy/t+centre.xy;
+            float edge=length(offset/vec2(followFocus.w,1.55));
+            float visibility=smoothstep(.78,1.12,edge);
+            float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+            if (visibility<=noise) discard;
+          }
+        }`);
+    };
+    mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+      if (camera.userData.followFocus) focus.copy(camera.userData.followFocus);
+      else focus.w=0;
+    };
+  });
+}
 
 // A pedestrian cut through the quad, connecting the two existing forecourts.
 // Reserving the verge prevents the seeded buildings from closing the shortcut.
@@ -33,6 +67,7 @@ function buildQuadWalk(kit){
 export function buildCampusWalks(kit,occupy) {
   buildQuadWalk(kit);
   const {root,box,beam,group,routes}=kit;
+  const framesRoot=group(root);
   function sidewalk(route,side,width,scheme,frames) {
     const a=[],b=[],p=route.points;
     for(let i=0;i<p.length;i++) {
@@ -56,7 +91,7 @@ export function buildCampusWalks(kit,occupy) {
       const nx=-dz/l*side,nz=dx/l*side,dist=3.05+width*.5;
       const x=p[i][0]+nx*dist,z=p[i][1]+nz*dist;
       if(!kit.isClear(x,z,.15) || kit.roadDistance(x,z)<3.4) continue;
-      const g=group(root);g.position.set(x,0,z);g.rotation.y=-Math.atan2(dz,dx);
+      const g=group(framesRoot);g.position.set(x,0,z);g.rotation.y=-Math.atan2(dz,dx);
       const half=width*.49;
       function post(u,v,h,color) {
         const sw=scheme==='campus'?.14:.09;
@@ -95,6 +130,7 @@ export function buildCampusWalks(kit,occupy) {
     [byEnds(23,-39,48,-60),-1,1.86,'lake',[.13,.28,.44,.62,.73,.85,.95]],
   ];
   for(const [road,...design] of walks) if(road) sidewalk(road,...design);
+  fadeNearPosts(framesRoot);
 }
 
 // A rotating enamel fingerpost is navigable from its three detents. Bronze

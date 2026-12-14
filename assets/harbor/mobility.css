@@ -6,9 +6,20 @@
   border-radius: 5px;
   background: #faf8ed;
 }
+.university .scene-tools {
+  right: 12px; bottom: 12px; gap: 8px;
+}
+.university .stage.driving .scene-tools { right: var(--rail-right); bottom: var(--rail-bottom) }
+.university .scene-tools > :is(button,select,.travel-selector,.camera-selector) {
+  box-shadow: 0 2px 4px #24423724;
+}
+.university .scene-tools :is(#audio,#reset) {
+  width: 38px; height: 38px; border-color: #788e7c; background: #faf8ed;
+}
+.university .scene-tools :is(#audio,#reset):hover { background: #e5eada }
+.university .scene-tools #audio[aria-pressed=true] { background: #315846; color: #fff9e8 }
 .university .travel-selector[hidden], .university .camera-selector:not(:has(button:not([hidden]))),
-.university .stage.static-mode :is(.travel-selector,.camera-selector),
-.university .stage[data-travel-mode="bike"] #audio, .university .stage[data-travel-mode="walk"] #audio { display:none; }
+.university .stage.static-mode :is(.travel-selector,.camera-selector) { display:none; }
 .university .scene-tools :is(.travel-selector,.camera-selector) button {
   display: inline-flex;
   align-items: center;
@@ -16,7 +27,7 @@
   gap: 5px;
   padding: 6px 9px;
   width: auto;
-  min-height: 35px;
+  min-height: 36px;
   height: auto;
   color: #304b40;
   border: 0;
@@ -30,20 +41,22 @@
 .university .scene-tools :is(.travel-selector,.camera-selector) button:hover:not([aria-pressed="true"]) { background:#e5eada; }
 .university :is(.travel-selector,.camera-selector) button:focus-visible { outline:2px solid #d98643; outline-offset:-3px; }
 .university #render-quality {
-  align-self:stretch; min-height:36px; padding:0 5px;
+  align-self:stretch; min-height:38px; padding:0 5px; pointer-events:auto;
   border:1px solid #788e7c; border-radius:5px; color:#304b40; background:#faf8ed;
   font:600 12px/1.2 var(--sans); cursor:pointer;
 }
 .university :is(.travel-selector,.camera-selector) svg { width:17px; height:17px; }
 .university .scene-tools .camera-selector button[hidden], .stage .first-look-tip { display:none }
-.stage.driving[data-camera-view="first"] .first-look-tip { display:inline }
-.stage.driving[data-camera-view="first"] .scene { cursor:grab; user-select:none }
-.stage.driving[data-camera-view="first"] .scene:active { cursor:grabbing }
+.stage.driving:is([data-camera-view="first"],[data-camera-view="follow"]) .first-look-tip { display:inline }
+.stage.driving:is([data-camera-view="first"],[data-camera-view="follow"]) .rmb-tip { display:none }
+.stage.driving:is([data-camera-view="first"],[data-camera-view="follow"]) .scene { cursor:grab; user-select:none }
+.stage.driving:is([data-camera-view="first"],[data-camera-view="follow"]) .scene:active { cursor:grabbing }
 .touch .first-look-tip {
   align-self:center; padding:3px 6px; border-radius:4px; color:#284639; background:#faf8edeb;
   font:600 11px/1.4 var(--sans); pointer-events:none;
 }
 .observer-toggle kbd { padding:1px 3px; border:1px solid currentColor; border-radius:3px; font:500 10px/1.1 var(--mono,monospace); }
+#travel-notice:empty { display:none }
 #travel-notice:not(:empty) {
   position:absolute;
   right:0; bottom:calc(100% + 5px);
@@ -52,27 +65,51 @@
   color:#783b28; background:#faf1df; border:1px solid #a8806c; border-radius:4px;
   font:600 12px/1.45 var(--sans);
 }
-@media (pointer:coarse), (max-width:700px) {
-  .university .scene-tools :is(.travel-selector,.camera-selector) button { min-height:38px; padding:5px 6px; gap:3px; font-size:11px; }
-  .university .travel-selector svg { width:15px; height:15px; }
-  .camera-selector svg { display:none }
-  .observer-toggle kbd { display:none }
-  .university .stage:not(.driving) .scene-tools { max-width:calc(100% - 20px); flex-wrap:wrap; justify-content:flex-end }
-  .university .stage.driving .scene-tools { flex-wrap:wrap; max-width:100%; }
-  .university .stage.driving #travel-notice:not(:empty) { right:auto; left:0; bottom:auto; top:calc(100% + 5px); }
-}
-@media (max-width:440px) {
-  .university .stage:not(.driving) .map-tag { display:none; }
-}
-@media (min-width:701px) and (max-width:1200px) and (pointer:fine) {
-  .university .stage.driving .drive-guide { bottom:58px }
-}
 .map-touch-toggle, .university .scene-tools .tools-toggle { display: none }
+@media (max-width: 1440px) {
+  .university .scene-tools { gap: 5px }
+  .university .scene-tools :is(.travel-selector,.camera-selector) button { padding-inline: 6px; gap: 3px }
+  .university .stage.driving .drive-guide { gap: 4px; padding-inline: 7px }
+  .drive-guide span + kbd { margin-left: 2px }
+}
+/* A single menu keeps all four camera choices together when space is tight. */
+@media (any-pointer:coarse), (max-width:1279px) {
+  .university .stage:has(.scene[data-ready]) .scene-tools .tools-toggle {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:auto; min-height:38px; height:auto; padding:6px 10px; gap:9px;
+    border:1px solid #718676; border-radius:5px; background:#faf8ed; color:#254738;
+    font:650 12px/1.25 var(--sans); cursor:pointer;
+  }
+  .university .scene-tools .tools-toggle::after {
+    content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid;
+    transform: translateY(2px) rotate(225deg);
+  }
+  .university .scene-tools.tools-open .tools-toggle::after { transform: translateY(-2px) rotate(45deg) }
+  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#render-quality,#audio,#reset) { display: none }
+  .university .stage .scene-tools.tools-open {
+    display: grid; z-index: 5; grid-template-columns: minmax(0,1fr) auto auto;
+    width: min(224px,100%); gap: 5px; align-items: stretch;
+  }
+  .university .stage .scene-tools.tools-open .tools-toggle { grid-column: 1/-1; grid-row: 4; justify-self: end }
+  .university .stage .scene-tools.tools-open :is(.camera-selector,.travel-selector) {
+    grid-column: 1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .university .stage .scene-tools.tools-open .camera-selector {
+    grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto;
+  }
+  .university .stage .scene-tools.tools-open .camera-selector button:nth-child(n+3) { border-top:1px solid #bcc5b7 }
+  .university .stage .scene-tools.tools-open .camera-selector button:nth-child(odd) { box-shadow:none }
+  .university .stage .scene-tools.tools-open :is(.travel-selector,.camera-selector) button {
+    padding:5px 2px; min-height:36px; gap:3px; font-size:11px;
+  }
+  .university .stage .travel-selector svg { width:15px; height:15px }
+  .camera-selector svg { display:none }
+  .university .stage .scene-tools.tools-open #render-quality { width:100%; min-width:0; padding-inline:3px; font-size:11px }
+}
 @media (any-pointer:coarse), (max-width:700px) {
   .university .stage:not(.driving,.static-mode,.touch-panning) .scene { touch-action: pan-y pinch-zoom }
   .university .stage:not(.driving) .map-tag { display: none }
-  .university .stage:not(.driving,.static-mode):has(.scene[data-ready]) .map-touch-toggle,
-  .university .stage:has(.scene[data-ready]) .scene-tools .tools-toggle {
+  .university .stage:not(.driving,.static-mode):has(.scene[data-ready]) .map-touch-toggle {
     display: inline-flex; align-items: center; justify-content: center;
     width: auto; min-height: 36px; height: auto; padding: 6px 9px; gap: 6px;
     border: 1px solid #718676; border-radius: 5px; background: #faf8ed; color: #254738;
@@ -80,14 +117,36 @@
   }
   .map-touch-toggle { position: absolute; z-index: 2; bottom: 9px; left: 9px }
   .map-touch-toggle[aria-pressed=true] { box-shadow: inset 0 -3px #386c53 }
-  .university .scene-tools .tools-toggle::after {
-    content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid;
-    transform: translateY(-2px) rotate(45deg);
-  }
-  .university .scene-tools.tools-open .tools-toggle::after { transform: translateY(2px) rotate(225deg) }
-  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#render-quality,#audio,#reset) { display: none }
-  .university .stage:not(.driving) .scene-tools.tools-open { max-width: calc(100% - 109px) }
+  .university .stage:not(.driving) .scene-tools { right:8px; bottom:8px }
+  .university .stage.driving .scene-tools .tools-toggle::after { transform:translateY(-2px) rotate(45deg) }
+  .university .stage.driving .scene-tools.tools-open .tools-toggle::after { transform:translateY(2px) rotate(225deg) }
+  .university .stage.driving .scene-tools.tools-open .tools-toggle { grid-row:1; justify-self:start }
+  .observer-toggle kbd { display:none }
   .university .stage.driving[data-travel-mode=walk] #speed { display: none }
+}
+@media (pointer:coarse), (max-width:700px) {
+  /* Put navigation below the toggle so its hit area stays still during a trip. */
+  .university .stage.driving .uni-driving-rail {
+    top: calc(var(--rail-top) + 44px); left: var(--rail-left);
+    width: min(224px,calc(100% - var(--rail-left) - var(--rail-right) - var(--radar-width) - 8px));
+  }
+  .university .stage.driving .uni-driving-rail .scene-tools { order:-1 }
+  .university .stage.driving #travel-notice:not(:empty) { right:auto; left:0; bottom:auto; top:calc(100% + 5px) }
+}
+@media (max-height:650px) and (pointer:coarse), (max-height:650px) and (max-width:700px) {
+  /* The expanded popover temporarily replaces route hints, never the touch pad. */
+  .stage.driving .uni-driving-rail:has(.tools-open) .uni-route-stack { visibility:hidden; height:0; overflow:hidden }
+}
+@media (max-height:520px) and (min-width:565px) {
+  .university .stage.driving .uni-driving-rail { width: min(200px,36vw) }
+  .university .stage.driving .uni-driving-rail .scene-tools { gap:3px }
+  .university .stage .scene-tools.tools-open :is(.travel-selector,.camera-selector) button { min-height:31px }
+  .university .stage .scene-tools.tools-open :is(#audio,#reset,#render-quality,.tools-toggle) { height:34px; min-height:34px }
+}
+/* The two neighbouring stops should remain distinguishable in the overview. */
+@media (min-width:701px) {
+  .university .stage:not(.driving,.static-mode) .pin[data-stop-id="north-lake"] { transform:translate(-35%,calc(-100% - 18px)) }
+  .university .stage:not(.driving,.static-mode) .pin[data-stop-id="north-lake"]::after { left:35%; height:24px }
 }
 @media (max-width:700px) {
   .university .stage:not(.driving,.static-mode) { height: clamp(320px,50svh,510px) }
@@ -100,12 +159,26 @@
   .university .stage:not(.driving) :is([data-stop-id="home"],[data-stop-id="teaching"],[data-stop-id="north-lake"]) .pin-number { display: none }
   .university .stage:not(.driving) .pin[data-stop-id="north-lake"] { transform: translate(-50%, 5px) }
   .university .stage:not(.driving) .pin[data-stop-id="north-lake"]::after { top: auto; bottom: 100%; height: 5px }
-  .university .stage:not(.driving) .pin[data-stop-id="home"] { transform: translate(-50%, calc(-100% - 9px)) }
-  .university .stage:not(.driving) .pin[data-stop-id="home"]::after { height: 14px }
+  .university .stage:not(.driving) .pin[data-stop-id="home"] { transform: translate(-50%, calc(-100% - 17px)) }
+  .university .stage:not(.driving) .pin[data-stop-id="home"]::after { height: 20px }
   html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="teaching"] { transform: translate(-20%, -100%) }
   html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="teaching"]::after { left: 20% }
+  .university .stage:not(.driving,.static-mode) .pin { min-height:24px; min-width:24px }
+  .university .stage:not(.driving,.static-mode) .pin[data-stop-id="library"] .pin-number { display:none }
+  .university .stage:not(.driving,.static-mode) .pin[data-stop-id="library"] .pin-text {
+    display:block; border:0; padding:0; font-size:11px;
+  }
 }
-@media (max-width:375px) {
-  html[lang="zh-CN"] .university .intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center }
-  .university .district-nav .map-edition { display: none }
+@media (min-width:355px) and (max-width:700px) {
+  html[lang="zh-CN"] .university .stage:not(.driving,.static-mode) .pin .pin-text {
+    display:block; padding:0; border:none; font-size:11px;
+  }
+  html[lang="zh-CN"] .university .stage:not(.driving,.static-mode) .pin .pin-number { display:none }
+  html[lang="zh-CN"] .university .stage:not(.driving,.static-mode) .pin[data-stop-id="center"] { transform:translate(-72%,-100%) }
+  html[lang="zh-CN"] .university .stage:not(.driving,.static-mode) .pin[data-stop-id="center"]::after { left:72% }
+  html[lang="zh-CN"] .university .stage:not(.driving,.static-mode) .pin[data-stop-id="studio"] { transform:translate(-50%,calc(-100% + 8px)) }
+}
+@media (max-width:390px) {
+  html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="north-lake"] { transform:translate(-90%,5px) }
+  html[lang="en"] .university .stage:not(.driving) .pin[data-stop-id="north-lake"]::after { left:90% }
 }

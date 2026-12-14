@@ -208,6 +208,7 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
       else {courtGesture=displayBall?game.gesture:'';courtGestureTime=0;}
       const tray=placeLunch(delta,player);
       host.update(elapsed,delta,{...player,reducedMotion:player.reduced,speed:destination?2.24:game.walkSpeed,
+        available:!destination && !bump.active && !duration && !playing && !experiment && !gymStarted && !meal,
         gesture:duration>0?gesture:displayBall?courtGesture:'idle',
         gestureTime:duration>0?age:displayBall?courtGestureTime:undefined,
         ballVisible:displayBall && game.ballVisible,trayTarget:tray,palmTap:game.palmTarget});

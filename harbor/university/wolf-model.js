@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
 import { makeWolfHead } from './wolf-head.js';
+import { createResidentGlance } from './resident-glance.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const pebble = new THREE.IcosahedronGeometry(1, 1);
@@ -270,6 +271,8 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
   const wolf = new THREE.Group();
   wolf.name = 'Lang Erxia';
   const head = makeWolfHead(), body = makeTorso();
+  head.name='Lang Erxia · head';
+  const glance=createResidentGlance(wolf);
   head.position.set(0,1.733,.013);
   head.scale.setScalar(headScale).divide(bodyScale);
   head.rotation.y=-.06;
@@ -356,6 +359,8 @@ export function createWolfModel(scene, { x, z, angle = 0, stopId }) {
       if (!reducedMotion && biteTime>0) head.rotation.x+=.12*THREE.MathUtils.smoothstep(biteTime,1.15,1.73)*(1-THREE.MathUtils.smoothstep(biteTime,2.05,2.71));
       head.rotation.z=(think ? -.10*weight : 0) + .036*breath*Math.sin(elapsed*.54);
       head.rotation.y=-.06 + .063*breath*Math.sin(elapsed*.43) + .53*scan - .047*wave;
+      const look=glance(reducedMotion?null:motion?.visitor,seconds);
+      head.rotation.y=THREE.MathUtils.lerp(head.rotation.y,look.yaw,look.weight*(1-armPose));
       if (armPose>0) {
         if (think) handTarget.set(.105,.045,.29);
         else handTarget.set(.40,.36,.35);

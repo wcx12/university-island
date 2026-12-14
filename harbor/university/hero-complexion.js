@@ -51,7 +51,25 @@ export function getHeroSkinRoughness() {
   return roughness;
 }
 export function getHeroFaceTexture() {
-  return complexion ??= unpackTexture('Hero · painted skin, brows and lips', 224, 416, skinSwatch);
+  if (complexion) return complexion;
+  complexion=unpackTexture('Hero · painted skin, brows and lips', 224, 416, skinSwatch);
+  const {data,width,height}=complexion.image;
+  // Shade the mobile features into the existing painting once. The lash line,
+  // nose and lips can then keep their contrast at every mip level.
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+    const z=(x+.5)*.192/width, h=(y+.5)*.36/height-.025;
+    const i=(y*width+x)*4;
+    const patch=(cy,cz,ry,rz)=>Math.exp(-(((h-cy)/ry)**2+((z-cz)/rz)**2));
+    const brow=h>.23 && h<.27 ? THREE.MathUtils.smoothstep(190-data[i],0,100) : 0;
+    const orbit=patch(.213,.076,.023,.056);
+    const nose=patch(.134,.022,.006,.013);
+    const lip=patch(.079,.016,.014,.031);
+    const blush=patch(.169,.102,.030,.054);
+    data[i]  =data[i]  *(1-.43*brow)-28*orbit-28*nose+16*lip;
+    data[i+1]=data[i+1]*(1-.47*brow)-36*orbit-29*nose-6*lip-7*blush;
+    data[i+2]=data[i+2]*(1-.50*brow)-28*orbit-21*nose-11*lip-3*blush;
+  }
+  return complexion;
 }
 
 export function getHeroEyeTexture() {

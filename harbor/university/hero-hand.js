@@ -131,7 +131,7 @@ function sculptPalm(p, color, angle) {
 
 function relaxed(writer, curl) {
   loft(writer, [
-    section(-.003,.019,0,.029,.021), section(-.004,.003,0,.033,.022),
+    section(-.003,.018,0,.017,.013), section(-.004,.003,0,.030,.021),
     section(-.004,-.013,-.001,.034,.023), section(-.003,-.030,-.002,.039,.024),
     section(-.002,-.044,-.001,.040,.021), section(.001,-.053,.001,.039,.017,.12),
     section(.002,-.059,.001,.036,.011,.21), section(.003,-.064,-.001,.026,.006)
@@ -169,7 +169,7 @@ function gripping(writer) {
   // The metacarpals run over the top of the tube. The four fingers spread
   // along its axis; the thumb approaches their tips from the opposite side.
   loft(writer, [
-    section(-.007,.023,0,.025,.017), section(-.012,.006,0,.027,.017),
+    section(-.007,.018,0,.015,.012), section(-.009,.006,0,.028,.019),
     section(-.010,-.007,0,.032,.016), section(-.003,-.014,0,.039,.015),
     section(.009,-.019,0,.040,.013), section(.018,-.024,0,.040,.011,.14),
     section(.024,-.029,0,.036,.008,.23), section(.028,-.033,0,.029,.005)
@@ -215,6 +215,10 @@ export function createHeroHand(side, mode = 'walk') {
     hands.set(key,geometry);
   }
   const hand = new Mesh(hands.get(key), material);
+  // The grip is centred on the steering rim / handlebar at y = -.052.
+  // Widen it across the bar without moving the point of contact.
+  if (grip) hand.scale.set(1.06,1,1.12);
+  else hand.scale.set(1.15,1.22,1.14);
   hand.name = 'hero-hand-' + key;
   hand.castShadow = hand.receiveShadow = true;
   return hand;

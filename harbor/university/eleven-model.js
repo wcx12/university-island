@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
 import {createElevenHead} from './eleven-head.js';
+import {createResidentGlance} from './resident-glance.js';
 
 const navy='#36364d', jersey='#f6ede5', trim='#ec762c', pants='#33313c';
 const skin='#eab18d', sole='#d9cdca', leather='#f0e8e4';
@@ -217,7 +218,9 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
   }
   let stride=0, gait=0, wasDribbling=false, catchTime=1;
   const catchPoint=new THREE.Vector3();
+  const glance=createResidentGlance(root);
   function update(elapsed,dt=0,state={}) {
+    if (state.paused) return;
     const reduced=Boolean(state.reducedMotion || state.reduced), t=reduced?0:elapsed;
     const beat=t%12, gesture=state.gesture??'idle';
     const localTime=reduced?0:state.gestureTime??t;
@@ -245,7 +248,15 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
     body.position.y=.004*breathing+.01*Math.cos(2*stride)*gait+.82*(1-Math.cos(body.rotation.x))-.051*trayLean;
     body.position.z=-.82*Math.sin(body.rotation.x);
     body.rotation.y=.039*Math.cos(stride)*gait;
-    head.rotation.set(.049*lift+.016*breathing,-.065+.065*Math.sin(t*.64)-body.rotation.y,-.036*lift);
+    const visitor=state.active && state.mode==='walk' && !reduced ? state : null;
+    const look=glance(visitor,dt,state.available);
+    // Both palms are occupied at lunch. A single chin dip reads as a greeting
+    // without interrupting tray contact or the other hand-authored actions.
+    const focus=look.weight*(state.trayTarget?1:1-lift);
+    const nod=smooth(look.age,.22,.46)*(1-smooth(look.age,.46,.84));
+    const pitch=state.trayTarget ? .075 : .049*lift;
+    head.rotation.set(mix(pitch,.22*nod-.035,focus)+.016*breathing,
+      mix(-.065+.065*Math.sin(t*.64),look.yaw,focus)-body.rotation.y,-.036*lift);
     ball.visible=state.ballVisible!==false && !state.trayTarget;
     const dribble=ball.visible && gesture==='dribble' && !reduced;
     if (dribble && !wasDribbling) {catchPoint.copy(ball.position);catchTime=0;}
@@ -269,7 +280,6 @@ export function createElevenModel(scene,{x=0,y=0,z=0,yaw=0}={}) {
       // palm pads to its underside even while his shoulders are breathing.
       const tray=state.trayTarget;
       bodyInverse.copy(body.quaternion).invert();
-      head.rotation.x=.075+.016*breathing;
       for(const arm of arms) {
         const side=arm.side;
         palm.set(-side*.39,.04,.92).normalize().applyQuaternion(bodyInverse);

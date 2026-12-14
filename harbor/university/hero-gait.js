@@ -45,17 +45,20 @@ export function createHeroGait() {
   const feet=[restFoot(0),restFoot(1)];
   const takeoff=restFoot(0), landing=restFoot(0);
   const gait={
-    feet,takeoff,landing,armSwing:0,load:0,activity:0,forward:0,lateral:0,turn:0,advance,reset,
+    feet,takeoff,landing,load:0,activity:0,forward:0,lateral:0,turn:0,
+    drive:0,armSwing:0,elbowSwing:0,wristSwing:0,pocket:1,advance,reset,
     get swingFoot() {return swing;},
     get swingPhase() {return phase;},
     get swingTravel() {return swingTravel;},
   };
   let swing=-1, next=1, phase=0, swingTravel=0, duration=0, doubleSupport=0, lift=0;
-  let vx=0, vz=0, turnRate=0, settled=true, roll=0;
+  let vx=0, vz=0, turnRate=0, settled=true, roll=0, stillTime=1;
   function reset() {
     for (let i=0;i<2;i++) Object.assign(feet[i],restFoot(i));
     swing=-1; next=1; swingTravel=phase=doubleSupport=0; settled=true;
-    gait.armSwing=gait.load=gait.activity=gait.forward=gait.lateral=gait.turn=vx=vz=turnRate=0;
+    gait.load=gait.activity=gait.forward=gait.lateral=gait.turn=vx=vz=turnRate=0;
+    gait.armSwing=gait.elbowSwing=gait.wristSwing=gait.drive=0;
+    gait.pocket=stillTime=1;
   }
   function ankleError(i) {
     const f=feet[i];
@@ -67,7 +70,7 @@ export function createHeroGait() {
     if (swing!==-1) {
       carry(takeoff,c,s,dx,dz,yaw); carry(landing,c,s,dx,dz,yaw);
     }
-    const previousSpeed=Math.hypot(vx,vz);
+    const previousSpeed=Math.hypot(vx,vz), previousForward=vx;
     vx=damp(vx,dx/dt,20,dt); vz=damp(vz,dz/dt,20,dt);
     turnRate=damp(turnRate,clamp(yaw/dt,-7,7),15,dt);
     const speed=Math.hypot(vx,vz);
@@ -78,6 +81,11 @@ export function createHeroGait() {
     gait.activity=damp(gait.activity,clamp(speed/1.15+Math.abs(turnRate)*.17,0,1),9,dt);
     gait.forward=vx/Math.max(.5,speed); gait.lateral=vz/Math.max(.5,speed);
     gait.turn=clamp(turnRate/3,-1,1);
+    // Load the shoulders into an actual push-off and let them settle back
+    // on braking. A held key against a wall cannot keep a lean alive.
+    gait.drive=damp(gait.drive,clamp((vx-previousForward)/(3.8*dt),-1,1),10,dt);
+    stillTime=stopped && swing===-1 ? stillTime+dt : 0;
+    gait.pocket=damp(gait.pocket,Number(stillTime>.46),stopped ? 4 : 8,dt);
     // A sideways step closes the feet and opens them again. A shorter period
     // leaves enough room for each sneaker, including at full keyboard speed.
     const stridePeriod=lerp(.88-.44*Math.sqrt(brisk),.66-.32*brisk,sideTravel);
@@ -85,6 +93,15 @@ export function createHeroGait() {
     const period=Math.min(lerp(stridePeriod,Math.min(stridePeriod,pivotPeriod),clamp(Math.abs(turnRate)/2,0,1)),
       1.32/Math.max(1,Math.abs(turnRate)));
     const contactTime=period*.13;
+    // If the controls are released just as a heel unweights, settle it back
+    // onto that footprint. Finishing the whole swing without lifting the toe
+    // would drag it over the pavement for most of a stride.
+    if (stopped && swing!==-1 && phase<.13 && feet[swing].y<.006 && ankleError(swing)<.44) {
+      feet[swing].y=0;
+      next=swing;
+      swing=-1;
+      doubleSupport=0;
+    }
     if (swing===-1) {
       const left=ankleError(0), right=ankleError(1);
       doubleSupport-=dt*(1+Math.max(0,Math.max(left,right)-.30)*10);
@@ -172,10 +189,12 @@ export function createHeroGait() {
     for (let i=1;i<=count;i++) {
       const remaining=yaw*(1-i/count), c=Math.cos(remaining), s=Math.sin(remaining);
       step(t,(c*dx+s*dz)/count,(-s*dx+c*dz)/count,yaw/count);
-      // The arms counter the legs as a pair. Their inertia carries them
-      // through heel strike while both shoes are on the ground.
+      // Each joint follows its parent with a little inertia. Integrating at
+      // the same rate as the footfalls keeps the lag independent of frame rate.
       const legSplit=clamp((feet[1].x-feet[0].x)/.62,-1,1);
-      gait.armSwing=damp(gait.armSwing,legSplit*gait.activity,14,t);
+      gait.armSwing=damp(gait.armSwing,legSplit*gait.activity,16,t);
+      gait.elbowSwing=damp(gait.elbowSwing,gait.armSwing,19,t);
+      gait.wristSwing=damp(gait.wristSwing,gait.elbowSwing,21,t);
     }
   }
   return gait;

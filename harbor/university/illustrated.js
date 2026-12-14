@@ -1,3 +1,4 @@
+import { heroShot } from './hero-links.js';
 import { startAtlas } from '../atlas.js';
 import { campusTour } from './tour.js';
 
@@ -7,7 +8,7 @@ function createPortrait({onOpen}) {
   dialog.querySelector('[data-hero-controls]').hidden = true;
   dialog.querySelector('[data-hero-close]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
-    if (!dialog.open && ['#protagonist','#protagonist-portrait'].includes(location.hash)) {
+    if (!dialog.open && heroShot(location.hash)) {
       history.replaceState(history.state, '', location.pathname + location.search);
     }
   });

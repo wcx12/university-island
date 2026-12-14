@@ -4,6 +4,7 @@ import { Group, Vector3 } from 'three';
 import { createTravelModels } from './travel-models.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
+import { createHeroHead, getHeroEyePosition, heroLook, poseHeroHead } from './hero-head.js';
 
 function renderedEyeMidpoint(head) {
   const eyes = head.getObjectByName('hero-eyes');
@@ -18,6 +19,43 @@ function renderedEyeMidpoint(head) {
   assert.equal(count,2);
   return centre.multiplyScalar(.5);
 }
+
+test('a blink lifts the lower lid and closes the upper lid without moving the camera', () => {
+  const head=createHeroHead(), other=createHeroHead();
+  const eyes=head.getObjectByName('hero-eyes');
+  const lids=head.getObjectByName('hero-lids-and-ears');
+  const {position}=lids.geometry.attributes;
+  const [closed]=lids.geometry.morphAttributes.position;
+  const anchor=renderedEyeMidpoint(head);
+  for (const side of [-1,1]) {
+    let raised=0, lowered=0;
+    for (let i=0;i<position.count;i++) {
+      if (position.getZ(i)*side<=0) continue;
+      const delta=closed.getY(i)-position.getY(i);
+      if (delta>.003) raised++;
+      if (delta<-.008) lowered++;
+    }
+    assert.ok(raised>0 && lowered>0);
+  }
+  for (const fraction of [0,.4,.9,1,.5,0]) {
+    poseHeroHead(head,fraction,2.1);
+    assert.equal(eyes.morphTargetInfluences[0],fraction);
+    assert.equal(lids.morphTargetInfluences[0],fraction);
+    assert.equal(eyes.visible,fraction!==1);
+    assert.ok(getHeroEyePosition(head,new Vector3()).distanceTo(anchor)<1e-6);
+    assert.equal(other.getObjectByName('hero-eyes').morphTargetInfluences[0],0);
+  }
+});
+
+test('resting gaze leads the head into two opposite glances, then returns forward', () => {
+  for (const offset of [0,7.6,15.2]) {
+    assert.ok(heroLook(offset+1.88)>heroLook(offset+1.88,.10));
+    assert.equal(heroLook(offset+2),1);
+    assert.equal(heroLook(offset+3),0);
+    assert.equal(heroLook(offset+5),-1);
+    assert.equal(heroLook(offset+6),0);
+  }
+});
 
 test('first-person eyes stay on the animated walk and bicycle rigs after a world turn', () => {
   const models = createTravelModels();

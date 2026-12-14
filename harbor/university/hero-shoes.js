@@ -13,9 +13,11 @@ const last = [
   [ .219, .001, -.008, .020, -.032],
 ];
 const palette = {
-  tread: '#777065', welt: '#beb6a5', rubber: '#e6ddca', foxing: '#d6cbb5',
-  upper: '#ede8da', quarter: '#e0d9c8', heel: '#a49a89', lining: '#b6ad9b',
-  tongue: '#e7e1d1', eyelet: '#948d7c', lace: '#f5f0e3', stitch: '#b7b1a0',
+  tread: '#8e8173', welt: '#c6b8a8', rubber: '#efe4d4', foxing: '#d5c6b2',
+  upper: '#f0e9dd', quarter: '#e9dfcf', heel: '#c6b6a2', lining: '#b6ad9b',
+  tongue: '#cfc2ad', eyelet: '#887661', lace: '#fff9ed', stitch: '#b7ab99',
+  laceShadow:'#b3a28e',
+  loop:'#ed7224', binding:'#b65018',
 };
 const vector = (x, y, z) => new THREE.Vector3(x, y, z);
 const colors = new Map(Object.values(palette).map(color => [color, new THREE.Color(color)]));
@@ -175,6 +177,33 @@ function buildShoe() {
     cord(bound,.0029,palette.lining,28,6);
   }
 
+  // A wraparound toe seam follows the crown instead of cutting straight
+  // across it. A recessed line and a turned edge catch light separately.
+  const toeStart=a=>.155-.025*Math.sin(a);
+  for(const [offset,shade] of [[0,palette.stitch],[.005,palette.lace]]) {
+    cord(Array.from({length:19},(_,i)=>{
+      const a=i*Math.PI/18;
+      return leather(toeStart(a)+offset,a,.002);
+    }),.00094,shade,22);
+  }
+
+  // Folded webbing rises behind the ankle. It is joined to the heel at both
+  // ends, with a clear opening even when the shoe rotates on the pedal.
+  const loop=new THREE.CatmullRomCurve3([
+    vector(-.111,.004,-.002), vector(-.122,.034,-.002),
+    vector(-.132,.061,-.002), vector(-.127,.070,-.002),
+    vector(-.116,.066,-.002), vector(-.102,.033,-.002),
+  ]);
+  function webbing(t,across,depth) {
+    const p=loop.getPoint(t), tangent=loop.getTangent(t);
+    p.x-=depth*tangent.y; p.y+=depth*tangent.x; p.z+=.012*across;
+    return p;
+  }
+  for (const side of [-1,1]) {
+    patch(16,1,(t,u)=>webbing(t,side*(1-2*u),.002*side),palette.loop);
+    patch(16,1,(t,u)=>webbing(t,side,.002*side*(2*u-1)),palette.binding);
+  }
+
   // A rounded tongue extends beneath the open front of the collar and a pair
   // of narrow eyestays. Flat woven bar laces cast their own edge on the leather.
   patch(15,8,(u,v)=>{
@@ -195,14 +224,18 @@ function buildShoe() {
     for(const side of [-1,1]) {
       const ring=Array.from({length:9},(_,j)=>{
         const t=j*Math.PI/4;
-        return leather(x+.0030*Math.cos(t),half(side,eye+.041*Math.sin(t)),.0043);
+        return leather(x+.0040*Math.cos(t),half(side,eye+.053*Math.sin(t)),.0048);
       });
-      cord(ring,.00068,palette.eyelet,10,4);
+      cord(ring,.0011,palette.eyelet,10,4);
     }
+    patch(12,1,(u,v)=>{
+      const a=THREE.MathUtils.lerp(eye,Math.PI-eye,u);
+      return leather(x+.0018*Math.sin(u*Math.PI)+(1-2*v)*.0041,a,.0051+.0025*Math.sin(u*Math.PI));
+    },palette.laceShadow);
     patch(12,4,(u,v)=>{
       const a=THREE.MathUtils.lerp(eye,Math.PI-eye,u);
       const across=(1-2*v),curve=Math.sin(u*Math.PI);
-      return leather(x+.0017*curve + across*.0019,a,.0046+.0034*curve+.0005*(1-across*across));
+      return leather(x+.0018*curve+across*.0029,a,.0054+.0046*curve+.00095*(1-across*across));
     },palette.lace);
   }
   const geometry = new THREE.BufferGeometry();

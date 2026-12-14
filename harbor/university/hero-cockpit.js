@@ -156,25 +156,35 @@ export function createHeroCockpit(chassis) {
   const driverScale = .65;
   driver.root.position.set(-.215,.492,-.235);
   driver.root.scale.setScalar(driverScale);
-  // Cut the shoulder belt to follow the same curved jacket in every wheel pose.
+  // Tuck both ends into the backrest and the buckle. The strap passes just
+  // outside the standing collar, beside the chest zip, and across the lap.
   const webPath=new THREE.CatmullRomCurve3([
-    [-.21,.47,-.206],[-.12,.594,-.167],[-.024,.617,-.149],[.112,.584,-.138],
-    [.172,.522,-.106],[.195,.445,-.061],[.198,.355,-.007],[.187,.252,.062],
-    [.175,.157,.123],[.153,.079,.16],[.116,.024,.188],[.030,-.012,.213],
+    [-.37,.384,-.207],[-.21,.485,-.195],[-.12,.578,-.178],[-.024,.607,-.159],
+    [.108,.577,-.149],[.178,.509,-.104],[.202,.445,-.061],[.192,.355,-.007],
+    [.168,.272,.061],[.161,.190,.112],[.141,.139,.166],[.098,.093,.207],
+    [.011,.061,.249],[-.073,.006,.286],
   ].map(p=>new THREE.Vector3(...p)));
-  const webVertices=[], webIndices=[];
+  const webVertices=[], webIndices=[], webColors=[];
   const webMaterial=finish(0x3c4142);
   webMaterial.side=THREE.DoubleSide;
-  for(let i=0;i<=36;i++) {
-    const p=webPath.getPointAt(i/36);
-    webVertices.push(p.x,p.y-.008,p.z-.019,p.x,p.y+.008,p.z+.019);
-    if (i) {
-      const a=2*i-2;
-      webIndices.push(a,a+1,a+2,a+1,a+3,a+2);
+  webMaterial.vertexColors=true;
+  for(let i=0;i<=48;i++) {
+    const t=i/48, p=webPath.getPointAt(t), tangent=webPath.getTangentAt(t);
+    const axis=new THREE.Vector3(0,.008,.019);
+    axis.addScaledVector(tangent,-axis.dot(tangent)).setLength(.021);
+    for(const [j,u] of [-1,-.84,.84,1].entries()) {
+      webVertices.push(...p.clone().addScaledVector(axis,u).toArray());
+      const value=Math.abs(u)===1?.57:1;
+      webColors.push(value,value,value);
+      if(i&&j) {
+        const a=4*i+j-5;
+        webIndices.push(a,a+1,a+4,a+1,a+5,a+4);
+      }
     }
   }
   const web=new THREE.BufferGeometry();
   web.setAttribute('position',new THREE.Float32BufferAttribute(webVertices,3));
+  web.setAttribute('color',new THREE.Float32BufferAttribute(webColors,3));
   web.setIndex(webIndices);
   web.computeVertexNormals();
   driver.chest.add(new THREE.Mesh(web,webMaterial));

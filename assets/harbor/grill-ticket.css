@@ -1,4 +1,10 @@
 .ticket-rail { display: contents }
+/* Both the photo thumbnail and its launch button follow the actual radar height. */
+.stage.driving .ticket-rail:not(.has-ticket) {
+  position: absolute; top: var(--rail-top); right: var(--rail-right);
+  z-index: 3; display: grid; justify-items: end; gap: 8px; pointer-events: none;
+}
+.stage.driving .ticket-rail:not(.has-ticket) :is(.hunt-tab,#mini-map) { position: static; pointer-events: auto }
 .ticket-rail.has-ticket {
   position: absolute;
   top: 58px;
@@ -9,7 +15,7 @@
   justify-items: end;
   pointer-events: none;
 }
-.stage.driving .ticket-rail.has-ticket { top: max(16px, env(safe-area-inset-top)) }
+.stage.driving .ticket-rail.has-ticket { top: var(--rail-top); right: var(--rail-right) }
 .ticket-rail.has-ticket :is(#mini-map, .hunt-tab) { position: static }
 .ticket-rail.has-ticket .hunt-tab, .grill-pocket, .stage.driving .ticket-rail.has-ticket #mini-map { pointer-events: auto }
 .grill-pocket {
@@ -76,7 +82,6 @@
 }
 @media (max-width: 700px) {
   .ticket-rail.has-ticket { top: 49px; right: max(10px, env(safe-area-inset-right)); gap: 5px }
-  .stage.driving .ticket-rail.has-ticket { top: max(10px, env(safe-area-inset-top)) }
   .ticket-stub { min-height: 37px }
   .ticket-details { width: 128px }
 }
@@ -92,8 +97,8 @@
   /* Keep the photo and minimap together beside the active field card. */
   .stage.driving.has-field .ticket-rail {
     position: absolute;
-    top: max(10px, env(safe-area-inset-top));
-    right: max(16px, env(safe-area-inset-right));
+    top: var(--rail-top);
+    right: var(--rail-right);
     z-index: 3;
     display: grid;
     grid-template: 'map ticket' auto 'photo ticket' auto / max-content var(--field-column);
@@ -109,7 +114,7 @@
     position: static; grid-area: photo; pointer-events: auto;
   }
   .stage.driving.has-field .ticket-rail:not(.has-ticket) {
-    grid-template-areas: 'map photo';
+    grid-template: 'map photo' auto / auto auto;
   }
   .stage.driving.has-field .ticket-rail:has(.ticket-stub[aria-expanded="true"]) {
     z-index: 5;

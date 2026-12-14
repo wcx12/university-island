@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
 import { tableTurn } from './dining-state.js';
 import { createBumpActor } from './bump-actor.js';
+import { createSteam } from './dining-steam.js';
 
 const cube = new THREE.BoxGeometry();
 const round = new THREE.IcosahedronGeometry(1, 1);
+const grain = new THREE.IcosahedronGeometry(1, 0);
 const rims = new Map(), colors = new Map();
 const up = new THREE.Vector3(0, 1, 0);
 const night = '#353b39', steel = '#a5a89b', ivory = '#f5e8cd', tan = '#b77950';
@@ -62,9 +64,12 @@ function grillTable() {
   disc(g,night,0,1.055,0,1.14,.57,.14,.92);
   disc(g,steel,0,1.128,0,1.09,.54,.045);
   disc(g,'#614033',0,1.155,0,1.035,.495,.022);
-  for (let i=0;i<9;i++) {
-    const a=i*2.40;
-    oval(g,i%3===0?'#f0a348':'#bc633d',Math.cos(a)*.73,1.16,Math.sin(a)*.30,.19,.039,.10);
+  for (let i=0;i<24;i++) {
+    const a=i*2.40, r=Math.sqrt(i/23);
+    const x=Math.cos(a)*.855*r,z=Math.sin(a)*.378*r;
+    const coal=part(g,grain,i%3?'#9a4225':'#633a34',x,1.163,z,.195,.035,.109);
+    coal.rotation.y=.63*Math.cos(a);
+    part(g,grain,i%4===0?'#ffc647':'#f27732',x,1.177,z,.143,.019,.056).rotation.y=coal.rotation.y;
   }
   for (let i=-6;i<=6;i++) {
     const x=i*.153, reach=.485*Math.sqrt(1-x*x/(1.035**2));
@@ -80,6 +85,23 @@ function grillTable() {
   disc(g,ivory,guestPlate.x,1.054,guestPlate.z,.219,.178,.023);
   disc(g,ivory,-1.44,1.02,.22,.24,.22,.072,.82);
   disc(g,'#8d4733',-1.44,1.061,.22,.172,.154,.017);
+  for (let i=0;i<9;i++) {
+    const a=2.40*i;
+    part(g,grain,i%3?'#ffe6a1':'#83ad48',-1.44+.1*Math.cos(a),1.073,.22+.08*Math.sin(a),
+      .021,.007,.012).rotation.y=a;
+  }
+  // A small dish of cabbage kimchi, chopsticks and a stoneware rest.
+  disc(g,'#55756a',-1.42,1.024,-.32,.231,.208,.084,.78);
+  disc(g,ivory,-1.42,1.068,-.32,.201,.183,.011);
+  for (let i=0;i<5;i++) {
+    const leaf=part(g,grain,i%2?'#e37836':'#f2bd66',-1.5+i*.034,1.094+i*.008,-.32,.061,.037,.151);
+    leaf.rotation.set(-.1*i,.02*i,-.36);
+  }
+  box(g,'#55756a',-.36,1.007,.616,.073,.056,.18);
+  for (const z of [.572,.657]) {
+    rod(g,night,[-.52,1.06,z],[.61,1.004,z],.021);
+    rod(g,ivory,[.41,1.016,z],[.46,1.013,z],.023);
+  }
   disc(g,ivory,1.42,1.02,-.34,.29,.22,.065,.85);
   for (let i=0;i<4;i++) oval(g,i%2?'#7c9d5b':'#658849',1.32+(i%2)*.18,1.081,-.41+Math.floor(i/2)*.12,.108,.056,.084);
   batchStatic(g);
@@ -110,7 +132,7 @@ function steak(index) {
     underside.push([0,-.072,0],c,d);
     edge.push(c,a,b, c,b,d);
   }
-  for (const [vertices,color] of [[top,'#dc8272'],[underside,'#ad6038'],[edge,'#aa604a']]) {
+  for (const [vertices,color] of [[top,'#e3756b'],[underside,'#bd6229'],[edge,'#9e4832']]) {
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flat(),3));
     geo.computeVertexNormals();
@@ -119,8 +141,14 @@ function steak(index) {
   rod(g,'#f4c2a3',[-.19,.069,-.061],[-.071,.075,.022],.014);
   rod(g,'#f4c2a3',[-.071,.075,.022],[.124,.070,.065],.013);
   rod(g,'#f4c2a3',[-.071,.073,.022],[-.026,.070,.129],.009);
-  for (const x of [-.124,.008,.135]) {
-    rod(g,'#693b2d',[x-.035,-.068,-.107],[x+.038,-.068,.10],.017);
+  for (const x of [-.183,-.065,.064,.184]) {
+    rod(g,'#5d301f',[x-.039,-.067,-.126],[x+.046,-.068,x>.1?.086:.118],.019);
+  }
+  for (let k=0;k<10;k++) {
+    const a=k*2.4+index, r=Math.sqrt(k/10);
+    const x=.223*r*Math.cos(a), z=.157*r*Math.sin(a);
+    part(g,grain,'#ffdcba',x,.074-r*.007,z,.018,.007,.01).rotation.y=a;
+    part(g,grain,k%3?'#e49044':'#ffe0a3',x,-.074+r*.004,z,.023,.007,.012).rotation.y=-a;
   }
   batchStatic(g);
   g.name = 'Grill steak ' + (index+1);
@@ -223,6 +251,7 @@ export function createGrillPatio(scene, stop) {
   table.add(tongs);
   const meats = [0,1,2].map(steak);
   table.add(...meats);
+  const steam=createSteam(table,1.36,.61);
   table.position.set(-4.1,0,3.2);
   const guests=[makeGuest(0),makeGuest(1)];
   const board=callingBoard();
@@ -250,7 +279,8 @@ export function createGrillPatio(scene, stop) {
   const flippedAt=[-Infinity,-Infinity,-Infinity];
   let lastShared=null, sharedAt=-Infinity, guestTip;
   const pinch=new THREE.Vector3();
-  function update(elapsed,dt,state,ahead,now=Date.now(),sharedIndex=-1) {
+  let stage, laidAt=-Infinity, eatenAt=-Infinity;
+  function update(elapsed,dt,state,ahead,now=Date.now(),sharedIndex=-1,player) {
     if (sharedIndex!==lastShared) {
       // Existing orders may already contain a gift when a page is loaded.
       sharedAt=lastShared===-1 && sharedIndex>=0 ? elapsed : -Infinity;
@@ -301,23 +331,33 @@ export function createGrillPatio(scene, stop) {
       person.torso.position.y=media?.matches?0:walking?Math.abs(Math.cos(phase))*.036:Math.sin(elapsed*1.6+i)*.013;
     }
     const loaded=state.stage==='grilling'||state.stage==='served';
+    if (stage!==state.stage) {
+      if (stage==='seated' && loaded) laidAt=elapsed;
+      eatenAt=stage==='served' && state.stage==='finished' ? elapsed : -Infinity;
+      stage=state.stage;
+    }
+    const reduced=media?.matches || player?.reduced;
+    const close=player && Math.abs(player.x-stop.x-table.position.x)<13 && Math.abs(player.z-stop.z-table.position.z)<13;
     const mask=state.stage==='served'?7:state.flipped||0;
     const giftAge=elapsed-sharedAt;
+    const lastBite=sharedIndex===1 ? 2 : 1;
+    const eating=!reduced && elapsed-eatenAt<1.22;
+    let sizzle=0;
     let tongPiece=null, tongMoment=-Infinity;
     for (const [i,piece] of meats.entries()) {
       const bit=1<<i;
       const x=(i-1)*.63, z=i===1?-.025:.05;
       piece.position.set(x,1.285,z); piece.scale.setScalar(1);
       if (i===sharedIndex) {
-        const lastBite=media?.matches ? 1.30 : 2.02;
-        piece.visible=giftAge<lastBite;
+        const finishGift=reduced ? 1.30 : 2.02;
+        piece.visible=giftAge<finishGift;
         if (!piece.visible) continue;
-        const handing=media?.matches?1:ease((giftAge-.13)/.62);
+        const handing=reduced?1:ease((giftAge-.13)/.62);
         piece.position.set(lerp(x,guestPlate.x,handing),
           lerp(1.285,guestPlate.y,handing)+.29*Math.sin(Math.PI*handing),lerp(z,guestPlate.z,handing));
         piece.rotation.z=Math.PI;
         piece.scale.setScalar(lerp(1,.72,handing));
-        if (!media?.matches && giftAge>=1.16) {
+        if (!reduced && giftAge>=1.16) {
           guestTip ||= scene.getObjectByName('Lang Erxia chopstick tips');
           if (guestTip?.visible) {
             guestTip.getWorldPosition(pinch);
@@ -328,18 +368,46 @@ export function createGrillPatio(scene, stop) {
         }
         continue;
       }
-      piece.visible=loaded;
+      piece.visible=loaded || eating;
+      if (eating) {
+        // Bring one piece to the dipping dish, then lift it towards the diner.
+        // The rest of the serving clears while the final bite leaves the table.
+        const age=elapsed-eatenAt;
+        const dip=ease((age-.12)/.48), lift=ease((age-.62)/.53);
+        piece.rotation.z=Math.PI;
+        if (i!==lastBite) {
+          piece.scale.setScalar(1-ease((age-.26-i*.13)/.35));
+          piece.visible=piece.scale.x>0;
+        }
+        else {
+          piece.position.set(lerp(lerp(x,-1.44,dip),-.24,lift),
+            lerp(1.285,1.124,dip)+.42*Math.sin(Math.PI*dip)+.84*lift,
+            lerp(lerp(z,.22,dip),1.2,lift));
+          piece.scale.setScalar((1-.34*dip)*(1-ease((age-.95)/.21)));
+          piece.visible=piece.scale.x>0;
+          tongPiece=piece;
+          tongMoment=eatenAt;
+        }
+        continue;
+      }
       if (loaded && (mask&bit) && lastMask!==null && !(lastMask&bit)) flippedAt[i]=elapsed;
       const age=elapsed-flippedAt[i];
-      const flipping=loaded && (mask&bit) && !media?.matches ? clamp((age-.13)/.5,0,1) : 1;
+      const flipping=loaded && (mask&bit) && !reduced ? clamp((age-.13)/.5,0,1) : 1;
+      const lay=loaded && !(mask&bit) && !reduced ? 1-ease((elapsed-laidAt-i*.088)/.32) : 0;
       piece.rotation.z=(mask&bit)?Math.PI*ease(flipping):0;
-      piece.position.y=1.285+(flipping<1?Math.sin(flipping*Math.PI)*.39:0);
-      if (loaded && (mask&bit) && !media?.matches && age<.82 && flippedAt[i]>tongMoment) {
+      piece.position.y=1.285+lay*.39+(flipping<1?Math.sin(flipping*Math.PI)*.39:0);
+      if (lay>0) {
+        piece.position.z+=.46*lay;
+        piece.rotation.z=-.23*lay;
+      }
+      if ((mask&bit) && age>=.5) sizzle=Math.max(sizzle,1-ease((age-.52)/.71));
+      if (loaded && (mask&bit) && !reduced && age<.82 && flippedAt[i]>tongMoment) {
         tongPiece=piece;
         tongMoment=flippedAt[i];
       }
     }
-    if (sharedIndex>=0 && giftAge<.99 && !media?.matches) {
+    steam(elapsed,loaded && close && !reduced,.75+.77*sizzle);
+    if (sharedIndex>=0 && giftAge<.99 && !reduced) {
       const meat=meats[sharedIndex];
       const reach=ease(giftAge/.13)*(1-ease((giftAge-.75)/.24));
       tongs.position.set(lerp(1.29,meat.position.x,reach),
@@ -348,7 +416,7 @@ export function createGrillPatio(scene, stop) {
       tongs.rotation.z=0;
     } else if (tongPiece) {
       const age=elapsed-tongMoment;
-      const reach=ease(age/.13)*(1-ease((age-.63)/.19));
+      const reach=ease(age/.13)*(1-ease((age-(eating?1.02:.63))/.19));
       tongs.position.set(lerp(1.29,tongPiece.position.x,reach),
         lerp(1.06,tongPiece.position.y+.025,reach)+.17*Math.sin(Math.PI*reach),
         lerp(.06,tongPiece.position.z+.14,reach));
@@ -361,5 +429,17 @@ export function createGrillPatio(scene, stop) {
   }
   const seat={x:stop.x+table.position.x+guestStool.x,z:stop.z+table.position.z+guestStool.z,yaw:.57,
     approach:[[stop.x-6.9,stop.z+4.62],[stop.x-6.9,stop.z+1.91]]};
-  return {update, meats, seat, bumpTargets};
+  function dispose() {
+    root.removeFromParent();
+    const shapes=new Set(), paints=new Set();
+    root.traverse(node=>{
+      if (!node.isMesh) return;
+      shapes.add(node.geometry);
+      paints.add(node.material);
+    });
+    board.screen.material.map.dispose();
+    shapes.forEach(shape=>shape.dispose());
+    paints.forEach(paint=>paint.dispose());
+  }
+  return {update, meats, seat, bumpTargets, dispose};
 }

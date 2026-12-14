@@ -1,9 +1,10 @@
 import { portfolioUrl } from './portfolio.js';
 import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
+import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
-export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
+export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -28,17 +29,18 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   let meetingLayer;
   let explorer, requestedView = 'landing', activePreset = 'landing';
   let car, renderer, activities, field, bumperRide;
-  let observer, eyeView, firstView, firstLook;
+  let observer, eyeView, followView, firstView, firstLook;
   let cameraPreference='third';
   const viewButtons={
     third:stage.querySelector('[data-view-third]'),
+    follow:stage.querySelector('[data-view-follow]'),
     first:stage.querySelector('[data-toggle-first-person]'),
     second:stage.querySelector('[data-toggle-second-person]'),
   };
   const encounterOptions = {lang, canDrive: () => Boolean(activities),
     onOpen() {
       clearInput(); activities?.stopMouse(); car?.stop();
-      if (gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+      silence();
     },
   };
   const resident = createEncounter?.({
@@ -54,7 +56,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   const journal=createEveningJournal?.({lang,evening,canPlay:()=>Boolean(car && field),
     goTo:guideEvening,beginWalk:startAfterClass});
   function talking() { return journal?.isOpen() || resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
-  let context, oscillator, gain;
+  let context, oscillator, gain, campusSound;
+  function silence() {
+    campusSound?.stop();
+    if (gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+  }
   let sound = false;
   function driveLabel(atHome) {
     if (!campus) return;
@@ -267,7 +273,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     }
   }
   function selectCamera(next, walkOnEntry=false) {
-    if (!car || (next==='first' && !firstView) || (next==='second' && !eyeView)) return;
+    if (!car || (next==='follow' && !followView) || (next==='first' && !firstView) || (next==='second' && !eyeView)) return;
     if (next!=='third') {
       if (!driving && walkOnEntry) changeTransport('walk');
       if (!driving) setDriving(true);
@@ -281,11 +287,14 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (['#first-person','#second-person'].includes(location.hash) && location.hash!=='#'+next+'-person') {
       history.replaceState(history.state,'',location.pathname+location.search);
     }
-    clearInput(); firstLook?.reset(); firstView?.reset(); eyeView?.reset();
+    clearInput(); firstLook?.reset(); firstView?.reset(); followView?.reset(); eyeView?.reset();
     cameraPreference=next;
     if (mapDescription) mount.setAttribute('aria-label', next==='first' ? t(
       'First-person campus. Drag or swipe to look around. Use WASD to move, C to centre your view, or P for the overhead view.',
       '第一人称大学岛。拖动或滑动环顾，WASD 移动，C 回正视线，P 回到俯视。'
+    ) : next==='follow' ? t(
+      'Follow view. Drag to orbit, WASD to move, C to centre, G for overhead.',
+      '跟随镜头。拖动环顾，WASD 移动，C 回正，G 回到俯视。'
     ) : mapDescription);
     for (const [view,button] of Object.entries(viewButtons)) button?.setAttribute('aria-pressed',String(view===next));
     labelTouchControls();
@@ -296,7 +305,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     selectCamera(selected?'third':view);
   });
   function openStaticDestination(hash) {
-    const id = hash === '#walk-campus' ? 'teaching'
+    const id = (hash === '#walk-campus' || followStart(hash)) ? 'teaching'
       : hash === '#photo-hunt' ? 'vpr'
       : hash.startsWith('#to-') ? hash.slice(4) : null;
     const place = id && stops.find(stop => stop.id === id || stop.workIds.includes(id));
@@ -318,11 +327,15 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     $('#panel-title').after(el('p', 'static-destination-note', note + continuation));
     return true;
   }
+  function followStart(hash) {
+    return /^#follow-campus(?:-(bike|car))?$/.exec(hash);
+  }
   function readHash() {
     if (campus && !car && openStaticDestination(location.hash)) return;
-    if(campus && location.hash==='#walk-campus') {
+    const follow=followStart(location.hash), shot=heroShot(location.hash);
+    if(campus && (location.hash==='#walk-campus' || follow)) {
       startAt(stops.find(stop=>stop.id==='teaching'));
-      changeTransport('walk');selectCamera('third');
+      changeTransport(follow?.[1] ?? 'walk');selectCamera(follow?'follow':'third');
       return;
     }
     const meeting = /^#meet-eleven-(canteen|center|court|gym)$/.exec(location.hash);
@@ -372,7 +385,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     else if (location.hash === '#first-person' && campus) selectCamera('first',true);
     else if (location.hash === '#second-person' && campus) selectCamera('second',true);
     else if (location.hash === '#bumper-ride' && campus) startBumperRide();
-    else if (location.hash === '#protagonist' || location.hash === '#protagonist-portrait') heroView?.open(location.hash === '#protagonist-portrait');
+    else if (shot) heroView?.open(shot.portrait,shot.mode);
     else if (location.hash === '#sun123zxy') tableResident?.open();
     else if (location.hash === '#eleven' || location.hash === '#eleven-pendulum') {
       if (panel.open) panel.close();
@@ -422,7 +435,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
       if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album'].includes(location.hash)) journal.close();
-      if (heroView?.isOpen() && !['#protagonist','#protagonist-portrait'].includes(location.hash)) heroView.close();
+      if (heroView?.isOpen() && !heroShot(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
       if (elevenResident?.isOpen() && !['#eleven','#eleven-pendulum'].includes(location.hash)) elevenResident.close();
@@ -446,7 +459,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();
@@ -494,9 +507,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     stage.classList.toggle('driving',value);
     $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
     if (!value) {
+      silence();
       // The overview uses its own camera. Consulting it between two legs of
       // a trip should preserve the player's eyes, including first-person yaw.
       if (!planningRoute && cameraPreference!=='third') selectCamera('third');
+      if (!planningRoute && followStart(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
       bumperRide?.reset();
       activities?.stopMouse(); activities?.hideRouteArrow?.(); field?.hide();
       $('#enter-stop').hidden = true; nearStop = null;
@@ -556,13 +571,14 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     try {
       if (!context) {
         context = new AudioContext();
+        campusSound=createCampusSound?.(context);
         oscillator = context.createOscillator(); oscillator.type = 'triangle';
         gain = context.createGain(); gain.gain.value = 0;
         oscillator.connect(gain).connect(context.destination); oscillator.start();
       }
       await context.resume(); sound = !sound;
       $('#audio').setAttribute('aria-pressed',String(sound));
-      if (!sound) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+      if (!sound) silence();
     } catch { $('#audio').disabled = true; }
   };
   window.addEventListener('keydown',e => {
@@ -574,13 +590,13 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     // A focused overview handles its own arrow keys for panning.
     // Arrows that reach the page before a trip should scroll it normally.
     if (!driving && e.key.startsWith('Arrow')) return;
-    if ((e.code==='KeyV' && eyeView) || (e.code==='KeyP' && firstView)) {
+    if ((e.code==='KeyV' && eyeView) || (e.code==='KeyP' && firstView) || (e.code==='KeyG' && followView)) {
       e.preventDefault();
-      const view=e.code==='KeyV'?'second':'first';
+      const view=e.code==='KeyV'?'second':e.code==='KeyG'?'follow':'first';
       if (!e.repeat) selectCamera(driving && cameraPreference===view?'third':view);
       return;
     }
-    if (driving && cameraPreference==='first' && !field?.view?.table && ['KeyI','KeyJ','KeyK','KeyL','KeyC'].includes(e.code)) {
+    if (driving && (cameraPreference==='first' || cameraPreference==='follow') && !field?.view?.table && ['KeyI','KeyJ','KeyK','KeyL','KeyC'].includes(e.code)) {
       e.preventDefault();
       if (e.code==='KeyC') firstLook.reset();
       else keys.add(e.code);
@@ -613,7 +629,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   document.addEventListener('visibilitychange',() => {
     clock.reset(); clearInput();
     if (document.hidden) activities?.stopMouse();
-    if (document.hidden && gain) gain.gain.setTargetAtTime(0,context.currentTime,.04);
+    if (document.hidden) silence();
   });
   for (const button of document.querySelectorAll('[data-control]')) {
     button.addEventListener('pointerdown',e => {
@@ -624,10 +640,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   }
 
   function fallback() {
+    silence();
     const interruptedEvening=driving && evening?.get().active;
     if (cameraPreference!=='third') selectCamera('third');
     firstLook?.dispose();
-    firstLook=firstView=eyeView=observer=null;
+    firstLook=firstView=followView=eyeView=observer=null;
     for (const button of Object.values(viewButtons)) if (button) button.hidden=true;
     delete stage.dataset.cameraView;
     heroView?.contextLost?.();
@@ -709,7 +726,13 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     }
     if (viewButtons.first && createFirstPersonCamera && createFirstPersonLook) {
       firstView=createFirstPersonCamera(car);
-      firstLook=createFirstPersonLook(mount,()=>driving && cameraPreference==='first' && activeCamera===firstView?.camera &&
+      if (viewButtons.follow && createFollowCamera) {
+        followView=createFollowCamera(world.obstacles);
+        viewButtons.follow.hidden=false;
+      }
+      firstLook=createFirstPersonLook(mount,()=>driving && (
+        cameraPreference==='first' && activeCamera===firstView?.camera ||
+        cameraPreference==='follow' && activeCamera===followView?.camera) &&
         !panel.open && !talking() && !activities?.hasModal() && !field?.view?.table);
       viewButtons.first.hidden=false;
     }
@@ -939,28 +962,40 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       const goalW = driving ? (onsiteView ? Math.max(onsiteView.width*w/(w-panelX),onsiteView.height*w/(h-panelY)) : driveWidth) : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
+      // The authored close-ups for the grill, board and indoor activities
+      // put their small interactive targets back under the pointer.
+      const following=driving && cameraPreference==='follow' && (!onsiteView || onsiteView.allowFollow);
       const controls = driving && !paused && activities ? activities.controls(dt) : {};
       if (driving && !paused) {
         if (car.mode === 'walk') controls.screenForward = cameraPreference==='second' && activeCamera===eyeView?.camera
           ? eyeView.screenForward : Math.atan2(offset.z,-offset.x);
         for (const k of keys) if (modes[k]) controls[modes[k]] = true;
         for (const k of touchKeys) controls[k] = true;
-        if (cameraPreference==='first' && !atTable) {
+        if ((cameraPreference==='first' || following) && !atTable) {
           let yaw=Number(keys.has('KeyJ'))-Number(keys.has('KeyL'));
           const pitch=Number(keys.has('KeyI'))-Number(keys.has('KeyK'));
-          if (car.mode==='walk') {
+          if (!following && car.mode==='walk') {
             yaw+=Number(keys.has('ArrowLeft') || touchKeys.has('left'))-Number(keys.has('ArrowRight') || touchKeys.has('right'));
             controls.left=keys.has('KeyA'); controls.right=keys.has('KeyD');
           }
           if (yaw || pitch) firstLook.turn(Math.sign(yaw)*dt*1.95,pitch*dt*1.35);
           if (car.mode==='walk' && !car.isSeated && controls.travelHeading===undefined) {
             controls.turningHead=firstLook.consumeMovement();
-            controls.firstPersonHeading=car.root.rotation.y+firstLook.angles.yaw;
+            const heading=car.root.rotation.y+firstLook.angles.yaw;
+            if (following) controls.screenForward=heading;
+            else controls.firstPersonHeading=heading;
           }
         }
       }
       if (!paused && (driving || car.speed)) {
+        const before=car.root.rotation.y;
         const bodyTurn=car.update(dt,controls);
+        if (following && car.mode==='walk') {
+          // WASD is relative to the screen. Keep the orbit independent of a
+          // turn in place, even when the player walks back towards the lens.
+          const relative=firstLook.angles.yaw+before-car.root.rotation.y;
+          firstLook.angles.yaw=Math.atan2(Math.sin(relative),Math.cos(relative));
+        }
         // Preserve the world-space gaze while the planted feet catch up.
         if (bodyTurn && controls.firstPersonHeading!==undefined) firstLook.angles.yaw-=bodyTurn;
       }
@@ -991,12 +1026,15 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       let currentView='third';
       if (driving && !atTable) {
+        if (following) currentView='follow';
         if (cameraPreference==='first') currentView='first';
         if (cameraPreference==='second' && observer.watching) currentView='second';
       }
       if (currentView==='first') activeCamera=firstView.update(car,ratio,dt,reduced.matches,firstLook.angles);
+      else if (currentView==='follow') activeCamera=followView.update(car,ratio,dt,reduced.matches,firstLook.angles,h);
       else if (currentView==='second') activeCamera=eyeView.update(car,ratio,dt,reduced.matches);
       else {
+        if (activeCamera===followView?.camera) followView.reset();
         if (activeCamera===eyeView?.camera) eyeView.reset();
         if (activeCamera===firstView?.camera) firstView.reset();
         activeCamera=camera;
@@ -1053,6 +1091,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         if (value !== speedText) { $('#speed').textContent = value; speedText = value; }
       }
       if (sound && !document.hidden) {
+        if (driving && !paused && (!onsiteView || onsiteView.allowFollow)) campusSound?.update(car,dt);
+        else campusSound?.stop();
         const at = context.currentTime;
         oscillator.frequency.setTargetAtTime(37 + Math.abs(car.speed)*6,at,.065);
         gain.gain.setTargetAtTime(driving && !paused && (!car.mode || car.mode === 'car') ? .029 : 0,at,.08);

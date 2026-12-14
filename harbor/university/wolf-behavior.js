@@ -375,7 +375,9 @@ export function createWolfBehavior({model, appearance, stops, geography, obstacl
       if (dining?.phase === 'walking') { dining.phase = 'seated'; dining.time = 0; }
     }
     position.y = groundAt(position.x,position.z);
+    const passing=active && player.mode==='walk' && !dining && !leavingSeat && !tableVisit;
     model.animate(elapsed,dt,{speed,gesture,gestureTime,reducedMotion,
+      visitor:passing && playerGap<6 && clearLine(p,you) ? pp : null,
       diningPose:dining?.phase === 'walking' ? null : dining?.phase, diningTime:dining?.time || 0});
   }
   return {position, update, visitSunTable, setFollowing, requestMeeting, inviteToTable, serveAtTable, leaveTable,
