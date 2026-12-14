@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFootNavigator, createRoadNavigator, locateOnRoute } from './navigation.js';
+import {campusWalks} from './campus-plots.js';
 import { createMouseDriver } from './mouse-driver.js';
 import { createGuidanceUI } from './guidance.js';
 import { createRouteArrow } from './route-arrow.js';
@@ -60,11 +61,12 @@ export function createDriveActivities({
   const shortcut = document.querySelector('#photo-shortcut');
   shortcut.hidden = false;
   shortcut.onclick = () => hunt.open();
+  const walks=campusWalks.map(p=>({...p,field:p.id,[lang]:{name:p[lang]}}));
   const picker = stage.querySelector('#island-destination');
   picker.hidden = false;
   picker.onchange = () => {
     const id = picker.value;
-    const stop = stops.find(s => s.id === id);
+    const stop = stops.find(s => s.id === id) ?? walks.find(s=>s.id===id);
     picker.value = '';
     if (stop) select(stop);
     else if (id) guideToFieldStation(id);
@@ -244,7 +246,7 @@ export function createDriveActivities({
       startDriving();
     } else if (hash.startsWith('#to-')) {
       const id = hash.slice(4);
-      const stop = stops.find(s => s.id === id || s.workIds.includes(id));
+      const stop = stops.find(s => s.id === id || s.workIds.includes(id)) ?? walks.find(s=>s.id===id);
       if (stop) {
         hunt.close();
         select(stop);

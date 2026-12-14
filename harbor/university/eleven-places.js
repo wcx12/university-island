@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
+import { diningHall } from './social-buildings.js';
 import { addElevenCourt, courtFixtures } from './eleven-court.js';
 
 const court = {x:-37, z:20}, canteen = {x:-22, z:22};
@@ -14,7 +15,8 @@ export const elevenPlots = {
 const pendulumFrame = {x:-43.4,z:.10,halfX:1.85,halfZ:.375};
 const occupied = [
   {x:-39.1,z:20,halfX:8.15,halfZ:5.6},
-  {x:-22,z:21.5,halfX:4.2,halfZ:5.2},
+  {x:-21,z:20.9,halfX:5.28,halfZ:5.8},
+  {x:-34,z:-4.12,halfX:6.61,halfZ:3.46},
   {...pendulumFrame,halfX:2.7,halfZ:1.9},
 ];
 
@@ -29,7 +31,7 @@ export function elevenPlacesReserve(x,z,r=0) {
 export function elevenPlaceObstacles() {
   const center=(origin,part)=>({...part,x:origin.x+part.x,z:origin.z+part.z});
   const canteenFixtures=[
-    {x:0,z:-2.06,halfX:3.64,halfZ:1.95},
+    {x:.97,z:-3.20,halfX:4.61,halfZ:3.14},
     {x:table.x,z:table.z,halfX:1.0,halfZ:.48},
     ...[-1,1].map(side=>({x:table.x+.16,z:table.z+side*.98,halfX:.49,halfZ:.19})),
   ];
@@ -85,19 +87,12 @@ export function createVenueKit() {
 
 function addCanteen(kit,g,lang) {
   const {box,cyl,beam,sign}=kit;
-  const cream='#edd9af', roof='#455f59', dark='#36514c', tile='#b77151', jade='#68917c';
+  const cream='#edd9af', dark='#36514c', tile='#b77151';
   const elm='#bb865d', steel='#748f86', rim='#cbd0b7';
-  box(g,0,-.043,.12,7.92,.068,8.75,'#cfba95');
+  box(g,.97,-.043,-1.03,9.97,.068,10.97,'#d3c5aa');
   // The open serving window looks into the kitchen across individual food pans.
   box(g,0,1.46,-3.81,7.22,2.91,.28,tile);
   for (const x of [-3.49,3.49]) box(g,x,1.45,-2.05,.28,2.90,3.76,tile);
-  for (const side of [-1,1]) for(const z of [-2.83,-1.41]) {
-    box(g,side*3.645,1.74,z,.06,1.26,.99,cream);
-    box(g,side*3.682,1.75,z,.032,1.11,.85,'#577777');
-    box(g,side*3.701,1.93,z,.025,.045,.85,'#b7c9b6');
-    box(g,side*3.712,1.75,z,.024,1.11,.044,dark);
-    box(g,side*3.68,1.11,z,.19,.076,1.09,'#c09b76');
-  }
   box(g,0,1.3,-3.64,6.64,2.16,.055,'#efdcb2');
   box(g,0,2.72,-2.07,7.23,.32,3.90,cream);
   for (const x of [-3.52,1.28,3.52]) box(g,x,1.43,-.31,.21,2.86,.34,cream);
@@ -105,22 +100,18 @@ function addCanteen(kit,g,lang) {
   for (let i=0;i<6;i++) box(g,-2.96+i*1.186,.60,-.085,1.14,.71,.045,tile);
   box(g,0,1.065,-.30,7.32,.12,.72,rim);
   box(g,0,.17,-.068,7.2,.16,.08,'#955d46');
-  box(g,0,2.93,-2.06,7.75,.22,4.26,roof);
-  box(g,0,3.055,-2.06,7.36,.07,3.91,'#8a9d87');
-  box(g,0,3.20,-2.20,5.41,.28,1.30,'#586c62');
-  box(g,0,3.39,-2.20,5.66,.12,1.50,roof);
-  for (let x=-2.1;x<=2.11;x+=.7) box(g,x,3.21,-1.535,.46,.11,.035,'#b9bf9f');
+  diningHall(kit,g);
 
   // An enamel fascia above the fabric sunshade stays visible from the court.
-  box(g,-.52,2.85,-.006,5.34,.72,.23,dark);
-  sign(g,lang==='zh'?'学校食堂':'Campus Canteen',-.52,2.85,.116,5.12,.56,dark,'#ffedbd');
-  for (const x of [-2.98,1.93]) for(const y of [2.60,3.10]) cyl(g,x,y,.126,.037,.037,.014,'#cdae74',8).rotation.x=Math.PI/2;
+  box(g,-.52,3.060,.338,5.34,.72,.23,dark);
+  sign(g,lang==='zh'?'学校食堂':'Campus Canteen',-.52,3.060,.462,5.12,.56,dark,'#ffedbd');
+  for (const x of [-2.98,1.93]) for(const y of [2.82,3.30]) cyl(g,x,y,.472,.037,.037,.014,'#cdae74',8).rotation.x=Math.PI/2;
   for (let i=0;i<13;i++) {
     const x=-3.4+i*.5665, color=i%2? '#82a08b':'#e3d5ad';
-    box(g,x,2.37,.08,.568,.079,1.46,color).rotation.x=.20;
-    box(g,x,2.18,.795,.568,.17,.049,color);
+    box(g,x,2.724,.08,.568,.079,1.46,color).rotation.x=.124;
+    box(g,x,2.579,.795,.568,.147,.049,color);
   }
-  for (const x of [-3.35,3.35]) beam(g,[x,1.91,-.23],[x,2.20,.69],.035,dark);
+  for (const x of [-3.35,3.35]) beam(g,[x,2.48,-.23],[x,2.64,.69],.035,dark);
 
   for (const x of [-2.13,-.37]) {
     cyl(g,x,2.39,-1.44,.024,.024,.54,dark,8);

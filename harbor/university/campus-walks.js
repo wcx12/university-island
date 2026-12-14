@@ -1,90 +1,24 @@
 import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
-
-// The skeleton of a pergola is too narrow to pull the entire camera up over
-// it. Dither only its foreground pixels around the traveller's silhouette.
-// Depth passes are deliberately untouched, keeping the shade on the path.
-function fadeNearPosts(frames) {
-  batchStatic(frames);
-  const focus=new THREE.Vector4(0,0,0,0);
-  frames.traverse(mesh=>{
-    if (!mesh.isMesh) return;
-    const material=mesh.material;
-    material.onBeforeCompile=shader=>{
-      shader.uniforms.followFocus={value:focus};
-      shader.fragmentShader='uniform vec4 followFocus;\n'+shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-        if (followFocus.w>0.) {
-          vec3 centre=(viewMatrix*vec4(followFocus.xyz,1.)).xyz;
-          float t=vViewPosition.z/max(.01,-centre.z);
-          if (t>0. && t<1.) {
-            vec2 offset=vViewPosition.xy/t+centre.xy;
-            float edge=length(offset/vec2(followFocus.w,1.55));
-            float visibility=smoothstep(.78,1.12,edge);
-            float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-            if (visibility<=noise) discard;
-          }
-        }`);
-    };
-    mesh.onBeforeRender=(_renderer,_scene,camera)=>{
-      if (camera.userData.followFocus) focus.copy(camera.userData.followFocus);
-      else focus.w=0;
-    };
-  });
-}
+import {buildFootways,quadPaths} from './campus-footways.js';
 
 // A pedestrian cut through the quad, connecting the two existing forecourts.
 // Reserving the verge prevents the seeded buildings from closing the shortcut.
-const quadWalk=[[2,-42.7],[-4,-43],[-10,-44.1],[-17,-44.5],[-23,-46.6],[-29,-50.2],[-35.5,-52.4],[-42,-53.5],[-45,-55.1]];
 export function nearQuadWalk(x,z,margin=0){
-  return quadWalk.slice(1).some(([bx,bz],i)=>{
-    const [ax,az]=quadWalk[i],dx=bx-ax,dz=bz-az;
+  return quadPaths.some(path=>path.slice(1).some(([bx,bz],i)=>{
+    const [ax,az]=path[i],dx=bx-ax,dz=bz-az;
     const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
     return Math.hypot(x-ax-t*dx,z-az-t*dz)<1.7+margin;
-  });
-}
-function buildQuadWalk(kit){
-  const {root,groundPolygon,box}=kit;
-  const curve=new THREE.CatmullRomCurve3(quadWalk.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');
-  const path=curve.getSpacedPoints(54),left=[],right=[];
-  path.forEach((p,i)=>{
-    const v=curve.getTangentAt(i/54),half=1.32+.42*Math.sin(i/54*Math.PI)**4;
-    left.push([p.x-v.z*half,p.z+v.x*half]);right.push([p.x+v.z*half,p.z-v.x*half]);
-    if(i%3===0 && kit.roadDistance(p.x,p.z)>3.05){
-      const yaw=-Math.atan2(v.z,v.x);
-      box(root,p.x,.061,p.z,.042,.011,2*half-.05,'#ae9980',yaw).castShadow=false;
-      for(const side of [-1,1]){
-        const s=side*(half-.13);
-        box(root,p.x-v.z*s,.065,p.z+v.x*s,.67,.009,.052,'#9b774e',yaw).castShadow=false;
-      }
-    }
-  });
-  groundPolygon(root,[...left,...right.reverse()],.051,'#e0cda8');
+  }));
 }
 // The sidewalks follow the island's existing road curves. The residential
 // awnings, academic colonnade and open lakeside verge have different profiles.
 export function buildCampusWalks(kit,occupy) {
-  buildQuadWalk(kit);
+  buildFootways(kit,occupy);
   const {root,box,beam,group,routes}=kit;
   const framesRoot=group(root);
   function sidewalk(route,side,width,scheme,frames) {
-    const a=[],b=[],p=route.points;
-    for(let i=0;i<p.length;i++) {
-      const start=p[Math.max(0,i-1)],end=p[Math.min(p.length-1,i+1)];
-      const dx=end[0]-start[0],dz=end[1]-start[1],l=Math.hypot(dx,dz)||1;
-      const nx=-dz/l*side,nz=dx/l*side;
-      a.push([p[i][0]+nx*3.05,p[i][1]+nz*3.05]);
-      b.push([p[i][0]+nx*(3.05+width),p[i][1]+nz*(3.05+width)]);
-      if(i%3===0 && i>3 && i<p.length-3) {
-        const dist=3.05+width*.52,x=p[i][0]+nx*dist,z=p[i][1]+nz*dist;
-        if(kit.isLand(x,z) && kit.roadDistance(x,z)>2.9) {
-          const tile=box(root,x,.039,z,.052,.016,width*.88,scheme==='lake'?'#aa9674':'#a79b81',-Math.atan2(dz,dx));
-          tile.castShadow=false;
-        }
-      }
-    }
-    kit.groundPolygon(root,[...a,...b.reverse()],.026,scheme==='lake'?'#dbca9e':scheme==='street'?'#b5a499':'#d5c5a6');
+    const p=route.points;
     for(const f of frames) {
       const i=Math.round(f*(p.length-1)),j=Math.min(p.length-1,i+1);
       const dx=p[j][0]-p[i][0],dz=p[j][1]-p[i][1],l=Math.hypot(dx,dz)||1;
@@ -126,11 +60,11 @@ export function buildCampusWalks(kit,occupy) {
     Math.hypot(r.points.at(-1)[0]-bx,r.points.at(-1)[1]-bz)<.1);
   const walks=[
     [byEnds(-125,50,-64,27),-1,1.85,'street',[.11,.28,.50,.65,.83,.94]],
-    [byEnds(-21,-55,23,-39),1,2.48,'campus',[.09,.16,.23,.30,.40,.46,.76,.88]],
+    [byEnds(-21,-55,23,-39),1,2.48,'campus',[.09,.16,.23,.30,.40,.46,.76,.929]],
     [byEnds(23,-39,48,-60),-1,1.86,'lake',[.13,.28,.44,.62,.73,.85,.95]],
   ];
   for(const [road,...design] of walks) if(road) sidewalk(road,...design);
-  fadeNearPosts(framesRoot);
+  batchStatic(framesRoot);
 }
 
 // A rotating enamel fingerpost is navigable from its three detents. Bronze

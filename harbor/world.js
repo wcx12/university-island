@@ -6,6 +6,7 @@ import { addScenery } from './scenery.js';
 import { stops } from './content.js';
 import * as coastGeography from './geography.js';
 import { createGroundSurfaces } from './university/ground-surfaces.js';
+import { addCampusLanes } from './university/campus-lanes.js';
 import { dressRock } from './university/rock-strata.js';
 import { createCoastalWater } from './university/coastal-water.js';
 export { roads, landContours, canDriveOnLand, isLand, scenicStops } from './geography.js';
@@ -37,9 +38,15 @@ function roadJoins(routes) {
     }
   }
   for (const meeting of ends.values()) {
-    if (meeting.length!==2) continue;
-    const [a,b]=meeting, dot=a.dx*b.dx+a.dz*b.dz;
-    if (a.kind!==b.kind || dot>-.35) continue;
+    // At three-way junctions join the two through arms. An unpaved branch
+    // should not leave a triangular tongue of gravel in the asphalt.
+    let a,b,dot=-.35;
+    for(const [i,left] of meeting.entries()) for(const right of meeting.slice(i+1)) {
+      if(left.kind!==right.kind || (meeting.length>2 && left.kind!=='paved')) continue;
+      const cosine=left.dx*right.dx+left.dz*right.dz;
+      if(cosine<dot) { a=left;b=right;dot=cosine; }
+    }
+    if (!a) continue;
     // Dividing by 1-dot is the miter correction for the road's outer edge.
     const x=(a.dx-b.dx)/(1-dot), z=(a.dz-b.dz)/(1-dot);
     for (const end of meeting) {
@@ -207,6 +214,14 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   function ribbon(points,width,y,color) {
     const vertices=[],indices=[],uv=[];
     const tangent=joins.get(points);
+    // At a turn tighter than the road's half width, the inside edge doubles
+    // back. Skip the folded sliver already covered by the adjacent triangles.
+    function face(a,b,c) {
+      const i=a*3,j=b*3,k=c*3;
+      if (campus && (vertices[j]-vertices[i])*(vertices[k+2]-vertices[i+2]) >=
+          (vertices[k]-vertices[i])*(vertices[j+2]-vertices[i+2])) return;
+      indices.push(a,b,c);
+    }
     let length=0;
     points.forEach(([x,z],i)=>{
       const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
@@ -216,11 +231,12 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
       vertices.push(x+ox,y,z+oz,x-ox,y,z-oz);
       if (color?.map) {
         length+=Math.hypot(x-prev[0],z-prev[1]);
-        if (color===surfaces.asphalt) uv.push(0,length,1,length);
-        else if (color===surfaces.curb) uv.push(0,length,width,length);
+        // Survey asphalt in world space, so merging roads have identical
+        // grain even where their cross sections meet at oblique angles.
+        if (color===surfaces.curb) uv.push(0,length,width,length);
         else uv.push(x+ox,-z-oz,x-ox,-z+oz);
       }
-      if(i) {const k=2*i; indices.push(k-2,k,k-1,k-1,k,k+1);}
+      if(i) {const k=2*i; face(k-2,k,k-1); face(k-1,k,k+1);}
     });
     const mesh=stripMesh(vertices,indices,color);
     if (uv.length) mesh.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
@@ -228,36 +244,29 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     ground?.add(mesh);
   }
   const paved=surfaces?.asphalt ?? '#687e78', gravel=surfaces?.gravel ?? '#cda67b', cream='#efe0b0';
-  const grate=campus ? new THREE.PlaneGeometry(.30,.74) : null;
   for(const [i,route] of routes.entries()) {
     const {points,width,kind}=route, isPaved=kind==='paved';
     ribbon(points,width+(isPaved?.56:.4),.020+i*.00011,isPaved?(surfaces?.curb ?? '#dbc9aa'):(surfaces?.dirtEdge ?? '#b29676'));
     ribbon(points,width,isPaved?.055+i*.00012:.041+i*.00013,isPaved?paved:gravel);
-    let distance=0, sinceDrain=12;
+    if (campus) continue;
+    let distance=0;
     for(let j=1;j<points.length;j++) {
       const [x,z]=points[j-1], [nx,nz]=points[j];
       const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);
-      sinceDrain+=len;
-      if (campus && isPaved && sinceDrain>23 && stops.some(s=>Math.hypot(s.x-x,s.z-z)<21)) {
-        const side=(i%2?1:-1)*(width*.5-.19);
-        const drain=meshPart(root,grate,surfaces.drain,x-side*dz/len,.067+i*.00012,z+side*dx/len);
-        drain.rotation.set(-Math.PI/2,0,Math.atan2(dx,dz));
-        drain.castShadow=false;
-        sinceDrain=0;
-      }
       distance+=len;
       if(distance<(isPaved?3.28:3.05)) continue;
       distance=0;
       if(isPaved) {
         const mark=box(root,(x+nx)/2,.081,(z+nz)/2,1.24,.013,.12,cream,-Math.atan2(dz,dx));
         mark.castShadow=false;
-      } else if (!campus) {
+      } else {
         const offset=(j%2?-.92:.92);
         const mark=box(root,x-offset*dz/len,.065,z+offset*dx/len,.64,.009,.105,
           '#b79570',-Math.atan2(dz,dx)+.14); mark.castShadow=false;
       }
     }
   }
+  if (campus) addCampusLanes({root,routes,surfaces,joins,ground,stops});
 
   // The bridge follows the same curved centerline as the road. Rail and
   // trestle geometry are spaced by arc length, not map-axis aligned.
@@ -303,7 +312,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     if(scenicSites.some(([sx,sz])=>Math.abs(x-sx)<6.2+r && Math.abs(z-sz)<4+r)) return false;
     return roadDistance(x,z)>r+2.78;
   }
-  const animateScenery=addScenery({root,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,surfaces,
+  const animateScenery=addScenery({root,ground,group,box,groundBox,cylinder,beam,stone,polygon,groundPolygon,shadow,random,surfaces,
     obstacles,isLand,isClear,landContours,lookouts,hills,roadDistance,routes});
   // Low crests in the outer water avoid overloading the coast with an even grid.
   const ripple=campus ? null : new THREE.MeshBasicMaterial({color:'#a6dacf'});

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import {buildCampusWalks,nearQuadWalk} from './campus-walks.js';
+import {addCampusBlocks} from './campus-blocks.js';
+import {onCampusPlot} from './campus-plots.js';
+import {addCampusTrack} from './campus-track.js';
+import {addCampusBikes} from './campus-bikes.js';
 import { addAutumnCampus } from './autumn-campus.js';
 import { addScenery as addCoastalTerrain } from '../scenery.js';
 import { nearNorthLake, nearResidenceSite, residenceSite, routes } from './geography.js';
@@ -9,6 +13,8 @@ import { elevenPlacesReserve } from './eleven-places.js';
 import { createCampusTrees } from './campus-trees.js';
 import { dressRock } from './rock-strata.js';
 import { campusBorders } from './perennial-borders.js';
+import { dressSchoolGate } from './school-gate.js';
+import { addStreetBlock } from './street-blocks.js';
 import { streetFinishes } from './street-art.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
@@ -116,11 +122,14 @@ export function addScenery(kit) {
 
   function occupy(x, z, r) { occupied.push([x, z, r]); }
   function vacant(x, z, r) {
-    return !nearQuadWalk(x,z,r) && !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
+    return !onCampusPlot(x,z,r) && !nearQuadWalk(x,z,r) && !nearResidenceSite(x,z,r) && !nearNorthLake(x, z, r + 2.1) && !elevenPlacesReserve(x,z,r) && isClear(x, z, r) &&
       hills.every(h => ((x-h.x)/(h.rx+r))**2 + ((z-h.z)/(h.rz+r))**2 > 1) &&
       occupied.every(([a,b,s]) => (x-a)**2 + (z-b)**2 > (r+s)**2);
   }
   buildCampusWalks(kit,occupy);
+  addCampusTrack(kit);
+  addCampusBikes(kit);
+  addCampusBlocks(kit,inscription);
   const animateLeaves=addAutumnCampus(kit,occupy);
   function block(x,z,wx,wz) { obstacles.push({ x, z, halfX: wx/2, halfZ: wz/2 }); }
   function pitch(parent,x,y,z,halfW,h,d,color) {
@@ -135,50 +144,7 @@ export function addScenery(kit) {
   const entry = group();
   entry.position.set(-73, 0, 40);
   entry.rotation.y = -Math.atan2(.65,.76);
-  for (const side of [-1, 1]) {
-    const sx=side*6;
-    box(entry,sx,.20,0,2.38,.40,2.66,colors.pale);
-    finishes.bricks(entry,sx,2.73,0,1.47,4.67,1.63);
-    box(entry,sx,.48,0,1.88,.22,2.1,'#c3ac89');
-    for(const y of [.69,2.9,4.5]) box(entry,sx,y,0,1.56,.13,1.77,colors.copper);
-    box(entry,sx,5.12,0,1.96,.37,2.12,colors.chalk);
-    box(entry,sx,5.48,0,2.37,.34,2.49,colors.roof);
-    finishes.bricks(entry,side*7.67,.89,0,2.1,1.51,1.07);
-    box(entry,side*7.67,1.69,0,2.3,.19,1.27,colors.pale);
-    for(const d of [-1,1]) {
-      // The lantern stands off the pier, with a metal hood and two amber panes.
-      box(entry,sx,3.57,d*.88,.32,.69,.20,colors.ink);
-      box(entry,sx,3.56,d*1.02,.34,.56,.18,colors.light);
-      box(entry,sx,3.86,d*1.00,.54,.13,.35,colors.roof);
-      box(entry,sx,3.24,d*1.01,.40,.085,.26,colors.ink);
-      box(entry,sx,3.58,d*1.119,.028,.54,.025,colors.ink);
-      // Cornice brackets and their stone bearing blocks carry the lintel.
-      box(entry,sx-side*.69,4.48,d*.46,.77,.22,.24,'#d6b895');
-      beam(entry,[sx-side*.59,3.97,d*.46],[sx-side*1.14,4.61,d*.46],.095,'#7c6a51');
-    }
-    for (const [offset,size] of [[6,1.96],[7.85,1.60]]) {
-      const cx=-73+.76*side*offset, cz=40+.65*side*offset;
-      block(cx,cz,size,size);
-      occupy(cx,cz,size+.45);
-    }
-  }
-  box(entry,0,4.80,0,12,.52,1.16,colors.chalk);
-  box(entry,0,5.29,0,11.85,.70,1.06,colors.roof);
-  box(entry,0,5.81,0,12.75,.22,1.38,colors.ink);
-  const gateRoof=group(entry);
-  gateRoof.rotation.y=Math.PI/2;
-  pitch(gateRoof,0,5.89,0,1.06,.38,13.42,'#45615c');
-  finishes.roof(gateRoof,5.905,2.12,13.42,.38,'#476660');
-  box(entry,0,6.31,0,13.54,.14,.19,'#375852');
-  for(const side of [-1,1]) {
-    const facade=group(entry); facade.rotation.y=side===1?0:Math.PI;
-    box(facade,0,5.095,.66,5.57,1.36,.26,'#a38556');
-    inscription(facade,'北京理工大学','BEIJING INSTITUTE OF TECHNOLOGY',5.36,1.19,0,5.095,.802,colors.ink,'#ffe1ac');
-    for(const x of [-4.84,-4.22,-3.60,3.60,4.22,4.84]) {
-      box(facade,x,5.31,.554,.38,.26,.12,'#809483');
-      box(facade,x,5.31,.625,.22,.12,.029,'#496960');
-    }
-  }
+  dressSchoolGate(kit,entry,occupy,finishes,inscription);
 
   function tree(x,z,h,type) {
     shadow(root,x+.23,z+.12,h*.25,h*.17);
@@ -195,62 +161,11 @@ export function addScenery(kit) {
     return true;
   }
 
-  function rowHouse(x,z,width,depth,levels,angle,facade,roof) {
+  function rowHouse(plot,x,z,width,depth,levels,angle,facade,roof) {
     const r=Math.hypot(width*.5,depth*.5)+.65;
     if(!vacant(x,z,r)) return false;
     const v=group(); v.position.set(x,0,z); v.rotation.y=angle;
-    const floors=1.90, h=levels*floors, edge=depth*.5;
-    box(v,0,.12,0,width+.34,.24,depth+.32,'#c5b498');
-    box(v,0,h*.5+.24,0,width,h,depth,facade);
-    const eaves=h+.24, roofWidth=width+.44, roofDepth=depth+.48;
-    pitch(v,0,eaves,0,roofWidth*.5,.72,roofDepth,'#b5a082');
-    finishes.roof(v,eaves+.025,roofWidth,roofDepth,.72,roof);
-    finishes.vent(v,eaves+.24,roofDepth*.5+.005);
-    box(v,0,eaves+.77,0,.12,.10,roofDepth+.02,roof);
-    for(const s of [-1,1]) box(v,s*roofWidth*.50,eaves,0,.12,.12,roofDepth,roof);
-    finishes.bricks(v,width*.30,h+.96,-depth*.23,.32,.89,.41);
-    box(v,width*.30,h+1.43,-depth*.23,.41,.11,.49,roof);
-    const pebble='#d2b591';
-    box(v,0,.48,edge+.018,width,.33,.045,pebble);
-    for (let k=1;k<levels;k++) box(v,0,k*floors+.20,0,width+.05,.095,depth+.075,'#ccaf91');
-    for (let k=0;k<levels;k++) {
-      const y=1.31+k*floors;
-      for(const a of [-.32,0,.32]) {
-        if(k===0 && a===0) {
-          box(v,0,1.17,edge+.027,.85,1.87,.07,'#89775d');
-          box(v,0,1.16,edge+.078,.70,1.75,.07,colors.roof);
-          finishes.window(v,0,1.52,edge+.12,.47,.67);
-          box(v,.24,1.00,edge+.142,.055,.17,.055,'#dfc28c');
-          box(v,0,.22,edge+.17,.98,.16,.42,'#e3c9a5');
-          box(v,0,2.16,edge+.21,1.20,.12,.55,roof);
-        } else {
-          box(v,a*width,y,edge+.03,.78,.88,.10,colors.chalk);
-          finishes.window(v,a*width,y,edge+.086,.63,.73);
-          box(v,a*width,y-.46,edge+.11,.86,.085,.21,'#ba9b7b');
-        }
-      }
-      for(const side of [-1,1]) {
-        box(v,side*(width*.5+.021),y,-depth*.16,.065,.79,.64,pebble);
-        finishes.window(v,side*(width*.5+.060),y,-depth*.16,.50,.65,side*Math.PI/2);
-      }
-    }
-    // The rear elevation faces the larger roads. Recessed landing windows,
-    // a service door and a rainwater head make that approach readable too.
-    const rear=group(v);rear.rotation.y=Math.PI;
-    box(rear,-width*.24,1.16,edge+.023,.76,1.82,.065,'#776d5d');
-    box(rear,-width*.24,2.11,edge+.115,1.02,.10,.26,colors.chalk);
-    for(let k=0;k<levels;k++) {
-      const y=1.38+floors*k;
-      for(const f of (k===0?[.24]:[-.24,.24])) {
-        box(rear,width*f,y,edge+.017,.75,.86,.08,'#d0ba9b');
-        finishes.window(rear,width*f,y,edge+.069,.59,.70);
-        box(rear,width*f,y-.45,edge+.074,.84,.074,.19,'#b09777');
-      }
-    }
-    box(rear,width*.45,h*.5+.24,edge+.055,.055,h,.061,'#807e6f');
-    box(rear,width*.45,h+.17,edge+.06,.16,.14,.14,'#8a8879');
-    box(v,-width*.46,h*.5+.23,edge+.08,.065,h,.07,'#807f6e');
-    box(v,-width*.46,.31,edge+.13,.095,.13,.18,'#687268');
+    addStreetBlock(kit,v,finishes,inscription,pitch,plot,width,depth,levels,facade,roof);
     block(x,z,Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*depth,
       Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*depth);
     occupy(x,z,r);
@@ -270,7 +185,7 @@ export function addScenery(kit) {
   const facades=['#dfba91','#c88d6e','#dfc8a9','#b0bead'];
   const roofs=['#506d69','#9b6e5c','#677c76'];
   for (const [i,[x,z,angle]] of houses.entries()) {
-    rowHouse(x,z,3.3+random()*.9,3.5+random()*.65,
+    rowHouse(i,x,z,3.3+random()*.9,3.5+random()*.65,
       1+Math.floor(random()*3),angle,facades[i%4],roofs[i%3]);
   }
 
@@ -321,7 +236,7 @@ export function addScenery(kit) {
   }
   for(const [route,from,to,width] of [
     [0,[-124,49],[-65,29],1.5],[1,[-61,24],[-49,9],1.25],
-    [2,[-58,-52],[-22,-55],2.08],[13,[-136,73],[-100,89],1.52],
+    [13,[-136,73],[-100,89],1.52],
     [14,[-17,84],[24,88],1.68],
   ]) for (const side of [-1,1]) street(route,from,to,width,side);
 

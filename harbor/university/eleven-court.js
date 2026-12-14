@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {sportsPavilion} from './social-buildings.js';
 import {athleticSurface,coatedSurface} from './building-finishes.js';
 
 const floor = -.009;
@@ -14,7 +15,8 @@ const palette = {
 // and the empty side of the weight room remain available to the walker.
 export const courtFixtures = [
   {x:0,z:-5.00,halfX:.33,halfZ:.42},
-  {x:gym.x,z:gym.z-gym.depth/2,halfX:gym.width/2,halfZ:.085},
+  {x:gym.x,z:-4.65,halfX:1.96,halfZ:.86},
+  {x:0,z:-5.49,halfX:5.15,halfZ:.10},
   ...[-1,1].map(side=>({x:gym.x+side*gym.width/2,z:gym.z,halfX:.085,halfZ:gym.depth/2})),
   {x:gym.x-.81,z:-.68,halfX:.82,halfZ:.34},
   {x:gym.x+.72,z:-2.23,halfX:.32,halfZ:.77},
@@ -90,6 +92,32 @@ function buildBasket(kit, group) {
   }
 }
 
+function backstop(kit,g) {
+  const {box,cyl}=kit;
+  const net='#597f74', post='#315f53', rear=-5.49;
+  // Leave the two long sidelines open. The light masts use the corner
+  // uprights of the ball screen so the walkway stays clear.
+  for(let i=0;i<5;i++) {
+    const x=(i-2)*2.54, lamp=i===0 || i===4;
+    const h=lamp?4.52:2.86;
+    cyl(g,x,h/2,rear,.055,.076,h,post,8);
+    cyl(g,x,.18,rear,.12,.16,.36,'#aaa990',8);
+    if(!lamp) continue;
+    box(g,x,h,rear,.91,.09,.095,post);
+    for(const dir of [-1,1]) {
+      const head=new THREE.Group();
+      head.position.set(x+dir*.229,h+.18,rear);
+      head.rotation.x=.45;
+      g.add(head);
+      box(head,0,0,0,.425,.32,.112,palette.steel);
+      box(head,0,0,.063,.37,.278,.044,'#e4e4ca');
+      for(let j=-1;j<=1;j++) box(head,0,j*.087,.090,.32,.054,.014,'#fff3cf');
+    }
+  }
+  for(let i=0;i<=15;i++) box(g,0,.12+i*.18,rear,10.16,i===15?.052:.012,.013,net);
+  for(let i=0;i<56;i++) box(g,-5.08+i*.1814,1.47,rear,.012,2.72,.012,net);
+}
+
 function weightRoom(kit, group, lang) {
   const {box,cyl,beam,sign}=kit;
   const {x,z,width:w,depth:d}=gym, front=z+d/2, rear=z-d/2;
@@ -105,16 +133,11 @@ function weightRoom(kit, group, lang) {
     box(group,sx,1.61,z+.79,.12,.092,1.61,palette.gym);
     box(group,sx,2.32,z,.14,.12,d,palette.steel);
   }
-  // A shallow shed roof leaves the bench and dumbbells visible from the lane.
-  const roof=box(group,x,2.63,z-.16,w+.49,.15,d+.10,palette.surround);
-  roof.rotation.x=.07;
-  for(let i=-2;i<=2;i++) {
-    const rib=box(group,x+i*.79,2.715,z-.16,.044,.035,d+.10,palette.jade);
-    rib.rotation.x=.07;
-  }
-  box(group,x,2.49,front-.02,w+.26,.21,.19,palette.steel);
-  box(group,x,2.41,front+.10,2.04,.46,.09,wood);
-  sign(group,lang==='zh'?'健身房':'Weight room',x,2.42,front+.155,1.90,.34,'#34544f','#ffedc9');
+  sportsPavilion(kit,group,gym);
+  box(group,x,2.549,front-.02,w+.26,.104,.19,palette.steel);
+  for(const s of [-1,1]) box(group,x+s*.76,2.69,front+.36,.083,.12,.20,palette.steel);
+  box(group,x,2.73,front+.441,2.04,.408,.09,wood);
+  sign(group,lang==='zh'?'健身房':'Weight room',x,2.73,front+.498,1.90,.34,'#34544f','#ffedc9');
   for(const side of [-1,1]) {
     box(group,x+side*.87,1.77,rear+.1,1.45,.78,.091,palette.steel);
     box(group,x+side*.87,1.77,rear+.156,1.33,.65,.031,glass);
@@ -158,6 +181,7 @@ function weightRoom(kit, group, lang) {
 export function addElevenCourt(kit, group, lang) {
   paintCourt(kit,group);
   buildBasket(kit,group);
+  backstop(kit,group);
   weightRoom(kit,group,lang);
   return new THREE.Vector3(basket.x,basket.y,basket.z);
 }

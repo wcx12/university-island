@@ -1,6 +1,7 @@
 import { portfolioUrl } from './portfolio.js';
 import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
+import {campusWalks} from './university/campus-plots.js';
 import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
@@ -305,6 +306,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     selectCamera(selected?'third':view);
   });
   function openStaticDestination(hash) {
+    const local=campusWalks.find(p=>hash==='#walk-'+p.id || hash==='#to-'+p.id);
+    if (local) hash='#to-'+local.from;
     const id = (hash === '#walk-campus' || followStart(hash)) ? 'teaching'
       : hash === '#photo-hunt' ? 'vpr'
       : hash.startsWith('#to-') ? hash.slice(4) : null;
@@ -333,6 +336,16 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   function readHash() {
     if (campus && !car && openStaticDestination(location.hash)) return;
     const follow=followStart(location.hash), shot=heroShot(location.hash);
+    const walk=campus && campusWalks.find(p=>location.hash==='#walk-'+p.id);
+    if (walk && car) {
+      startAt(walk);
+      changeTransport('walk');
+      const [x,z,pitch]=walk.entry ?? [walk.x,walk.z,0];
+      if (car.mode==='walk' && car.canWalkAt(x,z)) car.reset(x,z,walk.yaw);
+      selectCamera('follow');
+      firstLook?.turn(0,pitch);
+      return;
+    }
     if(campus && (location.hash==='#walk-campus' || follow)) {
       startAt(stops.find(stop=>stop.id==='teaching'));
       changeTransport(follow?.[1] ?? 'walk');selectCamera(follow?'follow':'third');
@@ -459,7 +472,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-campus$|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();
@@ -511,7 +524,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       // The overview uses its own camera. Consulting it between two legs of
       // a trip should preserve the player's eyes, including first-person yaw.
       if (!planningRoute && cameraPreference!=='third') selectCamera('third');
-      if (!planningRoute && followStart(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
+      if (!planningRoute && (followStart(location.hash) || location.hash.startsWith('#walk-'))) history.replaceState(history.state,'',location.pathname+location.search);
       bumperRide?.reset();
       activities?.stopMouse(); activities?.hideRouteArrow?.(); field?.hide();
       $('#enter-stop').hidden = true; nearStop = null;
@@ -1041,8 +1054,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       }
       if ((eyeView || firstView) && stage.dataset.cameraView!==currentView) stage.dataset.cameraView=currentView;
       field?.project(activeCamera,w,h);
+      if (!paused) world.updateClassChange?.(elapsed,dt,car,reduced.matches);
       if (!reduced.matches) world.animate(elapsed,dt);
       car.updateDetail?.(activeCamera,h);
+      const freeView=currentView==='follow' || (currentView==='third' && !onsiteView);
+      world.setSightline?.(driving && freeView && !car.isSeated ? car : null);
       updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time,evening?.get().active);
       renderScene();
       frozenBackdrop = paused;

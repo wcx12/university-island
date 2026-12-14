@@ -1,3 +1,4 @@
+import {campusWalks} from './campus-plots.js';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { withinResidencePlatform } from './hillside-terrace-plan.js';
 import { residenceSite, northLakeStop } from './sites.js';
@@ -160,7 +161,7 @@ export const hills = [
   {x:43,z:-104,rx:10,rz:11,h:10.1}, {x:92,z:-95,rx:9,rz:4,h:5.1},
   {x:145,z:-72,rx:5,rz:8,h:6.1}, {x:160,z:-47,rx:7,rz:6,h:5.8},
   {x:115,z:-58,rx:8,rz:8,h:7.4}, {x:72,z:-56,rx:9,rz:8,h:7.8},
-  {x:-36,z:-24,rx:9,rz:10,h:5}, {x:10,z:-12,rx:6,rz:7,h:3.8},
+  {x:-116,z:-15,rx:9,rz:10,h:5}, {x:10,z:-12,rx:6,rz:7,h:3.8},
   {x:-141,z:36,rx:6,rz:4,h:3.4}, {x:-125,z:65,rx:6,rz:7,h:4.7},
   {x:-93,z:73,rx:10,rz:9,h:6.5}, {x:-84,z:106,rx:6,rz:5,h:4.3},
   {x:-73,z:64,rx:6.4,rz:8,h:7.6}, {x:-34,z:61,rx:6,rz:9,h:5.3},
@@ -172,7 +173,8 @@ export const hills = [
 // Driving landmarks used for the location readout between destinations.
 export const lookouts = [];
 export const scenicStops = [
-  {x:-73,z:40,zh:'大学岛 · 校门',en:'University Island gate'},
+  ...campusWalks.filter(p=>p.id!=='gate').map(p=>({...p,radius:p.id==='track'?14:8})),
+  {id:'gate',x:-73,z:40,radius:13.5,zh:'大学岛 · 校门',en:'University Island gate'},
   {x:84.5,z:-6,zh:'东湾桥',en:'East Inlet Bridge'},
   {x:-56,z:89,zh:'溪口桥',en:'Creekmouth Bridge'},
   {x:-153,z:21,zh:'西岬栈桥',en:'West Bluff Bridge'},

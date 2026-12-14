@@ -86,6 +86,12 @@ export function createFieldActivities(ctx) {
     const chosen=wanted && sites.find(site=>site.id===wanted);
     if (chosen && inReach(chosen)) nearby=chosen;
     else if (!chosen || distance(chosen)>localLimit) chosenStation=null;
+    // A prompt across the street can cover the place being visited.
+    // Keep its pin usable, without auto-selecting it over a nearer landmark.
+    if (nearby && !activities.trip && !chosenStation && !inReach(nearby)) {
+      const range=distance(nearby);
+      if (ctx.geography?.scenicStops?.some(s=>s.id && distance(s)<Math.min(range,s.radius))) nearby=null;
+    }
     if (stopover && (stopover.trip!==activities.trip || traveler.mode!=='walk' || distance(stopover)>localLimit)) stopover=null;
     if (activities.trip && nearby && inReach(nearby)) {
       // An explorer can reach the actual counter or shore from a side path.

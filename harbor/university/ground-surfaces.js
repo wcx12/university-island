@@ -51,15 +51,21 @@ export function createGroundSurfaces() {
       if(name==='lawn') {
         // Soft clusters of blades, with a brighter tip on their sunlit side.
         value+=(grain(u,(v+.009)%1)-grain(u,v))*16;
-      } else if(name==='asphalt' || name==='gravel') {
-        if(name==='asphalt') {
-          const shoulder=Math.min(u,1-u),track=Math.min(Math.abs(shoulder-.155),Math.abs(shoulder-.345));
-          value+=9*(1-THREE.MathUtils.smoothstep(track,.015,.088));
-          value+=5*(1-THREE.MathUtils.smoothstep(shoulder,0,.056));
-          value-=(1-THREE.MathUtils.smoothstep(Math.abs(shoulder-.04),.004,.031))*8;
-        }
-        if(grainValue>.963) value+=name==='asphalt'?12:19;
+      } else if(name==='asphalt' || name==='gravel' || name==='cycle') {
+        if(grainValue>.963) value+=name==='gravel'?19:14;
         if(grainValue<.032) value-=11;
+        if(name==='cycle') {
+          // The white separator is part of the resin surface, so both
+          // edges have the same filtering through bends and at map scale.
+          const paint=THREE.MathUtils.smoothstep(u+.009*(grain(u,v)-.5),.927,.948);
+          const wear=27*(1-THREE.MathUtils.smoothstep(u,0,.09));
+          const pigment=1-THREE.MathUtils.smoothstep(Math.abs(u-.5),.08,.35);
+          const fleck=grainValue<.012?55:0;
+          value+=5*pigment-wear;
+          for(let c=0;c<3;c++) p[i+c]=THREE.MathUtils.lerp(base[c],231-c*8-fleck,paint)+value;
+          p[i+3]=255;
+          return;
+        }
       } else if(name==='curb') {
         const along=v*4, joint=Math.min(along%1,1-along%1);
         value-=23*(1-THREE.MathUtils.smoothstep(joint,.002,.027));
@@ -84,12 +90,15 @@ export function createGroundSurfaces() {
   }
   const lawn=surface('lawn',[137,158,106],4.8,12,15,12);
   const sand=surface('sand',[218,196,157],3.5,8,8,11);
-  const asphalt=surface('asphalt',[103,113,114],3.2,13,10,15);
-  asphalt.map.repeat.set(1,.145);
+  const asphalt=surface('asphalt',[111,116,114],4.1,8,8,17);
+  asphalt.map.anisotropy=8;
   const gravel=surface('gravel',[198,161,117],3.4,12,15,18);
-  const curb=surface('curb',[201,188,163],5.6,7,6,6);
+  const curb=surface('curb',[192,184,167],4.8,7,6,6);
   const dirtEdge=surface('trail shoulder',[169,149,116],3.4,12,9,12);
   const pavers=surface('pavers',[249,248,245],2.7,4,4,7);
+  const cycle=surface('cycle',[74,130,117],3.6,7,11,13);
+  cycle.map.repeat.x=1;
+  cycle.map.anisotropy=8;
   const drainTile=tile(64,(u,v,i,p)=>{
     const edge=Math.min(u,1-u,v*2,(1-v)*2);
     const slot=(v*9)%1, lip=THREE.MathUtils.smoothstep(edge,.075,.12);
@@ -109,7 +118,7 @@ export function createGroundSurfaces() {
       '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(meadowMap,vMapUv*.027+vec2(.39,.68)).rgb*1.13;');
   };
   lawn.customProgramCacheKey=()=>'campus-meadow-wash';
-  return {lawn,sand,asphalt,gravel,curb,dirtEdge,drain,
+  return {lawn,sand,asphalt,cycle,gravel,curb,dirtEdge,drain,
     pavers(tint) {
       const stone=pavers.clone();
       stone.color.set(tint);

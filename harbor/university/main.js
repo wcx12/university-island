@@ -13,6 +13,8 @@ import { addNeighborhood } from './neighborhood.js';
 import { renderCampusFrame } from './contact-light.js';
 import { architecturalOcclusion } from './architectural-occlusion.js';
 import { addAcademics } from './academics.js';
+import {clearCampusSightline} from './campus-sightline.js';
+import {createClassChange} from './class-change.js';
 import { createWolfModel } from './wolf-model.js';
 import { createWolfBehavior } from './wolf-behavior.js';
 import { createCampusTraveler } from './mobility.js';
@@ -45,9 +47,10 @@ function buildWorld(scene) {
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles(),
     ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles());
   for(const [key,p] of Object.entries(walkProps)) world.obstacles.push({...p,halfX:key==='lake'?.73:.38,halfZ:.25});
+  const setSightline = clearCampusSightline(scene);
   const model = createWolfModel(scene, wolfAppearance);
   companion = createWolfBehavior({model, appearance:wolfAppearance, stops, geography, obstacles:world.obstacles, heightAt:ground.heightAt});
-  return {...world, companion, heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
+  return {...world, companion, setSightline, updateClassChange:createClassChange(scene,{obstacles:world.obstacles,heightAt:ground.heightAt}), heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
 }
 
 export function start(canvas) {

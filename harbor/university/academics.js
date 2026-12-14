@@ -5,6 +5,7 @@ import {coatedSurface} from './building-finishes.js';
 import {brickBox, masonry} from './academic-masonry.js';
 import {addStudio} from './academic-workshop.js';
 import {parkBicycle} from './parked-bicycle.js';
+import {lectureGalleries,libraryGalleries} from './academic-galleries.js';
 import {libraryBay, libraryDoor} from './reading-room.js';
 
 // The cupola, classroom and exhibition workshop form an illustrated
@@ -118,7 +119,8 @@ function addLibrary(kit) {
   box(g,-.8,.69,-2.20,12.78,.68,4.55,sand);
   box(g,-.8,4.2,-2.18,12.94,.20,4.63,cream);
   box(g,-.8,4.04,-2.20,12.76,.09,4.51,sand);
-  hipRoof(kit,g,-.87,4.40,-2.15,13.37,5.09,1.62,roof);
+  libraryGalleries(kit,g);
+  hipRoof(kit,g,-.87,6.54,-2.15,13.37,5.09,1.30,roof);
   const arches = [-5.92,-4.50,-3.08, .18,1.61,3.04];
   readingWindows(kit,g,arches);
   // Deep-set right-end stacks behind a row of spines under the portico.
@@ -137,39 +139,42 @@ function addLibrary(kit) {
     box(g,x,2.26,.075,.29,3.78,.27,red);
     for(const y of [1.05,2.03,3.03,3.84]) box(g,x,y,.23,.36,.12,.15,sand);
   }
-  for (const z of [-3.85,-2.55,-1.25]) {
-    box(g,5.53,2.61,z,.12,1.91,.78,cream);
-    box(g,5.60,2.65,z,.05,1.60,.55,glass).material=coatedSurface(glass,'glass');
-    box(g,5.64,2.85,z,.05,.09,.60,cream);
-  }
-
   // The entry is a taller bay, with an octagonal lantern visible above the trees.
   const entry=-1.48;
-  brickBox(g,entry,2.88,-.65,3.04,5.07,2.19,true);
-  box(g,entry,5.37,-.64,3.30,.27,2.33,cream);
-  cyl(g,entry,5.57,-.69,1.26,1.38,.22,'#899684',8).rotation.y=Math.PI/8;
-  const drum=cyl(g,entry,6.15,-.69,1.14,1.14,1.15,cream,8);
+  brickBox(g,entry,3.90,-.65,3.04,7.11,2.19,true);
+  box(g,entry,5.16,.49,3.16,.114,.25,cream);
+  for (const dx of [-.82,0,.82]) {
+    box(g,entry+dx,6.22,.479,.65,1.66,.11,ink);
+    box(g,entry+dx,6.22,.56,.51,1.51,.057,glass).material=coatedSurface(glass,'glass');
+    box(g,entry+dx,6.55,.60,.51,.065,.07,cream);
+  }
+  const cupola=new THREE.Group();
+  cupola.position.y=2.10;
+  g.add(cupola);
+  box(cupola,entry,5.37,-.64,3.30,.27,2.33,cream);
+  cyl(cupola,entry,5.57,-.69,1.26,1.38,.22,'#899684',8).rotation.y=Math.PI/8;
+  const drum=cyl(cupola,entry,6.15,-.69,1.14,1.14,1.15,cream,8);
   drum.rotation.y=Math.PI/8;
   for(let i=0;i<8;i++) {
     const angle=i*Math.PI/4, x=entry+Math.sin(angle)*1.06, z=-.69+Math.cos(angle)*1.06;
-    const pane=box(g,x,6.15,z,.48,.78,.065,ink);
+    const pane=box(cupola,x,6.15,z,.48,.78,.065,ink);
     pane.rotation.y=angle;
-    const lintel=box(g,x,6.58,z,.60,.08,.12,sand);
+    const lintel=box(cupola,x,6.58,z,.60,.08,.12,sand);
     lintel.rotation.y=angle;
   }
-  cyl(g,entry,6.78,-.69,1.36,1.44,.22,'#335f57',8).rotation.y=Math.PI/8;
+  cyl(cupola,entry,6.78,-.69,1.36,1.44,.22,'#335f57',8).rotation.y=Math.PI/8;
   const cap=[[6.87,1.35],[7.06,1.26],[7.35,1.02],[7.60,.63],[7.76,.25]];
   for(let i=1;i<cap.length;i++) {
     const [y,r]=cap[i], [prevY,prevR]=cap[i-1];
-    cyl(g,entry,(y+prevY)/2,-.69,r,prevR,y-prevY,roof,16);
+    cyl(cupola,entry,(y+prevY)/2,-.69,r,prevR,y-prevY,roof,16);
     for(let side=0;side<8;side++) {
       const a=side*Math.PI/4;
-      beam(g,[entry+Math.sin(a)*prevR,prevY,-.69+Math.cos(a)*prevR],
+      beam(cupola,[entry+Math.sin(a)*prevR,prevY,-.69+Math.cos(a)*prevR],
         [entry+Math.sin(a)*r,y,-.69+Math.cos(a)*r],.028,'#90a48d');
     }
   }
-  cyl(g,entry,7.81,-.69,.13,.24,.13,brass,12);
-  cyl(g,entry,8.06,-.69,.024,.055,.40,brass,8);
+  cyl(cupola,entry,7.81,-.69,.13,.24,.13,brass,12);
+  cyl(cupola,entry,8.06,-.69,.024,.055,.40,brass,8);
   archedFace(kit,g,entry,.40,.47,1.80,2.24,.17,cream);
   archedFace(kit,g,entry,.44,.656,1.42,2.07,.065,ink);
   libraryDoor(kit,g,entry);
@@ -188,6 +193,14 @@ function addLibrary(kit) {
   box(g,3.05,.84,1.72,.88,1.12,.75,roof);
   box(g,3.05,1.46,1.72,.99,.13,.84,'#315c51');
   box(g,3.05,1.18,2.11,.64,.13,.04,ink);
+  box(g,3.05,1.256,2.142,.70,.042,.121,brass).rotation.x=.17;
+  box(g,3.05,.772,2.105,.698,.486,.044,'#3a6556');
+  // An inset book return with a brass open-book symbol, readable from the
+  // bike lane without a new floating text label or dedicated texture.
+  for(const side of [-1,1]) {
+    box(g,3.05+side*.096,.87,2.137,.184,.183,.025,cream).rotation.z=.17*side;
+    box(g,3.05+side*.096,.734,2.137,.19,.028,.025,brass).rotation.z=.17*side;
+  }
   box(g,5.24,.58,1.67,1.56,.15,.75,'#875946');
   for(const x of [4.61,5.86]) {
     beam(g,[x,.58,1.34],[x,1.41,1.34],.05,ink);
@@ -265,9 +278,9 @@ function addTeaching(kit) {
   const { plot, box, beam, solid, block } = kit;
   const hall = plot('teaching');
   const cream = '#f3dbab', ink = '#294f50';
-  const frame = '#ccab7e', slate = '#477266', glass = '#638f90';
+  const frame = '#ccab7e', slate = '#477266';
   const peach = '#ef9864', mint = '#8bcabc';
-  // A single classroom block. The projecting stairwell contains the front
+  // The projecting stairwell contains the front
   // door, with one piece of coursework displayed on either side of the steps.
   kit.groundBox(hall,0,.12,-.69,14.45,.24,7.02,'#c3aa87');
   kit.groundBox(hall,0,.29,-.74,14.06,.12,6.75,'#e5d0a7');
@@ -278,17 +291,14 @@ function addTeaching(kit) {
     box(hall,0,y,-2.98,13.32,.16,3.14,cream);
     for(const x of [-4.10,4.10]) box(hall,x,y,-.80,5.12,.16,1.34,cream);
   }
-  hipRoof(kit,hall,0,5.35,-2.34,13.85,4.81,1.12,slate);
+  hipRoof(kit,hall,0,7.49,-2.25,13.93,5.21,1.06,slate);
   classrooms(kit,hall);
-  for (const z of [-3.57,-1.56]) {
-    for (const y of [1.82,4.04]) {
-      box(hall,6.56,y,z,.09,1.52,1.38,cream);
-      box(hall,6.62,y,z,.06,1.31,1.13,glass).material=coatedSurface(glass,'glass');
-      box(hall,6.67,y+.15,z,.05,.10,1.13,frame);
-    }
-  }
   stairTower(kit,hall);
-  addClockLantern(kit,hall);
+  lectureGalleries(kit,hall);
+  const clockMount=new THREE.Group();
+  clockMount.position.y=1.97;
+  hall.add(clockMount);
+  addClockLantern(kit,clockMount);
   teachingPortico(kit,hall);
   for (const x of [-1.42,1.42]) box(hall,x,1.78,1.46,.20,2.77,.21,cream);
   box(hall,0,3.21,1.08,3.44,.19,1.57,slate);

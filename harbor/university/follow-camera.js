@@ -56,13 +56,21 @@ export function createFollowCamera(obstacles) {
     // Lift the eye at walls instead of pushing the lens into the avatar.
     // Reopen the boom progressively when a corner clears.
     arm=snap || safe<arm ? safe : MathUtils.damp(arm,safe,6,dt);
-    const elevation=Math.sqrt(Math.max(0,radius*radius-arm*arm));
     const aim=(frame.height-.49*portrait-.60*compact)*(.72+.28*arm/desired);
+    // Tilt up from the pavement to read upper-storey signs. Do not
+    // lower the camera through a wall when its horizontal arm retracts.
+    const lift=MathUtils.smoothstep(look.pitch,.18,.74);
+    const elevation=Math.max(.54-aim,Math.sqrt(Math.max(0,radius*radius-arm*arm))-lift*1.23*arm/desired);
+    const fov=49+lift*18;
     target.set(p.x,p.y+aim,p.z);
     camera.position.set(p.x+arm*dx,p.y+aim+elevation,p.z+arm*dz);
     focus.set(p.x,p.y+(mode==='car' ? .85:1.19),p.z,mode==='walk' ? .72:1.58);
     camera.lookAt(target);
-    if (camera.aspect!==aspect) { camera.aspect=aspect; camera.updateProjectionMatrix(); }
+    if (camera.aspect!==aspect || Math.abs(camera.fov-fov)>.0001) {
+      camera.aspect=aspect;
+      camera.fov=fov;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
     lastMode=mode;
     return camera;

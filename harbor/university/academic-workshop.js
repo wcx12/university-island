@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {coatedSurface} from './building-finishes.js';
+import {brickBox} from './academic-masonry.js';
 
 // The three exhibition panels share one printed sheet and one material.
 // The artwork depicts the methods; it does not plot experimental results.
@@ -100,6 +101,122 @@ function exhibitPrints(shop) {
   mount(4.80,2.38,-.63,2.45,1.81,768,256);
 }
 
+// The low sawtooth hall keeps the street-facing exhibits at eye level. A
+// three-storey lab behind it sits between the roof lights and the two ginkgos.
+function laboratoryWing(kit,plot) {
+  const {box,beam,cyl,block}=kit;
+  // Preserve a planted strip behind the west stair. The forward edge meets
+  // the exhibition hall at z=-4.20 and fixes both the mesh and the footprint.
+  const shop=new THREE.Group(), depthScale=.8;
+  shop.name='Studio · instrumentation labs';
+  shop.scale.z=depthScale;
+  shop.position.z=-4.2*(1-depthScale);
+  plot.add(shop);
+  const pine='#2b504e', sage='#57766e', stone='#d6c9b1', chalk='#ede4cc';
+  const shade='#385457', copper='#c68a51', wood='#bd946d';
+  const b=(...args)=>box(shop,...args);
+  function glass(x,y,z,w,h,d,c) {
+    b(x,y,z,w,h,d,c).material=coatedSurface(c,'glass');
+  }
+  b(.18,.17,-5.93,12.68,.34,3.46,'#ad9f89');
+  block(plot,.18,-4.20-1.73*depthScale,6.34,1.73*depthScale);
+  const levels=[.34,3.55,6.76];
+  // Recess the rear ribbons and their projecting precast concrete lintels.
+  // The east wall wraps the same window line around the lab corner.
+  for(const [floor,y] of levels.entries()) {
+    brickBox(shop,1.8,y+.38,-5.94,9.22,.76,3.14,true);
+    b(1.8,y+2.97,-5.94,9.27,.48,3.18,stone);
+    b(1.8,y+2.77,-7.61,9.47,.105,.54,chalk);
+    b(6.47,y+2.77,-5.91,.49,.105,3.4,chalk);
+    glass(1.87,y+1.74,-7.27,8.56,2.0,.11,floor===1?'#749693':'#668887');
+    b(1.78,y+2.23,-7.37,8.71,.075,.09,pine);
+    for(let j=0;j<9;j++) {
+      const x=-2.47+j*1.065;
+      if(j%4===0) brickBox(shop,x,y+1.73,-7.32,.38,2.05,.40,true);
+      else b(x,y+1.74,-7.39,.068,2.02,.14,pine);
+      if(j<8 && (j+floor)%3===0) b(x+.53,y+2.42,-7.35,1.01,.40,.038,'#b0ada0');
+    }
+    glass(6.21,y+1.73,-5.86,.085,2.02,2.86,'#6e9593');
+    for(let j=0;j<7;j++) {
+      b(6.40,y+1.74,-7.12+j*.42,.38,2.01,.075,j%3?sage:pine).rotation.y=-.36;
+    }
+    b(6.34,y+2.19,-5.92,.16,.067,2.95,pine);
+    brickBox(shop,6.19,y+1.73,-4.54,.48,2.04,.38,true);
+  }
+  // A cutaway at the upper window shows a row of monitors and a camera
+  // calibration target. It shares the exhibit hall's opaque static batches.
+  b(1.72,3.60,-4.4,8.94,6.60,.19,shade);
+  b(1.82,8.42,-6.62,8.66,1.99,.14,'#7f9288');
+  b(1.75,7.65,-4.97,8.65,.12,.76,wood);
+  for(let i=0;i<4;i++) {
+    const x=-1.46+i*2.14;
+    b(x,8.16,-5.00,.12,.98,.11,pine);
+    b(x,8.29,-4.94,1.21,.79,.11,pine);
+    if(i===3) {
+      for(let u=0;u<6;u++) for(let v=0;v<4;v++) {
+        if ((u+v)%2===0) b(x+(u-2.5)*.18,8.29+(v-1.5)*.18,-4.87,.18,.18,.03,chalk);
+      }
+    } else {
+      b(x,8.29,-4.87,1.09,.66,.03,i===1?'#d0ac72':'#76b0a5');
+      for(let line=0;line<3;line++) b(x-.10,8.44-line*.124,-4.848,.76-line*.16,.048,.022,chalk);
+    }
+    b(x,9.32,-5.18,1.68,.12,.23,sage);
+    b(x,9.25,-5.18,1.58,.035,.18,'#ffe1a3');
+    for(const side of [-1,1]) b(x+side*.56,9.45,-5.18,.037,.16,.033,pine);
+  }
+  for(let i=0;i<=8;i++) {
+    const x=-2.53+i*1.07;
+    b(x,8.5,-4.35,.08,2.02,.14,pine);
+    if(i%2===0) b(x,8.52,-4.08,.10,2.05,.45,stone);
+  }
+  for(const y of [7.54,8.95]) b(1.76,y,-4.32,8.66,.08,.17,pine);
+  glass(1.76,9.24,-4.42,8.63,.50,.07,'#719795');
+  for(const y of [9.47,9.25,9.03]) b(1.8,y,-4.00,9.40,.061,.40,wood).rotation.x=.24;
+
+  // The folded flights sit behind the frame of the taller western bay.
+  // The two landings resolve to the floor levels, including on the roof.
+  brickBox(shop,-2.8,5.40,-5.95,.24,10.12,3.14,true);
+  brickBox(shop,-4.43,5.4,-7.35,3.14,10.12,.21,true);
+  for(const [floor,y] of levels.entries()) {
+    for(let flight=0;flight<2;flight++) {
+      const direction=flight?-1:1, z=flight?-6.36:-5.20;
+      const y0=y+flight*1.605, start=-4.43-direction*1.04;
+      for(let n=0;n<8;n++) {
+        const x=start+direction*(n+.5)*.26, top=y0+(n+1)*1.605/8;
+        b(x,top-.051,z,.266,.102,.96,stone);
+        if(n%3===1) b(x,top+.31,z+.43,.05,.62,.05,pine);
+      }
+      const edge=z+.43;
+      beam(shop,[start,y0+.72,edge],[start+2.08*direction,y0+2.325,edge],.042,copper);
+      beam(shop,[start,y0-.026,edge],[start+2.08*direction,y0+1.579,edge],.074,sage);
+      b(start+direction*2.35,y0+1.54,-5.78,.54,.13,2.18,stone);
+    }
+    b(-4.45,y+3.14,-4.42,3.20,.17,.22,sage);
+    b(-6.02,y+3.14,-5.91,.20,.17,3.20,sage);
+    glass(-4.44,y+2.80,-4.49,3.08,.51,.09,floor===1?'#779e9a':'#698f8b');
+  }
+  for(let i=0;i<=4;i++) {
+    b(-6.03+i*.79,5.36,-4.40,.084,10.08,.17,pine);
+    if(i) b(-6.00,5.36,-4.40-i*.77,.17,10.08,.084,pine);
+  }
+  b(-4.43,10.52,-5.95,3.78,.20,3.80,chalk);
+  b(-4.43,10.67,-5.95,3.60,.11,3.63,pine);
+  b(1.83,10.01,-5.95,9.61,.16,3.59,chalk);
+  b(1.83,10.12,-5.95,9.37,.065,3.40,sage);
+  // Twin cooling units and a pipe spine, clearly legible in the map camera.
+  for(const x of [3.29,4.92]) {
+    b(x,10.44,-5.99,1.45,.58,1.43,'#aec0af');
+    cyl(shop,x,10.75,-5.99,.56,.56,.075,pine,12);
+    cyl(shop,x,10.81,-5.99,.13,.13,.07,stone,8);
+    for(let i=0;i<3;i++) b(x,10.80,-5.99,1.06,.045,.071,sage).rotation.y=i*Math.PI/3;
+    for(let i=0;i<3;i++) b(x,10.32+i*.13,-5.26,1.18,.056,.04,sage);
+  }
+  for(const z of [-5.78,-6.19]) {
+    b(-.08,10.24,z,5.32,.13,.15,'#a9b5ae');
+    b(-2.66,10.45,z,.15,.53,.15,'#a9b5ae');
+  }
+}
+
 export function addStudio(kit) {
   const {plot,box,beam,cyl,block}=kit;
   const shop=plot('studio');
@@ -187,4 +304,5 @@ export function addStudio(kit) {
   beam(shop,[mx-.04,2.11,mz-.09],[mx-.13,2.28,mz-.22],.050,shadow);
   block(shop,0,-1.83,7.02,2.42);
   block(shop,0,.63,3.05,.27);
+  laboratoryWing(kit,shop);
 }

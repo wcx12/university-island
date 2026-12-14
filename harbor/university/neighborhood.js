@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addLanternStreet, addFishCurtain, addCarpBanner } from './district-landmarks.js';
+import {studentCenter} from './social-buildings.js';
 import {coatedSurface,restaurantFloor} from './building-finishes.js';
 import {addHillsideExterior} from './hillside-exterior.js';
 import {addHillsideObstacles} from './hillside-obstacles.js';
@@ -294,13 +295,15 @@ function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {
   for (const side of [-1,1]) box(person,side*.22,.42,-.17,.07,.38,.10,dark);
 }
 
-function discussionRoom(kit) {
+export function discussionRoom(kit) {
   const {plot,box,cyl,beam,sign,block}=kit;
   const g=plot('center');
-  const ocher='#c47b4d', ivory='#f1d9a5', chalk='#efdfae', green='#286054';
+  const ivory='#e2d2b6', chalk='#efdfae', green='#285749';
   kit.groundBox(g,0,.11,-1.0,13.70,.22,7.27,'#ccaf87');
-  kit.groundBox(g,-.1,.26,-1.19,12.77,.13,6.64,'#d0a177');
+  kit.groundBox(g,-.1,.26,-1.19,12.77,.13,6.64,'#c6b59a');
   box(g,-.1,2.23,-3.73,12.24,3.85,.30,'#cf9570');
+  for(let j=0;j<6;j++) box(g,-.10,.326,1.79-j*.90,12.72,.004,.019,'#ae9c82').castShadow=false;
+  for(let i=0;i<11;i++) box(g,-5.78+i*1.13,.326,-1.13,.019,.004,6.48,'#ae9c82').castShadow=false;
   // Cut the side wall down to a brick sill, opening a view across the table.
   box(g,-5.95,.78,-1.68,.33,.96,4.12,'#b48260');
   box(g,-5.95,1.27,-1.68,.44,.12,4.20,ivory);
@@ -310,35 +313,8 @@ function discussionRoom(kit) {
   }
   box(g,-5.95,4.17,-1.66,.21,.18,4.34,timber);
   for(const y of [2.70,3.64]) box(g,-5.95,y,-1.68,.077,.093,4.0,'#b0956e');
-  // The rear half of a folded roof leaves the chalkboard and debate visible from above.
-  const leftCanopy=box(g,-2.81,4.57,-3.39,6.92,.26,1.96,'#438776');
-  leftCanopy.rotation.z=-.13;
-  const rightCanopy=box(g,3.09,4.39,-2.51,5.32,.26,3.74,'#639e83');
-  rightCanopy.rotation.z=.105;
-  // The glazed roof monitor brings daylight to the bookshelves. Its dark
-  // front rail and timber spans read from the threshold and from the island map.
-  const monitor=group(g,3.08,4.54,-2.52);
-  monitor.rotation.z=.105;
-  box(monitor,0,.20,-.01,3.92,.42,1.47,'#86aca0');
-  for(const x of [-1.91,-.95,0,.95,1.91]) box(monitor,x,.22,.746,.068,.43,.076,'#546e5c');
-  box(monitor,0,.49,0,4.20,.14,1.77,'#3e7365').rotation.x=-.08;
-  const frontEdge=group(g,3.09,4.39,-.65);
-  frontEdge.rotation.z=.105;
-  box(frontEdge,0,-.16,0,5.42,.18,.16,timber);
-  for(const x of [-1.91,-.63,.67,1.93]) {
-    box(frontEdge,x,-.22,-1.76,.14,.24,3.78,'#a98057');
-  }
-  const chalkEave=group(g,-2.81,4.57,-2.40);
-  chalkEave.rotation.z=-.13;
-  box(chalkEave,0,-.16,-.01,6.99,.18,.18,'#785942');
-  for(const x of [-2.57,-1.30,0,1.30,2.57]) {
-    box(chalkEave,x,-.22,-.9,.14,.2,1.98,'#af835a');
-  }
-  for(const x of [-3.35,-.62]) lampShade(kit,g,x,-2.71,4.47,.32,.21);
-  for(const [x,h,z] of [[-5.97,4.95,-2.50],[.53,4.12,-.76],[5.67,4.61,-.76]]) {
-    box(g,x,h/2+.15,z,.18,h,.2,timber);
-    beam(g,[x,h-.44,z],[x+.41,h-.03,z],.064,timber);
-  }
+  studentCenter(kit,g);
+  for(const x of [-3.35,-.62]) lampShade(kit,g,x,-2.71,4.06,.32,.21);
   box(g,-2.13,2.48,-3.46,6.59,2.55,.26,timber);
   box(g,-2.13,2.48,-3.30,6.28,2.26,.09,green);
   box(g,-2.13,1.24,-3.22,6.63,.115,.30,ivory);
@@ -363,10 +339,12 @@ function discussionRoom(kit) {
   student(kit,g,-.18,.68,-2.28,'#467b86','#3b3834','#daad81',false);
   student(kit,g,-1.08,-1.47,-.08,'#bd914a','#583f35','#ce997a',false);
   box(g,4.19,1.29,1.04,2.95,1.14,.16,green);
+  box(g,4.19,1.88,1.04,3.04,.07,.24,ivory);
   sign(g,'学习与创新中心',4.19,1.30,1.135,2.73,.65,cream,green);
   for(const x of [2.93,5.45]) box(g,x,.65,.99,.15,.96,.16,timber);
   planter(kit,g,5.85,1.24,.79);
-  block(g,-.13,-2.51,6.05,1.53);
+  block(g,-.10,-4.39,6.10,3.41);
+  block(g,-5.95,-.26,.17,.68);
   block(g,-1.36,-.12,2.20,1.31);
   block(g,4.30,1.06,1.74,.40);
 }

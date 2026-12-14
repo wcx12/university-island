@@ -103,6 +103,29 @@ try {
     assert.ok(await page.locator(':focus:visible:not(body)').count(), 'Exit restores a visible entry control');
   });
 
+  await check('Campus walks have both map guidance and a walk-in view at the named site', async page => {
+    const walks = [
+      ['gate','大学岛 · 校门'],['track','操场'],['residence','学生公寓'],
+      ['science','理学楼'],['books','校园书店'],
+    ];
+    await page.goto(campus + '#follow-campus');
+    for (const [id] of walks) {
+      await page.locator('.stage.driving[data-camera-view=follow]').waitFor();
+      await page.locator('#overview').press('Space');
+      await page.locator('#island-destination').selectOption(id);
+      await page.locator('.stage.driving[data-route-to="'+id+'"]').waitFor();
+      await page.locator('.uni-route-distance').filter({hasText:/\d+ 米/}).waitFor({state:'attached'});
+    }
+    for (const [id,label] of walks) {
+      await page.goto(campus + '#walk-' + id);
+      await page.locator('.stage.driving[data-travel-mode=walk][data-camera-view=follow] .drive-place')
+        .filter({hasText:label}).waitFor();
+      assert.equal(await page.locator('.stage[data-route-to]').count(),0,'Stale guidance at '+id);
+      await page.keyboard.press('Escape');
+      await page.locator('.stage:not(.driving)').waitFor();
+    }
+  });
+
   await check('Studio links remember the ride and enter a controllable follow view', async page => {
     await page.goto(campus + '#protagonist-portrait');
     await page.locator('#hero-dialog[open] canvas').waitFor();

@@ -69,3 +69,16 @@ test('full and close-up links round-trip with all travel modes and retain old po
   assert.equal(heroHash('walk',true),'#protagonist-portrait');
   assert.equal(heroShot('#protagonist-car-extra'),null);
 });
+
+test('tilting up reveals the science roof and centering restores the walking lens',()=>{
+  const view=createFollowCamera([]),subject=player();
+  const camera=view.update(subject,16/9,.016,true,level);
+  const normal=camera.position.clone(), roof=new Vector3(12,11,0);
+  assert.ok(roof.clone().project(camera).y>1);
+  view.update(subject,16/9,.016,true,{yaw:0,pitch:.8});
+  assert.ok(camera.position.y>.5 && roof.project(camera).y<.92);
+  assert.ok(new Vector3().project(camera).y>-.93);
+  view.update(subject,16/9,.016,true,level);
+  assert.equal(camera.fov,49);
+  assert.ok(camera.position.distanceTo(normal)<1e-6);
+});

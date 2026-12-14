@@ -1,3 +1,4 @@
+import {campusWalks} from './campus-plots.js';
 import { icon } from '../home.mjs';
 import { portfolioUrl } from '../portfolio.js';
 import { elevenDirectoryCard, elevenDialog } from './eleven-markup.mjs';
@@ -89,6 +90,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
       <select id="island-destination" hidden aria-label="${t('Choose a destination','选择要前往的目的地')}">
         <option value="">${t('Choose a destination','选目的地')}</option>
         <optgroup label="${t('Island stops','岛上地点')}">${stops.map(stop => `<option value="${stop.id}">${stop[lang].name}</option>`).join('')}</optgroup>
+        <optgroup label="${t('Campus walks','校园漫步')}">${campusWalks.map(p=>`<option value="${p.id}">${p[lang]}</option>`).join('')}</optgroup>
         <optgroup label="${t('Meet Eleven','和十一号见面')}">${elevenMeetingPlaces.map(place => `<option value="eleven-${place.id}">${place[lang]}</option>`).join('')}</optgroup>
       </select>
       <div class="map-controls" role="group" aria-label="${t('Map view','地图视角')}">
