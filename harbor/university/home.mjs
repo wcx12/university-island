@@ -114,7 +114,15 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle travel and lake sounds','切换出行与湖畔音效')}" title="${t('Travel and lake sounds','出行与湖畔音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
         <button type="button" id="reset" aria-label="${t('Return home','回到小窝')}" title="${t('Return home','回到小窝')}">${icon('reset')}</button>
       </div>
-      <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button>${eveningPocketButton(t)}<span id="speed">0 km/h</span></div>
+      <div class="drive-hud" hidden><button type="button" id="overview">${icon('map')} ${t('Choose a destination','地图选目的地')} <kbd>M</kbd></button>${eveningPocketButton(t)}<div class="student-menu" hidden>
+        <button type="button" id="student-actions" aria-controls="student-choices" aria-expanded="false" aria-label="${t('Character actions','主角动作')}"><img alt="" src="${base}assets/harbor/thumb-hero.webp${revision}" width="26" height="26" loading="lazy"><span>${t('Actions','动作')}</span></button>
+        <div id="student-choices" role="group" aria-label="${t('Character actions','主角动作')}" hidden>
+          <button type="button" data-motion="run" aria-pressed="false" aria-keyshortcuts="R"><span>${t('Run','跑步')}</span><kbd>R</kbd></button>
+          <button type="button" data-motion="wave" aria-keyshortcuts="H"><span>${t('Wave','挥手打招呼')}</span><kbd>H</kbd></button>
+          <button type="button" data-motion="watch" aria-keyshortcuts="B"><span>${t('Check watch','看表')}</span><kbd>B</kbd></button>
+          <button type="button" data-motion="stretch" aria-keyshortcuts="X"><span>${t('Stretch','伸懒腰')}</span><kbd>X</kbd></button>
+        </div>
+      </div><span id="speed">0 km/h</span></div>
       <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
       <p class="drive-guide"><span class="first-look-tip">${t('Drag to look · C to centre','拖动环顾 · C 回正')}</span><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
@@ -149,9 +157,15 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 ${eveningDialog({lang,base,revision})}
 <dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow">${icon('map')} ${title}</div><button type="button" id="close" aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div id="panel-body"></div></dialog>
 <dialog id="hero-dialog" aria-labelledby="hero-title">
-  <header><div><span class="eyebrow">${t('University Island · Protagonist','大学岛 · 主角')}</span><h2 id="hero-title">${t('Chenxu Wang','王晨旭')}</h2></div><button type="button" data-hero-close aria-label="${t('Return to the island','返回大学岛')}">${icon('close')}</button></header>
-  <div class="hero-stage" data-hero-stage role="group" aria-label="${t('Character view. Drag to rotate. Scroll or pinch to zoom. Arrow keys rotate, plus and minus zoom.','主角模型。拖动旋转，滚轮或双指缩放。也可以用方向键旋转，加减号缩放。')}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + -"><img data-hero-still data-portrait-src="${base}assets/harbor/hero-portrait.webp${revision}" data-src="${base}assets/harbor/hero-preview.webp${revision}" alt="${t('Chenxu, the island protagonist in a short ivory jacket and charcoal trousers','身着象牙白短夹克和石墨色长裤的大学岛主角晨旭')}"></div>
+  <header><div><span class="eyebrow">${t('University Island · Protagonist','大学岛 · 主角')}</span><h2 id="hero-title">${t('Chenxu Wang','王晨旭')}</h2></div>
+    <button type="button" data-hero-art aria-pressed="false" data-art="${t('2D design','2D 设定')}" data-model="${t('Back to model','返回模型')}">${t('2D design','2D 设定')}</button>
+    <button type="button" data-hero-close aria-label="${t('Return to the island','返回大学岛')}">${icon('close')}</button></header>
+  <div class="hero-stage" data-hero-stage role="group" aria-label="${t('Character view. Drag to rotate. Scroll or pinch to zoom. Arrow keys rotate, plus and minus zoom.','主角模型。拖动旋转，滚轮或双指缩放。也可以用方向键旋转，加减号缩放。')}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + -"><img data-hero-still data-portrait-src="${base}assets/harbor/hero-portrait.webp${revision}" data-src="${base}assets/harbor/hero-preview.webp${revision}" alt="${t('Chenxu in a navy and cream varsity jacket, carrying a brown leather satchel','身穿藏蓝米白棒球夹克、斜挎棕色书包的晨旭')}"></div>
+  <img class="hero-sheet" data-hero-sheet data-src="${base}assets/harbor/hero-sheet.png${revision}" hidden alt="${t('Chenxu’s design sheet with a walking pose, back view and portrait.','晨旭的步行姿势、背面和面部设定稿。')}">
   <div class="hero-controls" data-hero-controls>
+    <div class="hero-clips" role="group" aria-label="${t('Try an action','动作预览')}">
+      ${[['idle',t('Stand','站立')],['walk',t('Walk','走路')],['run',t('Run','跑步')],['wave',t('Wave','挥手')],['watch',t('Watch','看表')],['stretch',t('Stretch','伸懒腰')]].map(([name,label])=>`<button type="button" data-clip="${name}" aria-pressed="${name==='walk'}">${label}</button>`).join('')}
+    </div>
     <div class="hero-modes" role="group" aria-label="${t('Travel mode','出行方式')}">${[...travelModes].reverse().map(([id,label,shape])=>`<button type="button" data-hero-mode="${id}" aria-pressed="${id==='walk'}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>${label}</button>`).join('')}</div>
     <div class="hero-orbit"><button type="button" data-hero-play data-play="${t('Play','播放动作')}" data-pause="${t('Pause','暂停动作')}">${t('Play','播放动作')}</button><button type="button" data-hero-turn="-1" aria-label="${t('Rotate left','向左旋转')}">↶</button><button type="button" data-hero-turn="1" aria-label="${t('Rotate right','向右旋转')}">↷</button><button type="button" data-hero-detail data-wide="${t('Full view','全景')}" data-close="${t('Close-up','特写')}">${t('Close-up','特写')}</button><button type="button" data-hero-reset>${t('Reset','复位')}</button></div>
     <a href="#follow-campus" class="hero-walk-link">${t('Try on campus','去岛上体验')} <span aria-hidden="true">↗</span></a>

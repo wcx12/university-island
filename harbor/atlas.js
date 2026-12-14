@@ -1,6 +1,7 @@
 import { portfolioUrl } from './portfolio.js';
 import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
+import {createStudentActions} from './university/student-actions.js';
 import {campusWalks} from './university/campus-plots.js';
 import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
@@ -30,6 +31,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   let meetingLayer;
   let explorer, requestedView = 'landing', activePreset = 'landing';
   let car, renderer, activities, field, bumperRide;
+  const student=campus ? createStudentActions(stage,()=>car,()=>field?.greet(),()=>{
+    clearInput(); activities?.stopMouse();
+  }) : null;
   let observer, eyeView, followView, firstView, firstLook;
   let cameraPreference='third';
   const viewButtons={
@@ -515,6 +519,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (!car || driving === value) return;
     if (value) tripFocus?.enter();
     clearInput(); driving = value;
+    student?.update(driving);
     explorer?.resetInput();
     if (value) selectDistrict('all');
     stage.classList.toggle('driving',value);
@@ -557,6 +562,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     clearInput();
     if (previousMode!==next) { firstLook?.reset(); firstView?.reset(); }
     stage.dataset.travelMode = next;
+    student?.update(driving);
     for (const button of transport.children) {
       button.setAttribute('aria-pressed', String(button.dataset.travelMode === next));
     }
@@ -597,6 +603,10 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   window.addEventListener('keydown',e => {
     if (e.defaultPrevented || panel.open || talking() || activities?.hasModal() || e.target.closest('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (driving && tripFocus && e.key==='Tab') { tripFocus.wrapTab(e); return; }
+    if (driving && student && !e.target.closest('select,textarea,input,[contenteditable="true"]')) {
+      if (e.code==='ShiftLeft' || e.code==='ShiftRight') keys.add(e.code);
+      if (student.key(e)) { e.preventDefault();return; }
+    }
     if (driving && e.key==='Escape') { e.preventDefault(); setDriving(false); return; }
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
     if (!mapOnScreen || (e.target !== document.body && !stage.contains(e.target) && e.target !== $('#drive'))) return;
@@ -984,6 +994,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
           ? eyeView.screenForward : Math.atan2(offset.z,-offset.x);
         for (const k of keys) if (modes[k]) controls[modes[k]] = true;
         for (const k of touchKeys) controls[k] = true;
+        if (student && car.mode==='walk') controls.run=student.running || keys.has('ShiftLeft') || keys.has('ShiftRight');
         if ((cameraPreference==='first' || following) && !atTable) {
           let yaw=Number(keys.has('KeyJ'))-Number(keys.has('KeyL'));
           const pitch=Number(keys.has('KeyI'))-Number(keys.has('KeyK'));
@@ -1053,6 +1064,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         activeCamera=camera;
       }
       if ((eyeView || firstView) && stage.dataset.cameraView!==currentView) stage.dataset.cameraView=currentView;
+      student?.update(driving && !atTable);
       field?.project(activeCamera,w,h);
       if (!paused) world.updateClassChange?.(elapsed,dt,car,reduced.matches);
       if (!reduced.matches) world.animate(elapsed,dt);

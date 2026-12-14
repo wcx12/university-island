@@ -3,9 +3,10 @@ import { renderCampusFrame } from './contact-light.js';
 import { campusReflection } from './campus-reflection.js';
 import { createCar } from '../car.js';
 import { createFrameClock } from '../frame-clock.js';
+import { lookAtPortraitLens } from './hero-head.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createTravelModels } from './travel-models.js';
-import { walkingSpeed, walkingAcceleration } from './walking-pace.js';
+import { walkingSpeed, runningSpeed, walkingAcceleration } from './walking-pace.js';
 import { heroShot, heroHash } from './hero-links.js';
 import { createPixelRatioLimit } from './render-scale.js';
 
@@ -19,7 +20,12 @@ export function createHeroView({getRenderer, onOpen}) {
   const details = dialog.querySelector('[data-hero-detail]');
   const playback = dialog.querySelector('[data-hero-play]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const sheet=dialog.querySelector('[data-hero-sheet]');
+  const art=dialog.querySelector('[data-hero-art]');
+  const clips=controls.querySelector('.hero-clips');
+  let clip='walk', replayAt=0;
   const originalSize = new THREE.Vector2(), renderSize = new THREE.Vector2();
+  const portraitLens=new THREE.Vector3();
   const focus = new THREE.Vector3(), bounds = new THREE.Box3();
   const headCenter = new THREE.Vector3(), headSize = new THREE.Vector3(), portraitAnchor = new THREE.Vector3();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,45);
@@ -49,30 +55,43 @@ export function createHeroView({getRenderer, onOpen}) {
     backdrop.width=backdrop.height=768;
     const brush=backdrop.getContext('2d');
     const light=brush.createRadialGradient(468,305,36,452,352,631);
-    light.addColorStop(0,'#f7edd6');
-    light.addColorStop(.42,'#e0e1ce');
-    light.addColorStop(.84,'#aabcb0');
-    light.addColorStop(1,'#8ba396');
+    light.addColorStop(0,'#fff1dd');
+    light.addColorStop(.50,'#e9e4df');
+    light.addColorStop(.86,'#b1c1ca');
+    light.addColorStop(1,'#9aafbe');
     brush.fillStyle=light; brush.fillRect(0,0,768,768);
     scene.background=new THREE.CanvasTexture(backdrop);
     scene.background.colorSpace=THREE.SRGBColorSpace;
-    scene.add(new THREE.HemisphereLight(0xddeaff,0xc1aa99,1.00));
+    scene.add(new THREE.HemisphereLight(0xe9f3ff,0xe8c8af,1.14));
     const key = new THREE.DirectionalLight(0xffeedb,2.03);
-    key.position.set(4.8,4.2,3.2); key.castShadow = true;
+    key.position.set(4.8,4.2,-3.2); key.castShadow = true;
     Object.assign(key.shadow.camera,{left:-2.8,right:2.8,top:3,bottom:-2.8,near:.1,far:13});
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.mapSize.set(1024,1024); key.shadow.normalBias = .002;
     const rim = new THREE.DirectionalLight(0xffefd8,2.12);
-    rim.position.set(-2.2,3.5,-3.2);
+    rim.position.set(-2.2,3.5,3.2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(140,140),
       new THREE.ShadowMaterial({color:0x3f5146,opacity:.32}));
     floor.rotation.x=-Math.PI/2; floor.position.y=-.001; floor.receiveShadow=true;
-    scene.add(floor,key,rim);
+    // Contact at the feet grounds the figure even when the island
+    // renderer disables shadow maps on smaller devices.
+    const shade=document.createElement('canvas');
+    shade.width=shade.height=128;
+    const ctx=shade.getContext('2d');
+    const fade=ctx.createRadialGradient(64,64,0,64,64,63);
+    fade.addColorStop(0,'rgba(59,42,42,.27)');
+    fade.addColorStop(1,'rgba(59,42,42,0)');
+    ctx.fillStyle=fade;ctx.fillRect(0,0,128,128);
+    const base=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shade),transparent:true,depthWrite:false}));
+    base.rotation.x=-Math.PI/2;
+    base.name='Contact shadow';
+    scene.add(floor,key,rim,base);
     models = createTravelModels();
     scene.add(models.walk,models.bike);
   }
   function resetCamera() {
-    yaw=mode==='car' ? -1.01 : mode==='bike' ? .99 : .42;
+    yaw=mode==='car' ? -1.01 : mode==='bike' ? .99 : -.39;
     pitch=mode==='car' ? .32 : detail ? .035 : .085;
     zoom=1; dirty=true;
   }
@@ -82,7 +101,12 @@ export function createHeroView({getRenderer, onOpen}) {
   }
   function select(next) {
     mode=next;
-    clipTime=0; dirty=true;
+    clipTime=0; replayAt=0; dirty=true;
+    const size=mode==='car'?[3.85,2.28]:mode==='bike'?[3.42,1.18]:[1.72,1.18];
+    scene.getObjectByName('Contact shadow').scale.set(...size,1);
+    clips.hidden=next!=='walk';
+    clip=detail?'idle':'walk';
+    markClip();
     if (next === 'car' && !car) car=createCar(scene,[],()=>true,{parkX:0,parkZ:0},createHeroCockpit);
     models.walk.visible=next==='walk'; models.bike.visible=next==='bike';
     if (car) car.root.visible=next==='car';
@@ -110,6 +134,33 @@ export function createHeroView({getRenderer, onOpen}) {
       button.setAttribute('aria-pressed',String(button.dataset.heroMode===next));
     }
   }
+  function markClip() {
+    for(const button of clips.querySelectorAll('[data-clip]')) {
+      button.setAttribute('aria-pressed',String(button.dataset.clip===clip));
+    }
+  }
+  function showArt(active) {
+    art.setAttribute('aria-pressed',String(active));
+    art.textContent=active?art.dataset.model:art.dataset.art;
+    if(active && !sheet.hasAttribute('src')) sheet.src=sheet.dataset.src;
+    sheet.hidden=!active;
+    stage.hidden=active;
+    controls.hidden=active || !renderer;
+    dirty=true;
+    clock.reset();
+  }
+  art.onclick=()=>showArt(sheet.hidden);
+  clips.addEventListener('click',event=>{
+    const next=event.target.closest('button[data-clip]')?.dataset.clip;
+    if (!next || !models) return;
+    clip=next; markClip(); clipTime=replayAt=0;
+    if (detail && next!=='idle') {
+      setShot(false); resetCamera();
+      history.replaceState(history.state,'',heroHash(mode,false));
+    }
+    models.reset('walk');
+    setPlaying(true);
+  });
   function advanceClip(dt) {
     clipTime+=dt;
     if (mode==='car') {
@@ -118,15 +169,21 @@ export function createHeroView({getRenderer, onOpen}) {
       return;
     }
     // Accelerate only once. Looping the brake animation broke the stride.
-    const pace=mode==='walk' ? walkingSpeed : 3.1;
-    const accel=mode==='walk' ? walkingAcceleration : 3.8;
+    if (mode==='walk' && !['walk','run','idle'].includes(clip) && clipTime>=replayAt) {
+      if (!models.activeGesture) {
+        models.gesture(clip);
+        replayAt=clipTime+({wave:2.6,watch:3.15,stretch:3.8})[clip];
+      }
+    }
+    const pace=mode==='bike'?3.1:clip==='run'?runningSpeed:clip==='walk'?walkingSpeed:0;
+    const accel=mode==='walk' ? walkingAcceleration*(clip==='run'?1.65:1) : 3.8;
     const speed=Math.min(pace,clipTime*accel);
     models.animate(mode,dt,speed,0,0,{dx:speed*dt,dz:0,yaw:0,pedaling:true});
   }
   function render(time) {
     if (!renderer) return;
     const width=stage.clientWidth, height=stage.clientHeight;
-    if (!width || !height) return;
+    if (!width || !height || !sheet.hidden) return;
     renderer.getSize(renderSize);
     // This compact portrait can afford its own sampling density even when a
     // large island view had to reduce its resolution on the same device.
@@ -139,12 +196,18 @@ export function createHeroView({getRenderer, onOpen}) {
     dirty=false;
     if (playing && dt>0) advanceClip(dt);
     const aspect=width/height;
-    const length=mode==='walk' ? 1.16 : mode==='bike' ? 2.69 : 3.15;
-    const breadth=mode==='walk' ? .83 : mode==='bike' ? .79 : 1.52;
+    const length=mode==='walk' ? (clip==='run'?1.85:1.16) : mode==='bike' ? 2.69 : 3.15;
+    const breadth=mode==='walk' ? (clip==='wave'||clip==='stretch'?1.84:1.06) : mode==='bike' ? .79 : 1.52;
     const side=Math.abs(Math.sin(yaw)), front=Math.abs(Math.cos(yaw));
     const projectedHeight=fullHeight*Math.cos(pitch)+(front*length+side*breadth)*Math.abs(Math.sin(pitch));
     let span=Math.max(projectedHeight*1.13,(side*length+front*breadth)*1.10/aspect);
     let target=focus;
+    if (mode==='walk' && (clip==='stretch' || clip==='wave')) {
+      target=headCenter.copy(focus);
+      const headroom=clip==='wave'?.135:.42;
+      target.y+=headroom/2;
+      span+=headroom;
+    }
     if (detail && head) {
       head.localToWorld(headCenter.copy(portraitAnchor));
       span=Math.max(headSize.y*2.19,headSize.z*1.82/aspect);
@@ -156,6 +219,9 @@ export function createHeroView({getRenderer, onOpen}) {
     camera.position.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch))
       .multiplyScalar(6).add(target);
     camera.lookAt(target);
+    if(head && mode==='walk' && clip==='idle' && !models.activeGesture) {
+      lookAtPortraitLens(head,head.worldToLocal(portraitLens.copy(camera.position)),clipTime);
+    }
     renderCampusFrame(renderer,scene,camera,detail ? .045 : .12);
   }
   function staticView() {
@@ -170,6 +236,7 @@ export function createHeroView({getRenderer, onOpen}) {
     renderer=null; owner=null; pointers.clear(); clock.reset();
   }
   function open(portrait=false, travel='walk') {
+    showArt(false);
     setShot(portrait);
     if (dialog.open) {
       if (!renderer) staticView();

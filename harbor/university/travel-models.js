@@ -3,6 +3,7 @@ import { createHeroRig } from './hero-rig.js';
 import { poseHeroHead } from './hero-head.js';
 import { createHeroBicycle } from './hero-bike.js';
 import { createHeroGait } from './hero-gait.js';
+import { createGestureTrack } from './hero-gestures.js';
 import { createStepTerrain } from './step-terrain.js';
 import { createHeroDetail } from './hero-detail.js';
 import { createBedRest } from './bed-rest.js';
@@ -21,6 +22,13 @@ export function createTravelModels() {
   Object.defineProperty(walk,'swingFoot',{get:()=>gait.swingFoot});
   const bedRest=createBedRest(walker,scale);
   const terrain=createStepTerrain(walker.legs);
+  const gestures=createGestureTrack();
+  let touch=0, goal=null, previousSpeed=0, braking=0;
+  function contact(point) {
+    if (!point) return null;
+    const height=point.height===undefined ? undefined : point.height/scale;
+    return {distance:point.distance/scale,height,side:(point.side??0)/scale,kind:point.kind};
+  }
   let elapsed=0, crank=1.12, roll=0, steerAngle=0, effort=0, cadence=0, held=1, rest=1;
   let plantedSide=1;
   let neckYaw=0, lookAhead=0;
@@ -55,7 +63,13 @@ export function createTravelModels() {
       const glance=clamp(walk.rotation.y,-1.37,1.37);
       neckYaw+=clamp(glance-neckYaw,-3.8*dt,3.8*dt);
       lookAhead=damp(lookAhead,steer,12,dt);
-      walker.poseWalk(step,lookAhead,reach,elapsed,terrain.floor,-neckYaw*.71);
+      // An interruption releases the hand without snapping it back to the hip.
+      if (motion?.reach || reach>0) {
+        goal=contact(motion?.reach);
+        touch=reach;
+      } else touch=Math.max(0,touch-5.9*dt);
+      const clip=gestures.step(dt,Boolean(motion?.reach || touch || distance>dt*.06 || Math.abs(turn)>dt*.15),reduced?.matches);
+      walker.poseWalk(step,lookAhead,touch,elapsed,terrain.floor,-neckYaw*.71,clip,goal);
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);
       if (Math.abs(speed)>.11) held=0;
@@ -76,26 +90,33 @@ export function createTravelModels() {
       crank=(crank-cadence*dt)%(2*Math.PI);
       cycle.front.rotation.z=cycle.rear.rotation.z=roll;
       cycle.fork.rotation.y=steerAngle*.24;
+      cycle.brake?.(speed,dt);
       cycle.frame.rotation.x=.045*rest*plantedSide+(reduced?.matches?0:.052*steerAngle*moving);
       cycle.cranks.rotation.z=crank;
-      rider.poseBike(cycle,steerAngle,effort,elapsed,rest,plantedSide);
+      const brake=dt>0 ? clamp((Math.abs(previousSpeed)-Math.abs(speed))/(8*dt),0,1) : 0;
+      braking=damp(braking,brake,9,dt);
+      previousSpeed=speed;
+      rider.poseBike(cycle,steerAngle,effort,elapsed,rest,plantedSide,braking);
     }
   }
   function reset(mode,motion) {
+    gestures.reset(); touch=0; goal=null;
     if (mode==='walk') {walk.rotation.y=neckYaw=lookAhead=0;gait.reset();terrain.reset();}
     if (mode==='bike') {
-      held=1; rest=1; effort=cadence=steerAngle=0;
+      held=1; rest=1; effort=cadence=steerAngle=braking=previousSpeed=0;
       plantedSide=Math.sin(crank)>=0 ? 1 : -1;
     }
     animate(mode,0,0,0,0,motion);
   }
-  function sit(height,dt,floorOffset) {
+  function sit(height,dt,floorOffset,seatTime,point,amount) {
+    gestures.reset();
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
-    walker.poseSeated(height/scale,elapsed,floorOffset,scale);
+    walker.poseSeated(height/scale,elapsed,floorOffset,scale,1,seatTime,contact(point),amount);
   }
   function recline(height,dt) {
+    gestures.reset();
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
@@ -120,6 +141,7 @@ export function createTravelModels() {
     }
   }
   function lieDown(height,dt,asleep) {
+    gestures.reset();
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     walker.poseSeated(height/scale,elapsed,null,scale,0);
@@ -130,6 +152,7 @@ export function createTravelModels() {
   const rigs = {walk:walker, bike:rider};
   const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
   return {walk,bike,animate,reset,sit,recline,lieDown,
+    gesture:gestures.play, get activeGesture(){return gestures.active;},
     updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],
     getEyePosition:(mode,out)=>rigs[mode].getEyePosition(out),

@@ -40,7 +40,7 @@ function installCanvas() {
 function assertChairFits(traveler, home) {
   const rig = traveler.root.getObjectByName('Campus traveller / walk');
   rig.updateWorldMatrix(true,true);
-  const jacket = rig.getObjectByName('Sand stand-collar blouson');
+  const jacket = rig.getObjectByName('Varsity jacket');
   const hem = jacket.children.filter(mesh=>mesh.userData.seatedHem);
   assert.ok(hem.length && hem.every(mesh=>mesh.morphTargetInfluences[0]===1),'jacket hem follows raised thighs');
   assert.ok(new Box3().setFromObject(jacket,true).min.x > home.x+hillsideHome.chair.x-.51, 'jacket clears the chair back');

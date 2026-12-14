@@ -103,7 +103,7 @@ export function createFieldActivities(ctx) {
     if (typeof value!=='string' || !value) return;
     message=value; messageUntil=performance.now()+3600;
   }
-  function trigger(site, choiceId) {
+  function trigger(site, choiceId, hitPoint) {
     if (!active || !site) return false;
     if (activities.trip) stopover={trip:activities.trip,x:site.x,z:site.z};
     if (traveler.mode!=='walk') {
@@ -119,9 +119,15 @@ export function createFieldActivities(ctx) {
     const action = choiceId==null ? site.act : choice?.act;
     if (!action) return false;
     clearInput(); activities.stopMouse(); traveler.stop();
-    if (choice?.mesh) choice.mesh.getWorldPosition(actionPoint);
-    else actionPoint.set(site.pinX??site.x,0,site.pinZ??site.z);
-    traveler.reachToward?.(actionPoint.x,actionPoint.z);
+    // Aim directly at a picked surface. A floating pin is a label, often
+    // metres above the counter or tabletop, so never use its Y as a target.
+    if (hitPoint) actionPoint.copy(hitPoint);
+    else if (choice?.mesh) choice.mesh.getWorldPosition(actionPoint);
+    else if (site.mesh?.isMesh) site.mesh.getWorldPosition(actionPoint);
+    else actionPoint.set(site.pinX??site.x,traveler.root.position.y+1.1,site.pinZ??site.z);
+    const wave=site.id==='wolf-evening-hello' && (!ctx.world?.companion?.greeting || choiceId==='wolf-evening-goodbye');
+    if (wave) traveler.gesture?.('wave');
+    else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y);
     message='';
     announce(action());
     if (ctx.evening?.get().active) {
@@ -131,11 +137,11 @@ export function createFieldActivities(ctx) {
     refresh();
     return true;
   }
-  function press(id, choiceId) {
+  function press(id, choiceId, hitPoint) {
     if (!active || stage.ownerDocument.querySelector('dialog[open]')) return false;
     readSites();
     const site = id ? sites.find(s=>s.id===id && distance(s)<=localLimit) : nearby;
-    return trigger(site,choiceId);
+    return trigger(site,choiceId,hitPoint);
   }
   function refresh() {
     readSites();
@@ -265,7 +271,7 @@ export function createFieldActivities(ctx) {
     ray.setFromCamera(cursor,getCamera());
     const hit=ray.intersectObjects([...targets.keys()],true)[0];
     for (let obj=hit?.object; obj; obj=obj.parent) {
-      if (targets.has(obj)) { press(site.id,targets.get(obj)); return; }
+      if (targets.has(obj)) { press(site.id,targets.get(obj),hit.point); return; }
     }
   }
   mount.addEventListener('pointerdown',onDown);
@@ -280,6 +286,14 @@ export function createFieldActivities(ctx) {
     visitHillsideRoom:house.visitHillsideRoom,
     restoreHomeCheckpoint:house.restoreHomeCheckpoint,
     station(id) { return systems.flatMap(system=>system.interactions()).find(site=>site.id===id); },
+    greet() {
+      if (!active || ctx.world?.companion?.greeting) return;
+      readSites();
+      const hello=sites.find(s=>s.id==='wolf-evening-hello' && inReach(s));
+      // The wrist is already waving. Keep the encounter's story, replies
+      // and follow-up choices, without cancelling that pose to reach again.
+      if (hello) { hello.act(); chosenStation=hello.id; refresh(); }
+    },
     chooseStation(id) { chosenStation=id; },
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
     homeArchive:systems.find(s=>s.archiveSpot).archiveSpot,

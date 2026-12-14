@@ -4,7 +4,7 @@ import { Group, Vector3 } from 'three';
 import { createTravelModels } from './travel-models.js';
 import { createHeroCockpit } from './hero-cockpit.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
-import { createHeroHead, getHeroEyePosition, heroLook, poseHeroHead } from './hero-head.js';
+import { lookAtPortraitLens, createHeroHead, getHeroEyePosition, heroLook, poseHeroHead, setHeroSmile } from './hero-head.js';
 
 function renderedEyeMidpoint(head) {
   const eyes = head.getObjectByName('hero-eyes');
@@ -45,6 +45,32 @@ test('a blink lifts the lower lid and closes the upper lid without moving the ca
     assert.ok(getHeroEyePosition(head,new Vector3()).distanceTo(anchor)<1e-6);
     assert.equal(other.getObjectByName('hero-eyes').morphTargetInfluences[0],0);
   }
+});
+
+test('a greeting lifts both corners and cheeks without moving the eyes or another rider', () => {
+  const head=createHeroHead(), rider=createHeroHead();
+  const anchor=renderedEyeMidpoint(head);
+  setHeroSmile(head,1);
+  poseHeroHead(head,.62,2);
+  for(const name of ['hero-face','hero-lids-and-ears']) {
+    const mesh=head.getObjectByName(name);
+    const {position}=mesh.geometry.attributes;
+    const point=new Vector3(), lifted=new Set();
+    for(let i=0;i<position.count;i++) {
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+      mesh.getVertexPosition(i,point);
+      if(x>.11 && Math.abs(z)>.044 && Math.abs(z)<.062 && Math.abs(y-.083)<.006) {
+        assert.ok(point.y>y+.004);
+        lifted.add(Math.sign(z));
+      }
+      if(y>.275) assert.equal(point.y,y);
+    }
+    assert.equal(lifted.size,2);
+    assert.equal(rider.getObjectByName(name).morphTargetInfluences[1],0);
+  }
+  assert.ok(renderedEyeMidpoint(head).distanceTo(anchor)<1e-6);
+  setHeroSmile(head,0);
+  assert.deepEqual(head.getObjectByName('hero-lids-and-ears').morphTargetInfluences,[.62,0]);
 });
 
 test('resting gaze leads the head into two opposite glances, then returns forward', () => {
@@ -96,4 +122,19 @@ test('the driving camera looks out from the driver and restores the head after t
   }), /interrupted draw/);
   assert.equal(car.firstPersonHead.visible,true);
   assert.ok(Number.isFinite(camera.projectionMatrix.determinant()));
+});
+
+test('the orbiting studio lens only draws a glance in front of the face',()=>{
+  const head=createHeroHead();
+  const original=renderedEyeMidpoint(head);
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''};
+  head.getObjectByName('hero-eyes').material.onBeforeCompile(shader);
+  const gaze=shader.uniforms.heroGaze.value;
+  lookAtPortraitLens(head,new Vector3(5,.2,2),0);
+  assert.ok(gaze.x>.003);
+  lookAtPortraitLens(head,new Vector3(4,1,-2),0);
+  assert.ok(gaze.x<-.003 && gaze.y>0);
+  lookAtPortraitLens(head,new Vector3(-4,0,-2),0);
+  assert.equal(gaze.length(),0);
+  assert.ok(original.distanceTo(renderedEyeMidpoint(head))<1e-6);
 });

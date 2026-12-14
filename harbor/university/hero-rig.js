@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createHeroHead, getHeroEyePosition, heroLook, poseHeroHead } from './hero-head.js';
-import { createHeroTorso } from './hero-torso.js';
+import { createHeroTorso, updateHeroSatchel } from './hero-torso.js';
+import { gestureArms, gestureBody } from './hero-gestures.js';
 import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach, HERO_HIP_SEAT_DEPTH } from './hero-limbs.js';
 
 const sides = [-1, 1];
@@ -13,8 +14,7 @@ const orientation = new THREE.Quaternion(), inverse = new THREE.Quaternion();
 const boneEuler = new THREE.Euler(0,0,0,'ZXY');
 
 function aimDown(quaternion, vector) {
-  boneEuler.x = -Math.asin(clamp(vector.z,-1,1));
-  boneEuler.z = Math.atan2(vector.x,-vector.y);
+  boneEuler.set(-Math.asin(clamp(vector.z,-1,1)),0,Math.atan2(vector.x,-vector.y),'ZXY');
   quaternion.setFromEuler(boneEuler);
 }
 
@@ -74,6 +74,7 @@ export function createHeroRig(mode = 'walk') {
   const hem=jacket.children.filter(mesh=>mesh.userData.seatedHem);
   function fitJacket(seated) {
     for (const mesh of hem) mesh.morphTargetInfluences[0]=seated;
+    for (const leg of legs) leg.fitSeat?.(0);
   }
   chest.add(jacket,head);
   head.position.set(.012,.694,0);
@@ -109,22 +110,67 @@ export function createHeroRig(mode = 'walk') {
     solveLimb(shoulder,forearm,hand,target,pole.set(-.36,-1,sides[index]*elbowOut),orientation);
   }
 
-  function poseWalk(gait, steering, reach, elapsed, floor=[0,0], lookAcross=0) {
+  function reachWithHand(index,amount,goal) {
+    const {shoulder,forearm,hand}=arms[index];
+    const bones=[shoulder,forearm,hand];
+    for(let k=0;k<3;k++) reachStart[k].copy(bones[k].quaternion);
+    const tap=goal?.kind==='tap';
+    if (goal?.height!=null && !tap) {
+      // Convert the contact from the travel frame to the moving rib cage.
+      // Reach with the pointing fingertip, not the wrist joint. For objects
+      // too far away the solver limits extension but preserves direction.
+      inverse.copy(root.quaternion).invert();
+      target.set(goal.distance,goal.height,goal.side).sub(root.position).applyQuaternion(inverse)
+        .sub(chest.position).applyQuaternion(inverse.copy(chest.quaternion).invert());
+      target.x=Math.max(.23,target.x);
+      direction.subVectors(target,shoulder.position);
+      const pitch=Math.atan2(direction.y,Math.hypot(direction.x,direction.z));
+      const yaw=Math.atan2(-direction.z,direction.x);
+      orientation.setFromEuler(boneEuler.set(0,yaw,Math.PI*.5+pitch,'YXZ'));
+      target.sub(offset.set(.036,-.118,-sides[index]*.001).multiply(hand.scale).applyQuaternion(orientation));
+    } else {
+      target.set(.442,.351,sides[index]*.26);
+      orientation.setFromAxisAngle(zAxis,1.05);
+      if(tap) {
+        // Rotate about the court's palm reference, keeping the contact
+        // point in place while presenting an open, upright hand.
+        target.add(offset.set(.005,-.073,.014).multiply(hand.scale).applyQuaternion(orientation));
+        orientation.setFromAxisAngle(zAxis,-.43)
+          .multiply(solePitch.setFromAxisAngle(yAxis,-sides[index]*Math.PI*.5))
+          .multiply(solePitch.setFromAxisAngle(zAxis,Math.PI));
+        target.sub(offset.set(.005,-.073,.014).multiply(hand.scale).applyQuaternion(orientation));
+      }
+    }
+    pole.set(-.34,-1,.55*sides[index]);
+    solveLimb(shoulder,forearm,hand,target,pole,orientation);
+    for(let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-amount);
+    const weights=hand.morphTargetInfluences;
+    for (let i=0;i<weights.length;i++) weights[i]*=1-amount;
+    if (tap) weights[1]+=amount;
+    else if (goal?.height!=null) weights[2]+=amount;
+    else weights[0]+=.33*amount;
+  }
+
+  function poseWalk(gait, steering, reach, elapsed, floor=[0,0], lookAcross=0, clip=null, goal=null) {
     fitJacket(0);
-    const {feet,load,activity,forward,lateral,turn,drive}=gait;
+    const {feet,load,activity,forward,lateral,turn,drive,run=0,flight=0}=gait;
     const quiet = reduced?.matches;
+    updateHeroSatchel(jacket,'walk',quiet?0:gait.wristSwing,quiet?0:activity*(1.8*load*load-.8));
     const motion = quiet ? .22 : 1;
     const rest = 1-activity;
     const idle=quiet ? 0 : rest*rest*(1-reach);
     const breath=quiet ? 0 : Math.sin(elapsed*1.83+.17*Math.sin(elapsed*.61))*(1-.72*activity);
-    const settle=idle*Math.sin(elapsed*.77+.40*Math.sin(elapsed*.46));
+    const settle=idle*Math.sin(elapsed*.68+.45*Math.sin(elapsed*.46));
     const counter=clamp((feet[1].x-feet[0].x)/.63,-1,1);
     const glance=idle*followGaze(elapsed);
     const pocketPose=THREE.MathUtils.smoothstep(gait.pocket,0,1)*(1-reach);
-    const lean=motion*(.034*drive+.032*forward*activity);
+    const lean=motion*(.048*drive+.033*forward*activity+.159*run);
+    const low=reach*(1-THREE.MathUtils.smoothstep(goal?.height??1.32,.26,1.26));
+    const high=reach*THREE.MathUtils.smoothstep(goal?.height??1.32,1.4,2.05);
     // Lower the swing hip and rotate the pelvis toward the incoming heel.
     // The shoulders counter-rotate; the planted soles remain world-aligned.
-    root.rotation.set(-.040*load*motion,.070*counter*motion,-.017*forward*activity*motion,'YXZ');
+    root.rotation.set(-.040*load*motion-.023*settle,(.070+.027*run)*counter*motion,
+      -.017*forward*activity*motion,'YXZ');
     pelvisInverse.copy(root.quaternion).invert();
     // The traveller drives the pelvis forward. Grounded feet receive that
     // translation in the opposite direction, so their midpoint must not drive
@@ -134,10 +180,10 @@ export function createHeroRig(mode = 'walk') {
     const midZ=clamp((feet[0].z+feet[1].z)*(.08+.40*rest),-.23,.23);
     const ground=gait.supportFloor??THREE.MathUtils.lerp(floor[0],floor[1],.5+.45*load);
     // The hips rise over the supporting foot and lower as the legs split.
-    const transferDepth=.036*(.75*counter*counter+.25*(1-load*load));
-    root.position.set(.006*rest+.024*reach+.018*forward*activity+midX,
-      ground+heroLegReach+.093+activity*(.003-transferDepth)-.050*reach,
-      midZ+load*.026*motion+.010*rest+.012*lateral*activity+.016*settle);
+    const transferDepth=.036*(.75*counter*counter+.25*(1-load*load))*(1-.9*run);
+    root.position.set(.006*rest+.024*reach-.105*low+.018*forward*activity+midX,
+      ground+heroLegReach+.093+activity*(.003-transferDepth)-.030*reach-.31*low-.057*run+.056*flight,
+      midZ+load*.026*motion+.010*rest+.012*lateral*activity+.026*settle);
     for (let i=0;i<2;i++) {
       const foot=feet[i], pitch=foot.pitch;
       const c=Math.cos(pitch), s=Math.sin(pitch), pivot=pitch>0 ? -.11 : .185;
@@ -154,15 +200,16 @@ export function createHeroRig(mode = 'walk') {
     }
     // Share a turn between the shoulders and neck. On a side step the feet
     // face the direction of travel while the upper body looks across it.
-    chest.position.set(.0017*breath,.004*breath,0);
-    chest.rotation.set(.049*load*motion+.012*rest+.018*lateral-.016*settle-.023*turn*motion,
-      (-.062*counter-.071*gait.armSwing)*motion+.035*pocketPose+.085*reach
+    chest.position.set(.0017*breath,.005*breath+.008*high,0);
+    chest.rotation.set(.049*load*motion+.012*rest+.018*lateral-.009*settle-.056*turn*motion,
+      (-.062*counter-(.082+.07*run)*gait.armSwing)*motion+.035*pocketPose+.085*reach
         +.041*turn+.025*glance+.21*lookAcross*(1-reach),
-      .010*rest-lean-.185*reach+.005*breath);
+      .010*rest-lean-.164*reach-.59*low+.225*high+.005*breath);
     head.rotation.set(-.035*load*motion-.017*rest+.010*settle+.013*turn*motion,
       -chest.rotation.y-root.rotation.y+.15*turn+.073*steering+.17*glance+lookAcross,
-      -.08*reach+.84*lean+.010*forward*activity+.007*rest-.006*breath+.038*glance);
+      -.10*reach-.16*low+.41*high+.84*lean+.010*forward*activity+.007*rest-.006*breath+.038*glance);
     poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
+    gestureBody(clip,chest,head,quiet);
 
     for (let i=0;i<2;i++) {
       const side = sides[i], foot = feet[i], ankle = ankles[i];
@@ -171,63 +218,69 @@ export function createHeroRig(mode = 'walk') {
       // follows. A small bend remains even at the back of a long stride.
       const swing=side*gait.armSwing, elbow=side*gait.elbowSwing, wrist=side*gait.wristSwing;
       const {shoulder,forearm,hand} = arms[i];
-      shoulder.rotation.set(-side*(.094+.022*activity+.085*Math.abs(lateral)*activity)
+      const carryBag=side>0 ? .114*THREE.MathUtils.smoothstep(swing,.05,.86) : 0;
+      shoulder.rotation.set(-side*(.104+.027*activity+.085*Math.abs(lateral)*activity+carryBag+.073*run)
           +.018*lateral*load+.016*settle,
-        -side*.033+.038*lateral*activity-.032*side*swing,
-        -.081-.047*activity-.302*swing-.046*drive*motion-.012*breath);
-      forearm.rotation.set(0,side*(.064+.035*elbow),.213+.088*activity-.134*elbow
+        -side*.033+.038*lateral*activity-.032*side*swing+.034*turn,
+        -.093-.054*activity-(.311+.423*run)*swing-.047*run-.046*drive*motion-.017*breath);
+      forearm.rotation.set(.035*side*run,side*(.064+.035*elbow+.14*run),
+        .213+.105*activity+1.146*run-(.143+.083*run)*elbow
         +.048*Math.abs(lateral)*activity+.013*breath);
       hand.rotation.set(-side*.023,side*.034*wrist,-.055-.082*wrist+.041*elbow);
       const pocket = side===-1 ? pocketPose : 0;
       const handCurl=.28+.16*activity+.093*wrist+.14*pocket;
-      hand.morphTargetInfluences[0]=side===1 ? handCurl*(1-reach) : handCurl;
-      if ((reach>0 && side===1) || pocket>.001) {
+      const weights=hand.morphTargetInfluences;
+      weights[0]=handCurl*(1-run);
+      weights[1]=weights[2]=0;
+      weights[3]=.72*run;
+      if (pocket>.001) {
         const bones = [shoulder,forearm,hand];
         for (let k=0;k<3;k++) reachStart[k].copy(bones[k].quaternion);
-        if (side===1) {
-          target.set(.403,.351,.26);
-          orientation.setFromAxisAngle(zAxis,1.05);
-          pole.set(-.2,-1,.45);
-        } else {
-          // Let the thumb rest by the trouser pocket. Align the wrist with
-          // the forearm instead of sharply folding it back into the waist.
-          target.set(.059,.036,-.228);
-          orientation.setFromEuler(boneEuler.set(-.06,.17,.33,'ZXY'));
-          pole.set(-.84,-1,-.39);
-        }
+        // Keep the off hand next to the pocket, thumb tilted toward the hip.
+        target.set(.078,-.031,-.229);
+        orientation.setFromEuler(boneEuler.set(-.06,.17,.36,'ZXY'));
+        pole.set(-.84,-1,-.39);
         solveLimb(shoulder,forearm,hand,target,pole,orientation);
-        const amount=side===1 ? reach : pocket;
-        for (let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-amount);
+        for (let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-pocket);
       }
     }
+    gestureArms(clip,arms,quiet);
+    if (reach>0) reachWithHand(1,reach,goal);
   }
 
   const contact = new THREE.Vector3(), contactRotation = new THREE.Quaternion();
-  function poseSeated(height,elapsed,floorOffset,scale,hemLift=1) {
+  function poseSeated(height,elapsed,floorOffset,scale,hemLift=1,seatTime=1,goal=null,reach=0) {
     fitJacket(hemLift);
+    updateHeroSatchel(jacket,'sit');
+    gestureBody(null,chest,head);
     const quiet=reduced?.matches, breath=quiet ? 0 : Math.sin(elapsed*1.8);
     const glance=quiet ? 0 : followGaze(elapsed);
+    const settle=quiet ? 0 : 1-THREE.MathUtils.smoothstep(seatTime,0,.48);
     // Align the bottom of the trouser seat with the chair cushion.
     root.rotation.set(0,0,0);
     pelvisInverse.identity();
     root.position.set(0,height+HERO_HIP_SEAT_DEPTH,0);
     chest.position.set(.012,.002*breath,0);
-    chest.rotation.set(.012,-.035,-.094+.005*breath);
-    head.rotation.set(-.010,.047+.093*glance,-.062+.024*glance-.004*breath);
+    chest.rotation.set(.012,-.035,-.094+.005*breath-.16*settle-.20*reach);
+    head.rotation.set(-.010,.047+.093*glance,-.062+.024*glance-.004*breath+.09*settle-.11*reach);
     poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
       const side=sides[i], x=.379+.035*side, z=side*.156;
       const floor=floorOffset ? floorOffset(x*scale,z*scale)/scale : 0;
       placeFoot(i,x,floor+flatSoleHeight,z,0,side*.07);
+      if (hemLift===1) legs[i].fitSeat?.(height);
       // Support the wrists on the thighs. Both hands remain clear of the knees.
-      contact.set(.277+.036*side,root.position.y+.105,side*.145);
+      contact.set(.277+.036*side+.055*settle,root.position.y+.105,side*.145);
       contactRotation.setFromAxisAngle(zAxis,1.12);
       grip(i,contact,contactRotation);
-      arms[i].hand.morphTargetInfluences[0]=.31;
+      const weights=arms[i].hand.morphTargetInfluences;
+      weights.fill(0);
+      weights[0]=.31;
     }
+    if(reach>0) reachWithHand(goal.side<-.05?0:1,reach,goal);
   }
 
-  function poseBike(cycle, turn, effort, elapsed, rest, plantedSide=1) {
+  function poseBike(cycle, turn, effort, elapsed, rest, plantedSide=1, braking=0) {
     fitJacket(1-.64*rest);
     const quiet = reduced?.matches;
     const phase = cycle.cranks.rotation.z;
@@ -236,14 +289,16 @@ export function createHeroRig(mode = 'walk') {
     const glance = quiet ? 0 : rest*followGaze(elapsed);
     const breath = quiet ? 0 : Math.sin(elapsed*2.05)*(.35+.65*rest);
     const sideShift=rest*plantedSide;
+    const inertia=quiet ? 0 : braking;
+    updateHeroSatchel(jacket,'bike',sway,push);
     // Each downstroke shifts weight through the opposite shoulder. The
     // movement fades away as the rider coasts, even with the wheels turning.
     root.position.set(-.249+.182*rest,1.174-.193*rest,sway*.012+.085*sideShift);
-    chest.position.set(.012+.009*effort,.003*breath+.003*push,0);
+    chest.position.set(.012+.009*effort+.009*inertia,.003*breath+.003*push,0);
     chest.rotation.set(-sway*.038-.065*sideShift,-.031*turn-.029*sway,
-      -.350-.047*effort+.185*rest+.009*push);
+      -.350-.047*effort+.185*rest+.009*push-.041*inertia);
     head.rotation.set(sway*.024+.038*sideShift,.22*turn+.025*sway+.125*glance,
-      .272+.026*effort-.158*rest-.004*breath-.008*push+.021*glance);
+      .272+.026*effort-.158*rest-.004*breath-.008*push+.021*glance+.032*inertia);
     poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
       const anchor = cycle.grips[i];
@@ -273,6 +328,7 @@ export function createHeroRig(mode = 'walk') {
 
   function poseDriver(steering = 0, elapsed = 0, speed = 0) {
     fitJacket(1);
+    updateHeroSatchel(jacket,'drive');
     const turn = clamp(steering,-1,1), wheelAngle = turn*.43;
     const reverse=THREE.MathUtils.smoothstep(-speed,0,1.7);
     const cruise=THREE.MathUtils.smoothstep(speed,0,7);

@@ -146,40 +146,75 @@ function frameParts(frame) {
 }
 
 function forkParts(fork) {
-  const grips = [];
+  const grips = [], levers = [];
   const hubX = frontX-forkX, hubY = wheelY-forkY;
   mudguard(fork,hubX,hubY,.66,3.19);
   for (const s of [-1,1]) {
     bend(fork, lightPaint, [[.015,-.047,s*.044],[.095,-.241,s*.057],
       [.161,-.418,s*.066],[hubX,hubY,s*.071]],.025);
     bar(fork, metal, [hubX,hubY,s*.073],[hubX-.354,hubY+.276,s*.044],.007);
-    bend(fork, metal, [[-.006,.235,0],[-.068,.250,s*.100],[-.175,.294,s*.177],
-      [-.268,.317,s*.216]],.018);
+    // The old drop grips were directly below the rider's chin. A city
+    // stem lifts the gently swept bar into reach of both extended wrists.
     const grip = new THREE.Object3D();
-    grip.position.set(.20-forkX,1.23-forkY,s*.266);
+    grip.position.set(.473-forkX,1.462-forkY,s*.266);
     const axis = new THREE.Vector3(-s*.225,s*.044,1).normalize();
     grip.quaternion.setFromUnitVectors(across,axis);
-    const point = (t) => grip.position.clone().addScaledVector(axis, s*t).toArray();
-    bar(fork, leather, point(-.056),point(.052),.026);
-    for (const t of [-.054,-.038,-.020,0,.020,.038,.052]) {
-      bar(fork, t === -.054 || t === .052 ? gunmetal : '#805942',point(t-.002),point(t+.002),.027);
+    const point = t => grip.position.clone().addScaledVector(axis,s*t).toArray();
+    bend(fork,metal,[[.060,.484,0],[.057,.490,s*.090],[.045,.537,s*.154],point(-.068),point(-.045)],.017);
+    bar(fork,leather,point(-.062),point(.066),.026);
+    // Thin turned brass ends, a recessed ridge behind the fingers.
+    for(const t of [-.060,-.050,.054,.064]) {
+      bar(fork,t===-.050 || t===.054 ? '#a77647' : gunmetal,point(t-.002),point(t+.002),.027);
     }
-    const clamp = point(-.068);
-    part(fork, dome, gunmetal,...clamp,.030,.027,.025);
-    bend(fork, metal, [[clamp[0],clamp[1]-.009,clamp[2]],
-      [-.223,.283,s*.209],[-.206,.272,s*.258],[-.213,.274,s*.291]],.009);
-    bend(fork, rubber, [[-.23,.293,s*.195],[-.086,.175,s*.130],[.103,.094,s*.092],
-      [.104,-.059,s*.070],[.082,-.103,s*.052]],.0065);
-    bar(fork, gunmetal,[.066,-.094,s*.051],[.102,-.124,s*.038],.012);
+    bar(fork,cream,point(.066),point(.068),.022);
+    const clamp=point(-.079);
+    bar(fork,gunmetal,point(-.092),point(-.066),.025);
+    const axle=[.070,.532,s*.180];
+    bar(fork,gunmetal,clamp,axle,.016);
+    bar(fork,metal,[axle[0],axle[1]-.021,axle[2]],[axle[0],axle[1]+.021,axle[2]],.010);
+    const lever = new THREE.Group();
+    lever.position.set(...axle);
+    lever.name=s<0?'Left brake lever':'Right brake lever';
+    bend(lever,metal,[[0,0,0],[.018,-.011,s*.034],[.006,-.016,s*.086],[-.010,-.013,s*.125]],.0085);
+    part(lever,dome,metal,-.010,-.013,s*.125,.011,.011,.011);
+    batchStatic(lever);
+    levers.push(lever);
+    bend(fork,rubber,[axle,[.172,.496,s*.120],[.180,.298,s*.067],[.099,.042,s*.068],[.082,-.103,s*.052]],.0052,18);
+    bar(fork,gunmetal,[.066,-.094,s*.051],[.102,-.124,s*.038],.012);
     grips.push(grip);
   }
-  bend(fork, metal, [[.013,-.043,0],[-.027,.155,0],[-.046,.216,0],[-.006,.235,0]],.026);
-  part(fork,dome, '#caa563',-.114,.296,-.135,.036,.029,.036);
+  // Telescoping quill, backed by the rising section of the head tube.
+  bar(fork,gunmetal,[.014,-.068,0],[-.055,.251,0],.031);
+  bar(fork,cream,[-.044,.203,0],[-.046,.213,0],.0316);
+  bend(fork,metal,[[-.051,.231,0],[-.085,.414,0],[-.058,.458,0],[.055,.484,0]],.024);
+  bar(fork,gunmetal,[.060,.484,-.035],[.060,.484,.035],.031);
+  for(const side of [-1,1]) bar(fork,metal,[.048,.498,side*.021],[.046,.516,side*.021],.006);
+  bar(fork,gunmetal,[-.079,.438,0],[-.079,.465,0],.021);
+  bar(fork,metal,[-.079,.459,0],[-.079,.467,0],.010);
+  // Domed brass bell on the left, with its pivot, base and thumb striker.
+  const bell=[.042,.557,-.129];
+  bar(fork,gunmetal,[.048,.513,-.129],bell,.014);
+  bar(fork,gunmetal,[.042,.546,-.129],[.042,.556,-.129],.039);
+  part(fork,dome,'#cb9544',...bell,.040,.028,.040);
+  bar(fork,cream,[.042,.582,-.129],[.042,.587,-.129],.007);
+  bend(fork,gunmetal,[[.042,.539,-.129],[-.004,.547,-.146],[-.019,.548,-.162]],.0048,6);
+  part(fork,dome,rubber,-.022,.548,-.163,.012,.009,.009);
   part(fork,dome, gunmetal,.091,-.022,0,.064,.048,.051);
   part(fork,dome, '#ffe3ab',.145,-.022,0,.018,.041,.043);
   batchStatic(fork);
-  fork.add(...grips);
-  return grips;
+  fork.add(...grips,...levers);
+  let previousSpeed=0, pressure=0;
+  // Natural coasting decelerates at 2.2 m/s². Engage the levers only
+  // under harder braking, then ease them open around their mounting pins.
+  function brake(speed,dt) {
+    const decel=dt>0 ? (previousSpeed-Math.abs(speed))/dt : 0;
+    previousSpeed=Math.abs(speed);
+    const pull=THREE.MathUtils.smoothstep(decel,2.5,8.5);
+    pressure=dt>0 ? THREE.MathUtils.damp(pressure,pull,pull>pressure?22:12,dt) : 0;
+    levers[0].rotation.y=pressure*.215;
+    levers[1].rotation.y=-pressure*.215;
+  }
+  return {grips,brake};
 }
 
 function crankset() {
@@ -212,7 +247,7 @@ function crankset() {
 export function createHeroBicycle() {
   const frame = new THREE.Group(), fork = new THREE.Group();
   frameParts(frame);
-  const grips = forkParts(fork);
+  const {grips,brake} = forkParts(fork);
   const rear = makeWheel(), front = rear.clone();
   const {cranks,pedals} = crankset();
   front.position.set(frontX-forkX,wheelY-forkY,0);
@@ -220,5 +255,5 @@ export function createHeroBicycle() {
   fork.add(front);
   fork.position.set(forkX,forkY,0);
   frame.add(fork,rear,cranks);
-  return {frame,fork,front,rear,cranks,pedals,grips,crankX,crankY};
+  return {frame,fork,front,rear,cranks,pedals,grips,brake,crankX,crankY};
 }

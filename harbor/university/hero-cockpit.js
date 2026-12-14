@@ -123,30 +123,83 @@ export function createHeroCockpit(chassis) {
   }
   // Dash cowl, analogue instruments, vent slots, manual shifter and boot.
   block(felt,.328,.659,0,.216,.118,.932,.030);
-  block(trim,.208,.718,-.223,.072,.128,.348,.021);
+  // Push the instrument binnacle forward, over the sightline to the
+  // steering rim. Read its needle even with both hands at nine and three.
+  const dialBlue=finish(0x1c283e), brass=finish(0xe6af59);
+  const chrome=new THREE.MeshStandardMaterial({color:0xc4cbd0,roughness:.29,metalness:.53});
   const speedNeedle=new THREE.Group();
   speedNeedle.name='Speedometer needle';
-  const firstMark=-2.1, markSpacing=.68;
+  const firstMark=-2.1, markSpacing=.70;
   speedNeedle.rotation.x=firstMark;
-  for (const [z,radius,speedometer] of [[-.268,.050,true],[-.155,.040,false]]) {
-    const ring=piece(cabin,new THREE.CylinderGeometry(radius,radius,.014,24),steel,.170,.726,z);
-    ring.rotation.z=Math.PI/2;
-    const face=piece(cabin,new THREE.CylinderGeometry(radius*.85,radius*.85,.016,24),instrument,.162,.726,z);
-    face.rotation.z=Math.PI/2;
-    for(let tick=0;tick<7;tick++) {
-      const angle=firstMark+tick*markSpacing;
-      const a=.726+Math.cos(angle)*radius*.70, b=z+Math.sin(angle)*radius*.70;
-      block(ivory,.152,a,b,.008,.005,.005);
+  const cowl=block(trim,.267,.753,-.222,.115,.201,.355,.039);
+  cowl.rotation.z=-.13;
+  const disk=(parent,mat,x,y,z,radius,length=.006)=>{
+    const layer=piece(parent,new THREE.CylinderGeometry(radius,radius,length,36),mat,x,y,z);
+    layer.rotation.z=Math.PI/2;
+    return layer;
+  };
+  // The side mirrors sit on the existing rally body. Finish the driver's
+  // side of each pod with a rounded bezel and sky-tinted polished insert.
+  const mirrorGlass=new THREE.MeshStandardMaterial({color:0x9ec6cc,roughness:.12,metalness:.56});
+  for(const side of [-1,1]) {
+    block(paint,.274,.722,side*.649,.151,.090,.117,.021);
+    block(chrome,.277,.727,side*.557,.041,.012,.114,.006);
+    const bezel=new THREE.Group();
+    bezel.position.set(.194,.727,side*.649);
+    bezel.rotation.set(0,-side*.375,-.29);
+    block(trim,.001,0,0,.043,.09,.142,.018,bezel);
+    block(chrome,-.019,0,0,.013,.084,.134,.006,bezel);
+    block(mirrorGlass,-.025,0,0,.007,.075,.125,.004,bezel);
+    cabin.add(bezel);
+  }
+  for(const [z,radius,main] of [[-.235,.067,true],[-.111,.038,false],[-.355,.034,false]]) {
+    const y=main?.788:.757;
+    disk(cabin,felt,.213,y,z,radius,.028);
+    disk(cabin,chrome,.198,y,z,radius*.976);
+    disk(cabin,brass,.195,y,z,radius*.889);
+    disk(cabin,dialBlue,.192,y,z,radius*.84);
+    const count=main?24:8;
+    for(let tick=0;tick<=count;tick++) {
+      const angle=firstMark+tick*markSpacing*6/count;
+      const a=y+Math.cos(angle)*radius*.695,b=z+Math.sin(angle)*radius*.695;
+      const long=tick%(main?4:2)===0;
+      const index=block(tick>=count-2 ? red:ivory,.187,a,b,.004,radius*(long?.18:.083),long?.0032:.0017);
+      index.rotation.x=angle;
     }
-    if (speedometer) {
-      speedNeedle.position.set(.151,.726,z);
-      rod(red,[0,0,0],[0,radius*.62,0],.0027,speedNeedle);
-    } else rod(red,[.151,.726,z],[.151,.726+radius*.30,z-radius*.48],.0027);
+    if(main) {
+      // Four small groups of strokes mark 0, 12, 24 and 36 km/h.
+      const segments=[[0,1,1,0],[.5,.5,0,1],[.5,-.5,0,1],[0,-1,1,0],
+        [-.5,-.5,0,1],[-.5,.5,0,1],[0,0,1,0]];
+      const glyphs=['012345','12','01643','01236','5612','','056432'];
+      for(const kmh of [0,12,24,36]) {
+        const angle=firstMark+kmh*markSpacing/6, number=String(kmh);
+        const cy=y+Math.cos(angle)*radius*.46,cz=z+Math.sin(angle)*radius*.46;
+        for(const [i,digit] of Array.from(number).entries()) {
+          const base=cz+(i-(number.length-1)/2)*.008;
+          for(const k of glyphs[digit]) {
+            const [u,v,dx,dy]=segments[k];
+            block(ivory,.187,cy+v*.005,base+u*.004,.002,.0013+.005*dy,.0013+.004*dx);
+          }
+        }
+      }
+      speedNeedle.position.set(.181,y,z);
+      block(red,0,.019,0,.004,.057,.004,0,speedNeedle);
+      disk(cabin,brass,.178,y,z,.007);
+    } else {
+      rod(ivory,[.183,y,z],[.183,y+radius*.35,z+Math.sign(z+.22)*radius*.43],.0023);
+      disk(cabin,chrome,.180,y,z,.004);
+    }
   }
-  for(const z of [.062,.306]) {
-    block(trim,.211,.675,z,.025,.058,.149,.007);
-    for(const y of [.663,.678,.693]) block(felt,.195,y,z,.011,.005,.125);
+  block(piping,.215,.630,.012,.012,.010,.875,.004);
+  for(const z of [.069,.313]) {
+    block(trim,.211,.675,z,.025,.068,.157,.009);
+    block(instrument,.195,.675,z,.011,.054,.143,.005);
+    for(const y of [.659,.675,.691]) block(leather,.187,y,z,.011,.005,.139);
+    block(steel,.181,.675,z,.009,.011,.026,.002);
   }
+  disk(cabin,trim,.206,.676,.191,.026,.028);
+  disk(cabin,chrome,.190,.676,.191,.024);
+  disk(cabin,red,.186,.676,.191,.018);
   block(trim,-.125,.395,0,.421,.088,.080,.012);
   cushion(felt,-.027,.452,0,.071,.045,.059);
   rod(steel,[-.028,.455,0],[-.067,.566,0],.009);
@@ -189,14 +242,34 @@ export function createHeroCockpit(chassis) {
   web.computeVertexNormals();
   driver.chest.add(new THREE.Mesh(web,webMaterial));
   const rimRadius=.193*driverScale;
-  const rim=piece(wheel,new THREE.TorusGeometry(rimRadius,.0098,8,40),trim,0,0,0);
+  const rim=piece(wheel,new THREE.TorusGeometry(rimRadius,.0105,12,72),felt,0,0,0);
   rim.rotation.y=Math.PI/2;
-  for (const angle of [.22, Math.PI-.22, -Math.PI*.5]) {
-    rod(steel,[0,0,0],[0,Math.sin(angle)*rimRadius*.96,Math.cos(angle)*rimRadius*.96],.0085,wheel);
+  // The small central leather index rotates with the hands, so return to
+  // straight ahead is visible even on the phone's narrow field of view.
+  for(const [angle,arc,mat] of [[-.107,.214,brass],[-.136,.021,ivory],[.115,.021,ivory]]) {
+    const band=piece(wheel,new THREE.TorusGeometry(rimRadius,.0112,10,8,arc),mat,0,0,0);
+    band.rotation.set(angle,Math.PI/2,Math.PI/2);
   }
-  const horn=piece(wheel,sphere,instrument,-.004,0,0);
-  horn.scale.set(.019,.030,.033);
-  piece(wheel,sphere,ivory,-.022,0,0).scale.set(.004,.012,.012);
+  const stitching=piece(wheel,new THREE.TorusGeometry(rimRadius-.0068,.0011,5,64),piping,-.008,0,0);
+  stitching.rotation.y=Math.PI/2;
+  for(const angle of [-.40,Math.PI+.40,-Math.PI*.5]) {
+    const dy=Math.sin(angle), dz=Math.cos(angle);
+    // Drop the outer spokes below the thumbs; the knuckles remain on the
+    // leather and the heel of each palm clears the metal while steering.
+    const spoke=block(chrome,.001,dy*.064,dz*.064,.011,.023,.125,.004,wheel);
+    spoke.rotation.x=-angle;
+    for(const r of [.061,.079,.097]) disk(wheel,felt,-.005,dy*r,dz*r,.0053,.003);
+  }
+  disk(wheel,felt,-.002,0,0,.043,.029);
+  disk(wheel,chrome,-.018,0,0,.035);
+  disk(wheel,dialBlue,-.023,0,0,.031);
+  disk(wheel,brass,-.027,0,0,.021);
+  disk(wheel,instrument,-.031,0,0,.018);
+  // Inlaid number twelve, matching the island car's coachwork.
+  for(const [y,z,h,w] of [[0,-.007,.018,.003],[.007,.005,.003,.010],[0,.005,.003,.010],
+    [-.008,.005,.003,.010],[.004,.009,.007,.003],[-.004,.001,.007,.003]]) {
+    block(ivory,-.035,y,z,.003,h,w,0,wheel);
+  }
   const wheelCenter=driver.root.position.clone().add(new THREE.Vector3(.445,.34,0).multiplyScalar(driverScale));
   rod(trim,[.202,.664,-.235],wheelCenter.toArray(),.023);
 

@@ -78,7 +78,9 @@ export function createElevenPickup({scene,host,traveler,hoop,lang,onPalmTap}) {
     const facing=Math.atan2(wing.x-you.x,wing.z-you.z);
     // Both players face one another. Leave room for the outstretched arms,
     // with a small sidestep so their palms meet on the same side of the ball.
-    const separation=quiet ? .43 : .83;
+    // Reduced motion holds a stationary open palm at the same height,
+    // so neither figure has to step inside the other's standing footprint.
+    const separation=.83;
     partnerSpot.set(you.x+separation*Math.sin(facing)-.08*Math.cos(facing),wing.y,
       you.z+separation*Math.cos(facing)+.08*Math.sin(facing));
     partnerYaw=facing+Math.PI;
@@ -112,7 +114,7 @@ export function createElevenPickup({scene,host,traveler,hoop,lang,onPalmTap}) {
     if (time<approachTime) return;
     time=0; walkSpeed=0;
     if (approaching) {
-      traveler.reachToward?.(actor.position.x,actor.position.z);
+      traveler.reachToward?.(actor.position.x,actor.position.z,undefined,'tap');
       phase='tap';
     } else {
       closing=false; phase='ready';

@@ -129,6 +129,19 @@ try {
   await check('Studio links remember the ride and enter a controllable follow view', async page => {
     await page.goto(campus + '#protagonist-portrait');
     await page.locator('#hero-dialog[open] canvas').waitFor();
+    const art=page.locator('[data-hero-art]');
+    await art.click();
+    await page.locator('[data-hero-sheet]:visible').waitFor();
+    assert.ok(await page.locator('[data-hero-sheet]').evaluate(async img=>{
+      await img.decode();
+      return img.naturalWidth>1000 && img.naturalHeight>700;
+    }));
+    await art.click();
+    for (const id of ['idle','run','wave','watch','stretch','walk']) {
+      const clip=page.locator('[data-clip="'+id+'"]');
+      await clip.click();
+      assert.equal(await clip.getAttribute('aria-pressed'),'true');
+    }
     await page.locator('[data-hero-mode=bike]').click();
     await page.locator('[data-hero-detail]').click();
     assert.equal(new URL(page.url()).hash,'#protagonist-bike-portrait');
@@ -138,6 +151,22 @@ try {
     await page.locator('.stage.driving[data-travel-mode=bike][data-camera-view=follow] #scene canvas').waitFor();
     await page.keyboard.press('3');
     await page.locator('.stage[data-travel-mode=walk]').waitFor();
+    const menu=page.locator('#student-actions');
+    await menu.click();
+    await page.keyboard.press('Escape');
+    await page.locator('.stage.driving #student-actions[aria-expanded=false]').waitFor();
+    await menu.click();
+    await page.locator('[data-motion=wave]').click();
+    await page.locator('.stage[data-gesture=wave]').waitFor();
+    await page.keyboard.press('b');
+    await page.locator('.stage[data-gesture=watch] #student-actions span')
+      .filter({hasText:/[0-9]{2}:[0-9]{2}/}).waitFor({state:'attached'});
+    await page.keyboard.press('x');
+    await page.locator('.stage[data-gesture=stretch]').waitFor();
+    await page.keyboard.press('r');
+    await page.locator('.student-menu.running').waitFor();
+    await page.keyboard.press('r');
+    await page.locator('.student-menu:not(.running)').waitFor();
     await page.locator('#audio[aria-pressed=false]').waitFor();
     await page.keyboard.press('g');
     await page.locator('.stage[data-camera-view=third]').waitFor();

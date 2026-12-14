@@ -157,7 +157,7 @@ function student(index) {
   mesh.scale.setScalar(scale);
   mesh.castShadow=mesh.receiveShadow=true;
   let phase=.27*index;
-  function pose(t,travel,activity,gaze) {
+  function pose(t,travel,activity,gaze,reply) {
     // Solve both knees onto a moving contact patch. The planted portion
     // advances by distance on the path, not by duration of the render frame.
     phase=(phase+travel/(1.12*scale))%1;
@@ -178,6 +178,13 @@ function student(index) {
       shoulder.rotation.z=carry ? .52 : -.14-s*wave*.31;
       shoulder.rotation.x=-s*(carry ? .12 : .071);
       elbow.rotation.set(0,carry?1.14:0,carry?1.25:.26+s*wave*.082,'YZX');
+      // The left hand stays free even for students carrying lecture notes.
+      if (reply && s<0) {
+        shoulder.rotation.x=lerp(shoulder.rotation.x,1.02,reply);
+        shoulder.rotation.z=lerp(shoulder.rotation.z,.74,reply);
+        elbow.rotation.set(reply*(1.61+.34*Math.sin(13*t+index)),.08*reply,
+          lerp(elbow.rotation.z,.68,reply),'XYZ');
+      }
     }
   }
   return {mesh,pose};
@@ -207,6 +214,14 @@ function pair(scene,world,path,index) {
   const {x,z,dx,dz,left,right}=path;
   const friends=[student(index*2),student(index*2+1)];
   const direction=-Math.atan2(dz,dx), heightAt=world.heightAt;
+  let sawWave=false, greeting=-1;
+  function clearPath(player,px,pz) {
+    for (let i=1;i<9;i++) {
+      const x=lerp(px,player.x,i/9),z=lerp(pz,player.z,i/9);
+      if (world.obstacles.some(o=>Math.abs(o.x-x)<o.halfX && Math.abs(o.z-z)<o.halfZ)) return false;
+    }
+    return true;
+  }
   let distance=lerp(left,right,[.84,.53,.22][index]),sign=index===0?-1:1,wait=0,speed=0,space=.41;
   for(const {mesh} of friends) {
     scene.add(mesh);
@@ -230,6 +245,13 @@ function pair(scene,world,path,index) {
     const p=traveler?.root?.position;
     const cx=x+dx*distance,cz=z+dz*distance;
     const gap=p ? Math.hypot(p.x-cx,p.z-cz) : Infinity;
+    const waved=traveler?.activeGesture==='wave' && traveler.mode==='walk';
+    if(waved && !sawWave && gap<5.6 && Math.abs(p.y-heightAt(cx,cz))<1.1 && clearPath(p,cx,cz)) greeting=0;
+    sawWave=waved;
+    if(greeting>=0) {
+      greeting+=dt;
+      if(!p || reduced || greeting>2.13 || gap>7.5) greeting=-1;
+    }
     if(!reduced) {
       const remaining=sign>0?right-distance:distance-left;
       const pace=1.06+.08*Math.sin(time*.77+index);
@@ -237,7 +259,7 @@ function pair(scene,world,path,index) {
         wait-=dt;
         if(wait<=0) sign=-sign;
       } else if(remaining<.01) wait=1.12+index*.45;
-      const target=wait>0?0:Math.min(pace,Math.sqrt(remaining*3.4))*smoothstep(gap,1.32,2.56);
+      const target=wait>0 || greeting>=0?0:Math.min(pace,Math.sqrt(remaining*3.4))*smoothstep(gap,1.32,2.56);
       speed=damp(speed,target,6,dt);
       space=damp(space,lerp(.58,.41,smoothstep(gap,.82,2.3)),4,dt);
     }
@@ -255,10 +277,15 @@ function pair(scene,world,path,index) {
       if (reduced && mesh.userData.settled) continue;
       mesh.userData.settled=reduced;
       const gaze=side*sign*(.083+.47*smoothstep(Math.sin(time*.98+i+index),.42,.86));
-      const aim=direction+(sign<0?Math.PI:0)+(wait>0?side*sign*.79:0);
+      // Stagger the pair by a quarter second. They hold their places,
+      // turn toward the visitor and ease back into the same path afterwards.
+      const since=greeting-i*.24;
+      const response=smoothstep(since,.20,.61)*(1-smoothstep(since,1.28,1.86));
+      const aim=greeting>=0 ? Math.atan2(pz-p.z,p.x-px) :
+        direction+(sign<0?Math.PI:0)+(wait>0?side*sign*.79:0);
       const turn=aim-mesh.rotation.y;
       mesh.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*5));
-      pose(time,travel,reduced?0:Math.min(1,speed),gaze);
+      pose(time,travel,reduced?0:Math.min(1,speed),gaze*(1-response),response);
     }
   };
 }

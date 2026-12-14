@@ -44,18 +44,20 @@ export function createStepTerrain(legs) {
     const center=surface(x,z), cs=Math.cos(yaw), sn=Math.sin(yaw);
     // Check a local plane once. Ordinary ramps and tiny mesh seams can use
     // this plane for the sole instead of tracing every point through scenery.
-    const front=surface(x+.235*cs,z-.235*sn),back=surface(x-.135*cs,z+.135*sn);
+    // A pointed toe can reach farther than a flat shoe while sprinting.
+    // Include its roll around the tread before accepting a flat patch.
+    const front=surface(x+.265*cs,z-.265*sn),back=surface(x-.175*cs,z+.175*sn);
     const right=surface(x+.10*sn,z+.10*cs),left=surface(x-.10*sn,z-.10*cs);
-    const diagonals=[surface(x+.17*cs+.092*sn,z-.17*sn+.092*cs),
-      surface(x+.17*cs-.092*sn,z-.17*sn-.092*cs),
-      surface(x-.105*cs+.075*sn,z+.105*sn+.075*cs),surface(x-.105*cs-.075*sn,z+.105*sn-.075*cs)];
+    const diagonals=[surface(x+.23*cs+.092*sn,z-.23*sn+.092*cs),
+      surface(x+.23*cs-.092*sn,z-.23*sn-.092*cs),
+      surface(x-.148*cs+.075*sn,z+.148*sn+.075*cs),surface(x-.148*cs-.075*sn,z+.148*sn-.075*cs)];
     const highest=Math.max(center,front,back,right,left,...diagonals);
     const lowestGround=Math.min(center,front,back,right,left,...diagonals);
     if(highest-lowestGround<.0005) return center;
-    const rise=(front-back)/.37, cross=(right-left)/.20;
-    const planeError=Math.max(Math.abs(front-center-.235*rise),Math.abs(right-center-.10*cross),
-      Math.abs(diagonals[0]-center-.17*rise-.092*cross),Math.abs(diagonals[1]-center-.17*rise+.092*cross),
-      Math.abs(diagonals[2]-center+.105*rise-.075*cross),Math.abs(diagonals[3]-center+.105*rise+.075*cross));
+    const rise=(front-back)/.44, cross=(right-left)/.20;
+    const planeError=Math.max(Math.abs(front-center-.265*rise),Math.abs(right-center-.10*cross),
+      Math.abs(diagonals[0]-center-.23*rise-.092*cross),Math.abs(diagonals[1]-center-.23*rise+.092*cross),
+      Math.abs(diagonals[2]-center+.148*rise-.075*cross),Math.abs(diagonals[3]-center+.148*rise+.075*cross));
     const planar=planeError<.0007;
     const sp=Math.sin(pitch), cp=Math.cos(pitch);
     const roll=(pitch>0?-.11:.185)*(1-cp)-.095*sp;
@@ -100,12 +102,16 @@ export function createStepTerrain(legs) {
       // Lift before advancing across the riser, then lower onto the actual
       // landing. Leave the planted footprint and the simulated gait untouched.
       const rise=top-low>.045, drop=top-high>.045;
-      const travel=smoothstep(p,rise ? .40 : .03,drop ? .62 : .97),offset=travel-gait.swingTravel;
+      // A running heel has already lifted. Holding its horizontal motion
+      // for the first 40% of the stride would pull the hips back and down.
+      const run=gait.run??0;
+      const travel=smoothstep(p,rise ? .40 : .03,drop ? .62 : .97),offset=(travel-gait.swingTravel)*(1-run);
       f.x+=offset*(end.x-start.x); f.z+=offset*(end.z-start.z);
       nextGround=Math.min(nextGround,high);
       const ground=lerp(low,high,smoothstep(p,0,1));
       const clearance=top-(top-low)*(1-smoothstep(p,0,.46))-(top-high)*smoothstep(p,.52,1);
-      f.y+=Math.max(clearance,tread(f.x,f.z,f.yaw,f.pitch,i))-ground;
+      const lift=Math.max(clearance,tread(f.x,f.z,f.yaw,f.pitch,i))-ground;
+      f.y+=lerp(lift,Math.max(0,lift-.70*f.y),run);
       floor[i]=ground;
     }
     // If the landing moves across a sharp edge during a turn, keep the last
@@ -115,7 +121,10 @@ export function createStepTerrain(legs) {
     for(let i=0;i<2;i++) {
       const foot=feet[i],last=previous[i],bottom=origin+floor[i]+foot.y;
       if(last && probe && dt>0) {
-        const limit=last.bottom+Math.max(-1.55*dt/scale,Math.min(1.75*dt/scale,bottom-last.bottom));
+        // A runner's heel rises before the other leg lands. Clamping that
+        // recovery to walking speed would delay the next strike on level land.
+        const lift=gait.feet[i].y-last.lift;
+        const limit=last.bottom+MathUtils.clamp(bottom-last.bottom,Math.min(-1.55*dt/scale,lift),Math.max(1.75*dt/scale,lift));
         if(limit<bottom-.0001 && tread(foot.x,foot.z,foot.yaw,foot.pitch,i)>limit-origin+.0001) {
           const fromX=tc*last.x-ts*last.z-dx,fromZ=ts*last.x+tc*last.z-dz;
           const fromYaw=last.yaw-turn;
@@ -131,7 +140,7 @@ export function createStepTerrain(legs) {
         }
         foot.y+=limit-bottom;
       }
-      previous[i]={x:foot.x,z:foot.z,yaw:foot.yaw,pitch:foot.pitch,bottom:origin+floor[i]+foot.y};
+      previous[i]={x:foot.x,z:foot.z,yaw:foot.yaw,pitch:foot.pitch,lift:gait.feet[i].y,bottom:origin+floor[i]+foot.y};
     }
     // Shift weight down before the reaching leg meets a lower tread. When
     // ascending, the low leg can push until the trailing foot clears the edge.

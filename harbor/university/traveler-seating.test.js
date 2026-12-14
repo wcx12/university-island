@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Box3, Scene, Vector3 } from 'three';
 import { createCampusTraveler } from './mobility.js';
 import { createFirstPersonCamera } from './first-person-camera.js';
+import { runningSpeed, walkingSpeed } from './walking-pace.js';
 
 function makeTraveler(t, floor, obstacles = []) {
   const previous = globalThis.document;
@@ -23,6 +24,54 @@ function lowestVertex(mesh) {
   }
   return low;
 }
+
+test('sprint follows the controls, respects walls, and does not speed up auto walking',t=>{
+  const wall={x:18,z:12,halfX:.18,halfZ:1};
+  const traveler=makeTraveler(t,()=>0,[wall]),dt=1/60;
+  assert.equal(traveler.gesture('wave'),false);
+  traveler.setMode('walk');
+  traveler.reset(12,12);
+  assert.ok(traveler.gesture('wave'));
+  for (let n=0;n<76;n++) traveler.update(dt,{forward:true,screenForward:0,run:true});
+  assert.ok(Math.abs(traveler.speed-runningSpeed)<1e-6);
+  assert.equal(traveler.activeGesture,null);
+  assert.equal(traveler.gesture('watch'),false);
+  for (let n=0;n<80;n++) traveler.update(dt,{forward:true,firstPersonHeading:0,run:true});
+  assert.equal(traveler.speed,0);
+  assert.ok(traveler.root.position.x>17 && traveler.root.position.x<=17.55);
+  traveler.reset(12,12);
+  for (let n=0;n<80;n++) traveler.update(dt,{travelHeading:0,travelSpeed:runningSpeed,run:true});
+  assert.ok(Math.abs(traveler.speed-walkingSpeed)<1e-6);
+  traveler.reset(12,12);
+  for (let n=0;n<76;n++) traveler.update(dt,{forward:true,firstPersonHeading:0,run:true});
+  assert.ok(Math.abs(traveler.speed-runningSpeed)<1e-6);
+  for (let n=0;n<60;n++) traveler.update(dt,{firstPersonHeading:0,run:true});
+  assert.equal(traveler.speed,0);
+});
+
+test('a real contact height positions the pointing fingertip on the target, also after sitting',t=>{
+  const traveler=makeTraveler(t,()=>.32),dt=1/60;
+  traveler.setMode('walk');
+  const model=traveler.root.getObjectByName('Student on foot');
+  const hand=model.getObjectByName('hero-hand-relaxed+z');
+  const touch=()=>hand.localToWorld(new Vector3(.036,-.118,-.001));
+  for(const [height,yaw] of [[.83,0],[1.36,.72],[1.97,-1.13],[1.25,-2.2]]) {
+    traveler.reset(12,12,yaw);
+    const goal=new Vector3(12+.66*Math.cos(yaw),.32+height,12-.66*Math.sin(yaw));
+    assert.ok(traveler.reachToward(goal.x,goal.z,goal.y));
+    for(let n=0;n<20;n++) traveler.update(dt);
+    assert.ok(hand.morphTargetInfluences[2]>.99);
+    assert.ok(touch().distanceTo(goal)<.012);
+    for(let n=0;n<32;n++) traveler.update(dt);
+    assert.equal(hand.morphTargetInfluences[2],0);
+  }
+  assert.ok(traveler.sitAt(12,12,0,.48));
+  assert.equal(traveler.gesture('stretch'),false);
+  traveler.reachToward(12.68,12.12,1.34);
+  for(let i=0;i<21;i++) traveler.update(dt);
+  assert.ok(touch().distanceTo(new Vector3(12.68,1.34,12.12))<.012);
+  assert.equal(traveler.isSeated,true);
+});
 
 test('after strafing, the reaching arm and the planted body face the interaction in the world', t=>{
   const traveler=makeTraveler(t,()=>0), dt=1/60;
@@ -173,7 +222,7 @@ test('a sunbed supports a reclining body and keeps its low pool view through hea
   traveler.update(1/60,{turningHead:true});
   assert.ok(traveler.isReclining && traveler.isSeated);
   const body=traveler.root.getObjectByName('Campus traveller / walk');
-  const hem=body.getObjectByName('Sand stand-collar blouson').children.filter(mesh=>mesh.userData.seatedHem);
+  const hem=body.getObjectsByProperty('isMesh',true).filter(mesh=>mesh.userData.seatedHem);
   assert.ok(hem.length && hem.every(mesh=>mesh.morphTargetInfluences[0]>0 && mesh.morphTargetInfluences[0]<1));
   const eyes=traveler.getEyePosition(new Vector3());
   assert.ok(eyes.z>15.65 && eyes.z<16);

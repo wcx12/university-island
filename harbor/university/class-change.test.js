@@ -53,3 +53,24 @@ test('a path filled with scenery is skipped rather than sending pedestrians into
   update(1,.12,null,false);
   assert.equal(scene.children.length,0);
 });
+
+test('a nearby wave gets a delayed response, respecting walls and reduced motion',()=>{
+  function lifted(wall,quiet) {
+    const scene=new Scene(),obstacles=[];
+    const update=createClassChange(scene,{obstacles,heightAt:()=>0});
+    const [m]=scene.children;
+    const visitor={root:new Group(),mode:'walk',activeGesture:'wave'};
+    visitor.root.position.copy(m.position); visitor.root.position.z+=2.25;
+    if(wall) obstacles.push({x:m.position.x,z:m.position.z+1.1,halfX:2,halfZ:.22});
+    const leftElbow=m.skeleton.bones.find(b=>b.position.y===-.26 && b.parent.position.z<0);
+    for(let i=1;i<=8;i++) update(i*.1,.1,visitor,quiet);
+    const rise=leftElbow.rotation.x;
+    visitor.activeGesture=null;
+    for(let i=9;i<=28;i++) update(i*.1,.1,visitor,quiet);
+    assert.equal(leftElbow.rotation.x,0);
+    return rise;
+  }
+  assert.ok(lifted(false,false)>1.1);
+  assert.equal(lifted(true,false),0);
+  assert.equal(lifted(false,true),0);
+});

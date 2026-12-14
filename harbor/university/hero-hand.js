@@ -1,8 +1,8 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
-const skin = new Color('#ebba9f');
-const knuckle = new Color('#dba38f');
-const nail = new Color('#edbfb1');
+const skin = new Color('#f2bd98');
+const knuckle = new Color('#d89172');
+const nail = new Color('#f1beb0');
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: .82 });
 const hands = new Map();
 const acrossPalm = new Vector3(1, 0, 0);
@@ -87,9 +87,9 @@ function nailPlate(writer, center, direction, outward, width, length, thickness)
   });
 }
 
-const widths = [1, .99, .84, .96, .84, .71, .79, .78, .60, .16];
-const depths = [1, .95, .81, .9, .81, .70, .74, .78, .62, .20];
-const spans = [0, .12, .28, .39, .50, .62, .71, .83, .93, 1];
+const widths = [1.09, 1.03, .91, .98, .86, .81, .83, .79, .64, .24];
+const depths = [1.20, 1.08, .93, 1, .89, .83, .87, .85, .70, .28];
+const spans = [0, .12, .29, .42, .50, .62, .72, .83, .93, 1];
 const tint = [.07, .13, .09, .48, .17, .10, .3, .12, .07, .08];
 
 function digit(writer, centers, radius, widthDirection, dorsal) {
@@ -129,35 +129,66 @@ function sculptPalm(p, color, angle) {
   }
 }
 
-function relaxed(writer, curl) {
-  loft(writer, [
-    section(-.003,.018,0,.017,.013), section(-.004,.003,0,.030,.021),
-    section(-.004,-.013,-.001,.034,.023), section(-.003,-.030,-.002,.039,.024),
-    section(-.002,-.044,-.001,.040,.021), section(.001,-.053,.001,.039,.017,.12),
-    section(.002,-.059,.001,.036,.011,.21), section(.003,-.064,-.001,.026,.006)
-  ], acrossPalm, 36, .86, sculptPalm);
-  // Index, middle, ring and pinky have progressively stronger resting flexion.
-  const fingers = [
-    [.031,-.052,.061,.52,.0088,.004], [.011,-.055,.067,.70,.0093,.002],
-    [-.009,-.054,.063,.87,.0091,-.002], [-.027,-.049,.054,.99,.0079,-.005]
-  ];
-  for (const [x,y,length,flex,radius,spread] of fingers) {
-    // Bend the finger along an arc so the fingertip can curl toward the
-    // palm without changing the length of the finger or flipping the nail.
-    const bend=flex+curl*.94, r=length/bend;
-    const centers=spans.map(t=>point(x+spread*t*(1-.45*curl),
-      y-r*Math.sin(bend*t), .004-r*(1-Math.cos(bend*t))));
-    const angle=bend*spans[7];
-    digit(writer,centers,radius,acrossPalm,point(0,-Math.sin(angle),Math.cos(angle)));
+// Each pose uses the same vertex order. Fingers advance along the three
+// phalanges, with the two hinge angles concentrating at 42% and 72%.
+// The longer middle finger closes first, followed by the opposing thumb.
+function fingerArc(x,y,length,spread,flex) {
+  const [base,mid,tip]=flex;
+  const centers=[point(x,y,.003)];
+  for (let i=1;i<spans.length;i++) {
+    const t=(spans[i]+spans[i-1])/2;
+    const d=spans[i]-spans[i-1];
+    const a=base+(mid-base)*Math.max(0,Math.min(1,(t-.34)/.16))
+      +(tip-mid)*Math.max(0,Math.min(1,(t-.65)/.14));
+    const run=d*Math.sqrt(length*length-spread*spread);
+    centers.push(centers.at(-1).clone().add(point(spread*d,-run*Math.cos(a),-run*Math.sin(a))));
   }
-  // Thenar pad and abducted thumb start within the palm to keep a soft web.
+  return centers;
+}
+export const handPoses=['rest','curl','wave','point','fist'];
+
+function relaxed(writer,pose) {
   loft(writer, [
-    section(.013,-.014,-.009,.012,.009), section(.022,-.023,-.012,.015,.011),
-    section(.030,-.033,-.014,.014,.011), section(.036,-.042,-.016,.010,.009)
+    section(-.001,.025,0,.018,.014), section(-.001,.013,0,.025,.017),
+    section(-.001,.005,0,.026,.018),
+    section(-.002,-.011,0,.032,.021), section(-.001,-.03,-.002,.038,.022),
+    section(.000,-.041,-.002,.042,.021,.06), section(.001,-.052,.001,.042,.019,.17),
+    section(.0015,-.058,.001,.041,.016,.32), section(.002,-.063,.001,.037,.011,.26),
+    section(.002,-.067,.001,.025,.004,.13)
+  ], acrossPalm, 36, .85, sculptPalm);
+
+  const fingers = [
+    [.031,-.053,.065,.0094,.0055], [.0115,-.057,.073,.0097,.001],
+    [-.008,-.055,.068,.0094,-.002], [-.026,-.048,.054,.0087,-.006]
+  ];
+  const waving=pose==='wave', pointing=pose==='point', fist=pose==='fist';
+  for (const [i,[x,y,length,radius,splay]] of fingers.entries()) {
+    const open=waving || (pointing && i===0), folded=fist || (pointing && i!==0);
+    let flex=[.10+.045*i,.27+.105*i,.48+.14*i];
+    if (pose==='curl') flex=[.36+.072*i,.93+.127*i,1.27+.17*i];
+    if (open) flex=[-.04+.013*i,.012+.014*i,.078+.015*i];
+    if (folded) flex=[1.09+.063*i,2.75+.049*i,4.43+.048*i];
+    const spread=splay*(waving ? 3.8 : folded ? -.41 : pose==='curl' ? .45 : 1);
+    const centers=fingerArc(x,y,length,spread,flex);
+    digit(writer,centers,radius,acrossPalm,point(0,-Math.sin(flex[2]),Math.cos(flex[2])));
+  }
+  const closed=pointing || fist;
+  // A curved web joins the thumb to the palm. Open the root as well as the
+  // thumb when waving, so the narrow web never separates from the thumb.
+  loft(writer, [
+    section(.010,-.012,-.007,.011,.008),section(.018,-.020,-.010,.015,.009),
+    section(.023,-.028,-.013,.016,.010),section(.027,-.035,-.015,.014,.009),
+    section(.029,-.040,-.014,.011,.008),section(.030,-.044,-.010,.007,.006)
   ], acrossPalm, 16);
-  const thumb = spans.map(t => point(.027 + .031*t - (.006+.010*curl)*t*t,
-    -.024 - .048*t, -.010 - .009*t - (.009+.008*curl)*t*t));
-  digit(writer, thumb, .0112, acrossPalm, point(.84,0,.55));
+  const thumb=spans.map(t => {
+    if (closed) return point(.022+.054*t-(fist?.085:.068)*t*t,
+      -.022-.048*t-.004*Math.sin(Math.PI*t),-.012-.035*t-.002*Math.sin(Math.PI*t));
+    if (waving) return point(.024+.052*t-.005*t*t, -.023-.032*t, -.011-.015*t);
+    const curl=pose==='curl'?1:0;
+    return point(.024+.047*t-(.02+.014*curl)*t*t,
+      -.022-.053*t, -.011-.035*t+.011*t*t-.010*curl*t);
+  });
+  digit(writer,thumb,.0114,closed?acrossBar:acrossPalm,closed?point(.6,0,-.9):point(.90,0,.37));
 }
 
 const barY = -.052;
@@ -165,60 +196,71 @@ function aroundBar(theta, radius, z) {
   return point(Math.sin(theta) * radius, barY + Math.cos(theta) * radius, z);
 }
 
-function gripping(writer) {
+function gripping(writer,steering) {
   // The metacarpals run over the top of the tube. The four fingers spread
   // along its axis; the thumb approaches their tips from the opposite side.
   loft(writer, [
-    section(-.007,.018,0,.015,.012), section(-.009,.006,0,.028,.019),
-    section(-.010,-.007,0,.032,.016), section(-.003,-.014,0,.039,.015),
-    section(.009,-.019,0,.040,.013), section(.018,-.024,0,.040,.011,.14),
-    section(.024,-.029,0,.036,.008,.23), section(.028,-.033,0,.029,.005)
+    section(.000,.026,0,.015,.016),section(.000,.014,0,.020,.023),
+    section(.000,.006,0,.022,.024),section(-.001,-.003,0,.028,.024),
+    section(.000,-.012,0,.036,.022),section(.005,-.020,0,.039,.019,.08),
+    section(.011,-.025,0,.039,.016,.13),section(.017,-.029,0,.037,.011,.19),
+    section(.020,-.034,0,.030,.006)
   ], acrossBar, 24, .85);
   const fingers = [
     [-.028,.0094,3.53],[-.009,.0096,3.75],[.010,.0091,3.66],[.027,.0080,3.25]
   ];
   for (const [z, radius, end] of fingers) {
     const centers = spans.map(t => {
-      const theta = .63 + (end - .63) * t;
-      return aroundBar(theta, .0355 - .0022*t + .0011*Math.sin(Math.PI*t),
-        z - .002*t);
+      const theta = .63 + (end - .63 - (steering?.22:0))*t;
+      const r=steering ? .025+.006*Math.exp(-t*t/.04) : .0355-.0022*t+.0011*Math.sin(Math.PI*t);
+      return aroundBar(theta,r,z-.002*t);
     });
-    const nailAngle = .63 + (end - .63) * spans[7];
+    const nailAngle = .63 + (end - .63 - (steering?.22:0)) * spans[7];
     digit(writer, centers, radius, acrossBar, point(Math.sin(nailAngle),Math.cos(nailAngle),0));
   }
-  // The thumb runs along the near end of the grip before curling around its base.
+  // On a wheel the thumb pad rests inside the rim above the spoke.
+  // On the wider bar it tucks down around the grip opposite the index.
+  const r=steering?.024:.036;
   loft(writer, [
-    section(-.007,-.008,-.015,.014,.012), section(-.014,-.015,-.025,.016,.013),
-    section(-.022,-.023,-.032,.013,.012), section(-.027,-.030,-.035,.010,.009)
+    section(-.006,-.006,-.011,.015,.014),section(-.008,-.017,-.018,.018,.016),
+    section(-.011,-.025,-.022,.016,.014),section(-.014,-.030,-.025,.012,.010)
   ], acrossBar, 16);
-  const thumb = spans.map(t => aroundBar(-.45 - 2.23*t, .038 - .003*t,
-    -.027 - .012*Math.sin(Math.PI*t) + .004*t));
-  const nailAngle = -.45 - 2.23 * spans[7];
-  digit(writer, thumb, .0107, acrossBar, point(Math.sin(nailAngle),Math.cos(nailAngle),0));
+  const swing=steering?2.05:1.80;
+  const thumb=spans.map(t=>aroundBar(-.48-swing*t,r+.002*(1-t),
+    -.022-.011*Math.sin(Math.PI*t)-(steering?.029:.004)*t));
+  const nailAngle=-.48-swing*spans[7];
+  digit(writer,thumb,.0117,acrossBar,point(Math.sin(nailAngle),Math.cos(nailAngle),0));
 }
 
 export function createHeroHand(side, mode = 'walk') {
   const grip = mode === 'bike' || mode === 'drive';
-  const key = (grip ? 'grip' : 'relaxed') + (side < 0 ? '-z' : '+z');
+  const key = (mode==='drive' ? 'wheel' : grip ? 'grip' : 'relaxed') + (side < 0 ? '-z' : '+z');
   if (!hands.has(key)) {
     const writer = surfaceWriter();
-    if (grip) gripping(writer);
-    else relaxed(writer,0);
+    if (grip) gripping(writer,mode==='drive');
+    else relaxed(writer,'rest');
     const geometry=writer.finish(side);
     if (!grip) {
-      const cupped=surfaceWriter();
-      relaxed(cupped,1);
-      const pose=cupped.finish(side);
-      geometry.morphAttributes.position=[pose.attributes.position];
-      geometry.morphAttributes.normal=[pose.attributes.normal];
+      geometry.morphAttributes.position=[];
+      geometry.morphAttributes.normal=[];
+      for(const pose of handPoses.slice(1)) {
+        const target=surfaceWriter();
+        relaxed(target,pose);
+        const mesh=target.finish(side);
+        mesh.attributes.position.name=pose;
+        mesh.attributes.normal.name=pose;
+        geometry.morphAttributes.position.push(mesh.attributes.position);
+        geometry.morphAttributes.normal.push(mesh.attributes.normal);
+      }
+      geometry.computeBoundingSphere();
     }
     hands.set(key,geometry);
   }
   const hand = new Mesh(hands.get(key), material);
   // The grip is centred on the steering rim / handlebar at y = -.052.
   // Widen it across the bar without moving the point of contact.
-  if (grip) hand.scale.set(1.06,1,1.12);
-  else hand.scale.set(1.15,1.22,1.14);
+  if (grip) hand.scale.set(1.025,1,1.12);
+  else hand.scale.set(1.18,1.28,1.20);
   hand.name = 'hero-hand-' + key;
   hand.castShadow = hand.receiveShadow = true;
   return hand;

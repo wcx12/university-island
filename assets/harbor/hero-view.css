@@ -51,3 +51,71 @@
   #hero-dialog .hero-orbit button { padding:0 .28em; min-width:32px; }
   .hero-walk-link { align-self:stretch; }
 }
+
+/* Front and back of the student's varsity jacket inform the studio palette. */
+#hero-dialog { width:min(53rem,calc(100vw - 1.3rem)); color:#212841; background:#fcf8ef; border-color:#e3dac8; }
+#hero-dialog header { gap:.75rem; padding:.75rem 1.15rem; }
+#hero-dialog header>div { flex:1 }
+#hero-dialog .eyebrow { color:#805935; letter-spacing:.09em; font-weight:650; }
+#hero-dialog h2 { font-size:1.55rem; }
+#hero-dialog [data-hero-art] { font-size:.88rem; border:1px solid #cac7bd; border-radius:7px; padding:.55rem .8rem; }
+#hero-dialog [data-hero-art]:hover:not([aria-pressed=true]) { background:#ede6d9 }
+#hero-dialog button[aria-pressed=true], #hero-dialog .hero-walk-link { background:#222b47; color:#fff8e8; }
+#hero-dialog .hero-walk-link:hover { background:#313c5e }
+#hero-dialog .hero-modes { background:#e8e5dd; }
+#hero-dialog .hero-stage { height:clamp(12rem,calc(93dvh - 13.25rem),41rem); background:#e9e4df; }
+#hero-dialog .hero-sheet { display:block; width:100%; height:auto; max-height:calc(93dvh - 5.5rem); object-fit:contain; background:#fceedd; }
+#hero-dialog .hero-stage[hidden],#hero-dialog .hero-sheet[hidden],#hero-dialog .hero-clips[hidden] {display:none}
+.hero-clips { flex:1 0 100%; display:flex; justify-content:center; gap:4px; padding-bottom:.54rem; border-bottom:1px solid #ded8cb; }
+#hero-dialog .hero-clips button { min-width:4.5em; padding:0 .75em; min-height:38px; border-radius:7px; font-size:.9rem; font-weight:600 }
+#hero-dialog .hero-clips button[aria-pressed=true] { color:#292435; background:#f3d89e; }
+@media(max-width:750px) {
+  #hero-dialog .hero-stage {height:clamp(11rem,calc(93dvh - 15rem),36rem)}
+  #hero-dialog .hero-clips button {flex:1; min-width:0; padding:0 1px; font-size:clamp(.74rem,3.65vw,.9rem)}
+  .hero-clips {gap:1px}
+  #hero-dialog header {padding:.6rem .66rem;gap:.43rem}
+  #hero-dialog h2 {font-size:1.25rem}
+  #hero-dialog [data-hero-art] {font-size:.8rem;padding:.52rem .58rem}
+  #hero-dialog .eyebrow {font-size:.66rem}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  #hero-dialog .hero-stage {height:92dvh}
+  #hero-dialog .hero-clips {display:grid; grid-template-columns:repeat(3,1fr);flex:0 1 auto;width:100%;padding-bottom:3px}
+  #hero-dialog .hero-clips button {min-height:30px;min-width:0;font-size:12px}
+  #hero-dialog header {padding:.3rem .5rem}
+  #hero-dialog .eyebrow {display:none}
+  #hero-dialog h2 {font-size:1.04rem}
+  #hero-dialog [data-hero-art] {padding:.4rem;font-size:.75rem}
+  #hero-dialog [data-hero-close] {height:34px;width:34px}
+  #hero-dialog .hero-controls {gap:4px}
+}
+/* A single portrait button keeps touch actions reachable below the mini-map. */
+.university .drive-hud .student-menu { position:relative; flex:none }
+.university .student-menu[hidden],.university .student-menu [hidden] {display:none}
+.university .drive-hud #student-actions { padding:4px 8px 4px 5px; min-height:36px;gap:6px; }
+#student-actions img { border-radius:50%; display:block; background:#e6e0d6 }
+.university .drive-hud .running #student-actions { box-shadow:inset 0 -3px #ca7c28 }
+.university .drive-hud #student-actions[aria-expanded=true] {background:#222b47; color:#fffaf0}
+.university .drive-hud:has(#student-actions[aria-expanded=true]) {z-index:12}
+#student-choices {position:absolute; left:0; top:calc(100% + 6px); width:154px; padding:4px;
+ background:#fffaf0; color:#212841; box-shadow:0 6px 16px #20292b2b; border:1px solid #9c9b8d; border-radius:10px; }
+.university .drive-hud #student-choices button {display:flex; justify-content:space-between; width:100%; border:0; background:none; color:inherit; }
+.university .drive-hud #student-choices button[aria-pressed=true] { background:#f3d89e; }
+.university .drive-hud #student-choices button[aria-pressed=true] span::after { content:" ✓" }
+.university .drive-hud #student-choices button:hover {background:#ecede8}
+.university .student-menu button:focus-visible {outline:2px solid #bd5d27;outline-offset:-2px}
+@media(max-width:700px),(any-pointer:coarse) {
+  .university .drive-hud #student-actions {padding:3px; min-width:36px; justify-content:center}
+  #student-actions span {display:none}
+  #student-choices {left:auto;right:0;}
+}
+@media(max-width:360px) {
+  .university .drive-hud:has(.student-menu:not([hidden])) #overview {padding-inline:5px; font-size:10px}
+  .university .drive-hud:has(.student-menu:not([hidden])) #overview svg {display:none}
+}
+
+.university .stage[data-gesture=watch] #student-actions span {display:inline;font-variant-numeric:tabular-nums}
+@media(max-width:700px),(any-pointer:coarse) {
+  .university .stage[data-gesture=watch] #student-actions img {display:none}
+  .university .stage[data-gesture=watch] #student-actions span {font-size:10px}
+}

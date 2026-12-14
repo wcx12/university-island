@@ -1,7 +1,7 @@
 import { createCar } from '../car.js';
 import { createTravelModels } from './travel-models.js';
 import { createHeroCockpit } from './hero-cockpit.js';
-import { walkingSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
+import { walkingSpeed, runningSpeed, walkingAcceleration, walkingDeceleration } from './walking-pace.js';
 import { Group } from 'three';
 
 const footprints = {
@@ -101,13 +101,18 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   function poseAtRest(dt) {
     if(seat.pose==='lying') models.lieDown(seat.height,dt,seat.asleep);
     else if(seat.pose==='reclining') models.recline(seat.height,dt);
-    else models.sit(seat.height,dt,floorOffset);
+    else {
+      seat.elapsed+=dt;
+      if (reach) reach.elapsed+=dt;
+      models.sit(seat.height,dt,floorOffset,seat.elapsed,reach,reach ? reachPose(reach.elapsed) : 0);
+      if (reach && reach.elapsed>=.72) reach=null;
+    }
   }
   function settleAt(x,z,yaw,height,{support,exit}={},pose='sitting') {
     if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 ||
       blocked(x,z,yaw,support ? {...footprints.walk,support} : footprints.walk)) return false;
     const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
-    seat={height,approach,exit,pose,asleep:pose==='lying'};
+    seat={height,approach,exit,pose,asleep:pose==='lying',elapsed:0};
     root.position.set(x,root.position.y,z);
     root.rotation.y=yaw;
     followGround();
@@ -139,24 +144,53 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
       else previous={x:root.position.x,z:root.position.z,yaw:previous.yaw};
     }
     seat=null;
+    reach=null;
     root.position.set(previous.x,root.position.y,previous.z);
     root.rotation.y=previous.yaw;
     followGround();
     models.reset('walk',{floorOffset});
     return true;
   }
-  function reachToward(x,z) {
+  function gesture(id) {
+    if (mode!=='walk' || seat || reach || Math.abs(speed)>.06) return false;
+    return models.gesture(id);
+  }
+  function reachPose(t) {
+    // Lift, touch and settle. No discontinuity at the contact or release.
+    return Math.sin(Math.PI*.5*Math.min(1,t/.28))**2 *
+      Math.cos(Math.PI*.5*Math.min(1,Math.max(0,t-.4)/.32))**2;
+  }
+  function reachToward(x,z,y,kind) {
     if (mode !== 'walk' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
     stop();
-    if (seat) return true;
     const dx = x-root.position.x, dz = z-root.position.z;
-    const yaw = Math.hypot(dx,dz) < .01 ? root.rotation.y : Math.atan2(-dz,dx);
-    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-      root.rotation.y = yaw;
-      models.reset('walk',{floorOffset});
+    const distance=Math.hypot(dx,dz);
+    // y is optional for older interactions, which indicate a direction only.
+    const height=Number.isFinite(y) ? y-root.position.y : undefined;
+    const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (seat) {
+      if (seat.pose==='sitting' && !quiet) {
+        const c=Math.cos(root.rotation.y),s=Math.sin(root.rotation.y);
+        const forward=dx*c-dz*s, side=dx*s+dz*c;
+        if (forward>.06 && Math.abs(side)<forward*1.7)
+          reach={distance:forward,side,height,kind,elapsed:0};
+      }
       return true;
     }
-    reach = {yaw, elapsed:0};
+    const yaw = Math.hypot(dx,dz) < .01 ? root.rotation.y : Math.atan2(-dz,dx);
+    if (quiet) {
+      root.rotation.y = yaw;
+      followGround();
+      models.reset('walk',{floorOffset});
+      // The other player tracks a tangible palm even with reduced motion.
+      // Show the contact pose immediately instead of animating a sweep.
+      if (kind==='tap') {
+        reach={yaw,distance,height,kind,hold:true,elapsed:0};
+        models.animate('walk',0,0,0,1,{dx:0,dz:0,yaw:0,floorOffset,reach});
+      }
+      return true;
+    }
+    reach = {yaw,distance,height,kind,elapsed:0};
     return true;
   }
   function besideCar(x,z,yaw,footprint) {
@@ -253,7 +287,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const yaw=walkingHeading(goal,dt);
     const directionPace=1-.28*unitSide**2-.16*Math.max(-unitForward,0)**2;
     const alignment=Math.max(0,Math.cos(turnAngle(yaw,view)));
-    const pace=input.brake ? 0 : topSpeed.walk*directionPace*alignment;
+    // Run forward, including on a diagonal. The backward and strafe
+    // cycles remain walking steps, so looking around cannot cause a sprint.
+    const pace=input.brake ? 0 : (input.run && forward>0 ? runningSpeed : walkingSpeed)*directionPace*alignment;
     const c=Math.cos(view),s=Math.sin(view);
     const desiredX=(c*unitForward+s*unitSide)*pace, desiredZ=(-s*unitForward+c*unitSide)*pace;
     moveFeet(dt,yaw,desiredX,desiredZ);
@@ -265,7 +301,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     const position=root.position;
     const difference=Math.hypot(desiredX-footVelocityX,desiredZ-footVelocityZ);
     const braking=footVelocityX*(desiredX-footVelocityX)+footVelocityZ*(desiredZ-footVelocityZ)<0;
-    const step=Math.min(1,(braking?walkingDeceleration:walkingAcceleration)*dt/(difference||1));
+    const quick=Math.max(Math.hypot(desiredX,desiredZ),Math.abs(speed))>walkingSpeed+.005;
+    const accel=quick ? (braking?7.8:5.5) : (braking?walkingDeceleration:walkingAcceleration);
+    const step=Math.min(1,accel*dt/(difference||1));
     footVelocityX+=(desiredX-footVelocityX)*step;
     footVelocityZ+=(desiredZ-footVelocityZ)*step;
     const x=position.x, z=position.z;
@@ -298,7 +336,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
         const goal = input.travelHeading ?? (input.screenForward ?? Math.PI/2) + Math.atan2(turn, throttle);
         const delta = turnAngle(yaw, goal);
         heading = mode==='walk' ? walkingHeading(goal,dt) : yaw+Math.max(-3.1*dt, Math.min(3.1*dt,delta));
-        target = Math.min(input.travelSpeed ?? topSpeed[mode], topSpeed[mode]) * Math.max(0,Math.cos(goal-heading));
+        const pace=mode==='walk' && input.run && input.travelHeading===undefined ? runningSpeed : topSpeed[mode];
+        target = Math.min(input.travelSpeed ?? pace, pace) * Math.max(0,Math.cos(goal-heading));
         steering = Math.max(-1, Math.min(1, delta*1.5));
       } else { steering=turnVelocity=0; }
     } else {
@@ -346,11 +385,11 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
         const aimYaw=turnAngle(root.rotation.y,reach.yaw);
         if (Math.abs(aimYaw)<.08 && Math.abs(turnAngle(models.walk.rotation.y,aimYaw))<.08) reach.elapsed+=time;
         const phase=reach.elapsed;
-        const pose = Math.sin(Math.PI*.5*Math.min(1,phase/.21))**2 *
-          Math.cos(Math.PI*.5*Math.min(1,Math.max(0,phase-.32)/.31))**2;
+        const complete=phase>=(reach.hold ? .48 : .72);
+        const pose=reach.hold ? Number(!complete) : reachPose(phase);
         followGround(time);
-        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),aimYaw,floorOffset});
-        if (phase >= .63) reach = null;
+        models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),aimYaw,floorOffset,reach});
+        if (complete) reach = null;
         return;
       }
     }
@@ -371,7 +410,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     if(mode==='walk' && input.firstPersonHeading!==undefined && input.travelHeading===undefined) return turnAngle(oldYaw,yaw);
   }
   followGround();
-  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, sitAt, reclineAt, lieDownAt, wakeInBed, standUp,
+  return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, gesture, sitAt, reclineAt, lieDownAt, wakeInBed, standUp,
+    get activeGesture() { return mode==='walk' && !seat ? models?.activeGesture ?? null : null; },
     get walkingStoreyHeight() { return storeyHeight; },
     get isSeated() { return seat!==null; },
     get isReclining() { return seat?.pose==='reclining'; },
