@@ -51,6 +51,14 @@ function cropFor(sight) {
   return {left, top, span};
 }
 
+export function lakeFrames(lang) {
+  return sights.filter(s=>hasLakePhoto(s.id)).map(s=>{
+    const shot=capturedFrame(s.id);
+    const {left,top,span}=cropFor(s);
+    return {id:s.id,label:s[lang],shot,crop:[left,top,span,span]};
+  });
+}
+
 function focusImage(img, sight) {
   if (!sight) { img.style.removeProperty('transform'); return; }
   const {left, top} = cropFor(sight);

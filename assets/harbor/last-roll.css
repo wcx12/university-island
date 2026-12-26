@@ -1,0 +1,38 @@
+.last-roll{border-top:1px solid var(--book-line);margin:8px 0 16px}
+.last-roll>summary{min-height:46px;gap:8px;margin-bottom:6px}
+#evening-dialog .last-roll>[data-roll-editor]{display:flex;flex-direction:column;gap:11px;min-width:0;overflow-wrap:anywhere;margin:0 0 17px}
+#evening-dialog .last-roll:not([open])>[data-roll-editor]{display:none}
+#evening-dialog .roll-negatives{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 6px;background:#253a33;border-block:4px dotted #657064}
+#evening-dialog .roll-frame{display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:5px;text-align:left;padding:6px;background:transparent;color:#fff5df;font:600 13px/1.35 var(--sans);border:2px solid transparent;border-radius:3px;overflow-wrap:anywhere}
+#evening-dialog .roll-frame[aria-pressed=true]{background:#fff6dd;color:#283f37;border-color:#d49e4e}
+#evening-dialog .roll-frame[aria-pressed=true] strong{color:#8a3f21;text-decoration:underline;text-underline-offset:3px}
+#evening-dialog .roll-frame:hover{border-color:#fae8bd}
+#evening-dialog .roll-frame:focus-visible{outline:3px solid #eea569;outline-offset:0}
+.roll-view,.roll-on-page{aspect-ratio:1.5;display:grid;place-items:center;background:#15281f;color:#fff8df;text-align:center}
+.roll-on-page canvas,.roll-view canvas{display:block;max-width:100%;width:100%;height:auto}
+.roll-on-page{font:600 12px/1.2 var(--sans)}
+.farewell-strip figcaption{overflow-wrap:anywhere}
+#evening-dialog .roll-choice{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;font:650 14px/1.35 var(--sans)}
+#evening-dialog .roll-choice select{font:500 16px/1.3 var(--sans);color:#223930;background:#fffaf0;border:1px solid #8c967d;border-radius:4px;min-height:44px;flex:1 1 180px;min-width:0;max-width:100%;padding:5px 6px}
+#evening-dialog .roll-story{border-left:3px solid #994c2c;padding:4px 0 3px 12px}
+#evening-dialog .roll-story small{font:650 12px/1.35 var(--sans);color:#8f4127}
+#evening-dialog .roll-story p{font:500 16px/1.6 var(--serif);color:#203d34;margin-top:4px;text-wrap:pretty}
+#evening-dialog .roll-story .roll-coda{font:500 13px/1.5 var(--sans);color:#49594f;margin-top:7px}
+.roll-actions,.roll-explore{display:flex;flex-wrap:wrap;gap:6px}
+#evening-dialog .roll-actions button{max-width:100%;padding:8px 10px;min-height:44px;white-space:normal;font:650 14px/1.35 var(--sans);border-radius:4px}
+#evening-dialog .roll-actions button:not(.evening-ink){border:1px solid #9ca188;background:#fffaf0;color:#264239}
+#evening-dialog .roll-actions button:disabled{opacity:.63;cursor:default}
+#evening-dialog .roll-explore a{display:flex;align-items:center;min-height:44px;line-height:1.4;padding-right:8px;font-size:14px;color:#714026;text-underline-offset:3px}
+#evening-dialog .roll-warning{font-weight:650;color:#892f20}
+#evening-dialog .roll-status{color:#2f5944}
+.roll-warning:empty,.roll-status:empty{display:none}
+@media(max-width:510px){
+  #evening-dialog .roll-negatives{gap:2px;padding:6px 3px}
+  #evening-dialog .roll-frame{padding:4px 2px;gap:4px;font-size:12px}
+  #evening-dialog .roll-frame strong{font-size:11px}
+  #evening-dialog .roll-actions button{padding-inline:7px;font-size:13px}
+}
+@media(forced-colors:active){
+  #evening-dialog .roll-frame[aria-pressed=true]{border-color:Highlight}
+  #evening-dialog .roll-frame:focus-visible{outline:3px dashed ButtonText}
+}

@@ -33,6 +33,7 @@ export function mountMailbox(host,lang='zh',box=pocket(INBOX)){
     if(message){info.focus({preventScroll:true});info.scrollIntoView({block:'nearest'})}
   }
   function result(code){
+    if(code==='ok')host.dispatchEvent(new Event('islandpostcardchange',{bubbles:true}))
     switch(code){
     case 'ok':return show(t('收进手记了。','Saved to the journal.'))
     case 'repeat':return show(t('这张已经在手记里了。','This card is already here.'))
@@ -76,6 +77,7 @@ export function mountMailbox(host,lang='zh',box=pocket(INBOX)){
     action(box.pending?t('确认放弃','Discard'):t('确认移除','Remove'),()=>{
       if(box.discard())return show(t('已放弃此页副本。','Page copy discarded.'))
       const code=box.write(null,{replace:true})
+      if(code==='ok')host.dispatchEvent(new Event('islandpostcardchange',{bubbles:true}))
       if(['ok','temporary'].includes(code))show(t('已移除这页的来信。','Removed from this page.'))
       else result(code)
     },'hy-danger','delete')

@@ -76,6 +76,10 @@ export function eveningDialog({lang,base,revision}) {
     </section>
     <section id="evening-shelf-page" role="tabpanel" aria-labelledby="evening-shelf-tab" hidden>
       <div data-farewell hidden></div>
+      <details class="evening-group last-roll" data-last-roll>
+        <summary tabindex="0">${t('给毕业留三帧','Three frames for graduation')}<span aria-hidden="true">+</span></summary>
+        <div data-roll-editor></div>
+      </details>
       <div data-post-keepsake hidden></div>
       <div data-chalk-pages hidden></div>
       <details class="evening-group hy-receiver" data-hy-details>

@@ -1,4 +1,4 @@
-import {farewellStrip} from './farewell.js';
+import {createRoll} from './last-roll.js';
 import {renderChalkShelf} from './chalk-print.js';
 import {eveningDestinations,eveningItems} from './evening-markup.mjs';
 import {createJournalNotes} from './journal-notes.js';
@@ -17,6 +17,16 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   const notes=createJournalNotes($('[data-evening-form]'),evening,lang);
   const albumPage=$('#evening-album-page'), book=createMemoryBook({host:albumPage,lang,evening});
   const letters=archive.querySelector('[data-hy-details]');
+  const film=archive.querySelector('[data-last-roll]');
+  const roll=createRoll({details:film,farewell:$('[data-farewell]'),lang,evening,post});
+  function lastRoll(){
+    if(!dialog.open)open();
+    if(archive.hidden)selectTab('shelf');
+    if(!film.open)film.open=true;
+    const summary=film.querySelector('summary');
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'start'});
+  }
   let inbox=null;
   function readLetter(){
     if(!letters.open || archive.hidden || !dialog.open){inbox?.suspend();return;}
@@ -91,7 +101,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
       tab.setAttribute('aria-selected',String(selected)); tab.tabIndex=selected?0:-1;
     }
     route.hidden=name!=='route'; archive.hidden=name!=='shelf';albumPage.hidden=name!=='album';
-    if(archive.hidden)foldLetter();
+    if(archive.hidden){foldLetter();roll.fold();}
     if(!albumPage.hidden) book.render();
     if(!archive.hidden){notes.load();render();}
   }
@@ -127,9 +137,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
       const line=button.querySelector('[data-route-hint]');
       if(line.textContent!==label) line.textContent=label;
     }
-    const farewell=$('[data-farewell]');
-    farewell.hidden=!state.packed&&!state.keyReturned;
-    if(!farewell.hidden && !archive.hidden) farewell.replaceChildren(farewellStrip(state,lang));
+    if(!archive.hidden)roll.refresh();
     if(post && !archive.hidden)post.attach($('[data-post-keepsake]'));
     if(!archive.hidden)renderChalkShelf($('[data-chalk-pages]'),lang);
     const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
@@ -177,7 +185,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     render();
   }
   function clearJournalHash(){
-    if(['#evening-journal','#island-album','#huanghuayuan'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
+    if(['#evening-journal','#island-album','#huanghuayuan','#last-roll'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
   }
   function close(){
     if(dialog.open){clearJournalHash(); dialog.close();}
@@ -211,7 +219,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   const unsubscribe=evening.subscribe(render);
   const stopPost=post?.save.subscribe(render);
   render();
-  const events=['storage','lakephotochange','islanddiningchange'];
+  const events=['storage','lakephotochange','islanddiningchange','islandpostcardchange'];
   for(const type of events) window.addEventListener(type,render);
   for(const trigger of document.querySelectorAll('[data-evening-open]')){
     trigger.addEventListener('click',event=>{
@@ -231,7 +239,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   dialog.addEventListener('click',event=>{
     // The pocket keeps the current address. Following the same link
     // from a different point on foot will not dispatch hashchange.
-    const here=event.target.closest('a[href="#chalk-circle"],a[href="#campus-archive"]');
+    const here=event.target.closest('a[href="#chalk-circle"],a[href="#campus-archive"],a[href="#campus-post"],a[href="#huanghuayuan"]');
     if(here && here.hash===location.hash && revisit && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
       event.preventDefault();close();revisit();return;
     }
@@ -258,6 +266,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     // walk (or reopened the book) before this callback gets its turn.
     if(dialog.open)return;
     foldLetter();
+    roll.fold();
     const target=opener;
     opener=null;
     const current=document.activeElement;
@@ -275,7 +284,8 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+step+tabs.length)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,deskPostcard,isOpen:()=>dialog.open,dispose(){
+  return {open,close,deskPostcard,lastRoll,isOpen:()=>dialog.open,dispose(){
+    roll.dispose();
     document.removeEventListener('islandpostcard',deskPostcard);
     letters.removeEventListener('toggle',readLetter);
     inbox?.dispose();inbox=null;

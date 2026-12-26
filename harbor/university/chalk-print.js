@@ -1,7 +1,7 @@
 import {chalkPages} from './chalk-rubbings.js';
 import {seats} from './six-puzzle.js';
 
-function words(page,lang){
+export function chalkWords(page,lang){
   const zh=lang==='zh',solid=page.style==='friends';
   const name=kind=>kind?(zh?'实线':'Solid'):(zh?'虚线':'Dashed');
   const heading=solid?(zh?'老朋友先坐':'Friends sat down first'):(zh?'和陌生人拼桌':'Strangers shared a table');
@@ -21,7 +21,7 @@ export function chalkPrint(page,lang,width=1320){
   canvas.width=width;canvas.height=Math.round(width*2/3);
   const g=canvas.getContext('2d');
   g.scale(width/1320,width/1320);
-  const text=words(page,lang),zh=lang==='zh';
+  const text=chalkWords(page,lang),zh=lang==='zh';
   const cream='#fff4cc',amber='#ffc378',board='#284b42',paper='#f0e2bd';
   const serif='Georgia,"Songti SC",SimSun,serif',sans='system-ui,"Microsoft YaHei",sans-serif';
   const label=(value,x,y,font,ink,align='left',space=1160)=>{
@@ -106,7 +106,7 @@ export function renderChalkShelf(host,lang){
   host.replaceChildren();
   const t=(en,zh)=>lang==='zh'?zh:en;
   for(const page of pages){
-    const text=words(page,lang);
+    const text=chalkWords(page,lang);
     const item=document.createElement('figure');
     const image=chalkPrint(page,lang,660);
     image.setAttribute('role','img');

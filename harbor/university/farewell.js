@@ -4,7 +4,7 @@ import {partingNote} from './parting-note.js';
 
 // Use only photos and objects available in this browser. The printed views are
 // scenery, never labelled as photos the visitor took.
-export function farewellStrip(state,lang){
+export function farewellStrip(state,lang,selected){
   const t=(zh,en)=>lang==='zh'?zh:en;
   const strip=document.createElement('section');strip.className='farewell-strip';
   const label=document.createElement('h3');
@@ -19,12 +19,20 @@ export function farewellStrip(state,lang){
     if(frame){mount.className='lake-crop';frame(img);}
     mount.append(img);photo.append(mount,text);frames.append(photo);
   };
-  add(art('university-view.webp'),t('初到校园','First day'));
-  const photo=lakeMemory(lang);
-  if(photo) add(photo.url,photo.caption,photo.frame);
-  else if(state.deskPath) add(art('photo-hunt/center.webp'),state.deskPath.split('').join(' → '));
-  else add(art('north-lake.webp'),t('北湖岸边','North Lake'));
-  add(art('hillside-living.webp'),t('毕业那天','Graduation'));
+  if(selected){
+    for(const {image,caption} of selected){
+      const photo=document.createElement('figure'),text=document.createElement('figcaption');
+      text.textContent=caption;
+      photo.append(image,text);frames.append(photo);
+    }
+  }else{
+    add(art('university-view.webp'),t('初到校园','First day'));
+    const photo=lakeMemory(lang);
+    if(photo) add(photo.url,photo.caption,photo.frame);
+    else if(state.deskPath) add(art('photo-hunt/center.webp'),state.deskPath.split('').join(' → '));
+    else add(art('north-lake.webp'),t('北湖岸边','North Lake'));
+    add(art('hillside-living.webp'),t('毕业那天','Graduation'));
+  }
   const note=document.createElement('p');
   note.textContent=state.keyReturned?t('钥匙放回门边，空着手离岛。','I left the key by the door and walked away empty-handed.'):
     t('行李里只带一件 · ','One thing for the road · ')+t(...eveningItems[state.packed]);

@@ -52,14 +52,15 @@ try{
     result.assets[name]={received,expected};
     assert.equal(received,expected,name+' must match this release');
   }
-  // The portrait sheets are loaded on demand. They must also have reached
-  // Pages, even though a first visit never asks for them.
-  for(const pose of ['together','wave','late']){
-    const name='friends/'+pose+'.webp',file='assets/harbor/'+name;
+  // Portraits and graduation stills are loaded on demand. Verify that they
+  // reached Pages, even though a first visit never asks for them.
+  for(const print of ['friends/together','friends/wave','friends/late',
+    'roll/gate-dawn','roll/books-blue','roll/science-day','roll/residence-sunset','roll/gate-blue']){
+    const name=print+'.webp',file='assets/harbor/'+name;
     const expected=createHash('sha256').update(await readFile(path.join(dist,file))).digest('hex');
     const received=await probe.evaluate(async url=>{
       const response=await fetch(url,{cache:'no-store'});
-      if(!response.ok)throw Error('Pose HTTP '+response.status);
+      if(!response.ok)throw Error('Print HTTP '+response.status);
       const bytes=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
       return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
     },new URL(file+revision,root).href);
