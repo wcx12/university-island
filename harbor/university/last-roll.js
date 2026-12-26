@@ -15,6 +15,31 @@ function el(tag,name,text){
   return n;
 }
 
+// The reading-mode suitcase and the journal shelf must show the same edit.
+function availableRoll(state,lang,post){
+  return rollDeck({lang,state,post:post?.save.get(),lake:lakeFrames(lang),
+    leaf:pocket(INBOX).card?.leaf,chalk:chalkPages()});
+}
+function missingFrame(lang){
+  return lang==='zh'?'有一帧已不在本机。原选片仍保留，请补回素材或改选。':
+    'A frame is missing here. The original edit is safe. Restore the source or choose another frame.';
+}
+export function graduationPage(state,lang,post,current=readRoll(),available){
+  if(!current.frames)return farewellStrip(state,lang);
+  const chosen=locateFrames(available||availableRoll(state,lang,post),current.frames);
+  const picks=chosen?.map(card=>{
+    const image=el('div','roll-on-page','…');
+    image.setAttribute('aria-hidden','true');
+    rollStill(card,lang).then(canvas=>image.replaceChildren(canvas)).catch(()=>{
+      image.textContent=lang==='zh'?'未载入':'Unavailable';
+    });
+    return {image,caption:card.title};
+  });
+  const strip=farewellStrip(state,lang,picks);
+  if(!chosen)strip.append(el('p','roll-warning',missingFrame(lang)));
+  return strip;
+}
+
 // Only three in-use previews are held by the editor. Detached generations
 // cannot replace a newly selected frame when a slow image finally decodes.
 export function createRoll({details,farewell,lang,evening,post}){
@@ -66,13 +91,8 @@ export function createRoll({details,farewell,lang,evening,post}){
 
   let active=0,base,deck,ids,selected=[],stills=[],dirty=false,printing=false,generation=0;
   const defaults=()=>deck.map(pool=>pool[0].id);
-  function collect(state){
-    return rollDeck({lang,state,post:post?.save.get(),lake:lakeFrames(lang),
-      leaf:pocket(INBOX).card?.leaf,chalk:chalkPages()});
-  }
-  function missing(){
-    return t('有一帧已不在本机。原选片仍保留，请补回素材或改选。','A frame is missing here. The original edit is safe. Restore the source or choose another frame.');
-  }
+  const collect=state=>availableRoll(state,lang,post);
+  const missing=()=>missingFrame(lang);
   function warning(code){
     switch(code){
       case 'protected':return t('遇到其他版本的选片，不会覆盖。可以下载这页。','An unfamiliar edit is protected. You can still download this page.');
@@ -132,27 +152,13 @@ export function createRoll({details,farewell,lang,evening,post}){
       });
     }
   }
-  function showShelf(state,current,available){
-    farewell.hidden=!state.packed&&!state.keyReturned;
-    if(farewell.hidden){farewell.replaceChildren();return;}
-    const chosen=locateFrames(available,current.frames);
-    const picks=chosen?.map(card=>{
-      const image=el('div','roll-on-page','…');
-      image.setAttribute('aria-hidden','true');
-      rollStill(card,lang).then(canvas=>image.replaceChildren(canvas)).catch(()=>{
-        image.textContent=t('未载入','Unavailable');
-      });
-      return {image,caption:card.title};
-    });
-    const strip=farewellStrip(state,lang,picks);
-    if(current.frames&&!chosen)strip.append(el('p','roll-warning',missing()));
-    farewell.replaceChildren(strip);
-  }
   function refresh(){
     const state=evening.get(),current=readRoll();
     const opened=details.open;
     if(opened||current.frames)deck=collect(state);
-    showShelf(state,current,deck);
+    farewell.hidden=!state.packed&&!state.keyReturned;
+    if(farewell.hidden)farewell.replaceChildren();
+    else farewell.replaceChildren(graduationPage(state,lang,post,current,deck));
     if(!opened)return;
     if(!dirty){
       base=current;

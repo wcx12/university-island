@@ -1,4 +1,4 @@
-import {farewellStrip} from './farewell.js';
+import {graduationPage} from './last-roll.js';
 import {nextVertices,graphPrompt} from './graph-walk.js';
 import {eveningItems} from './evening-markup.mjs';
 import {comparison} from './memory-book-data.js';
@@ -237,7 +237,7 @@ export function createTextWalk({host,lang,evening,post,onChange}) {
         });
         break;
       case 'graduation':
-        if(state.packed||state.keyReturned) fragment.append(farewellStrip(state,lang));
+        if(state.packed||state.keyReturned) fragment.append(graduationPage(state,lang,post));
         if(post)post.attach(line('div',''));
         say(state.packed||state.keyReturned?t('Choose again to change your decision.','还想改主意的话，可以重新选一次。'):
           t('The suitcase holds one keepsake. You can change it later.','行李箱开着。只能带一件，选好后可以更换。'));

@@ -75,7 +75,7 @@ export async function checkRoll(page,site,options={}){
     assert.equal(await host.locator('summary:focus').count(),1);
   };
   await start(lang);
-  const sheet=book.locator('.farewell-strip'),warning=host.locator('.roll-warning');
+  const sheet=book.locator('[data-farewell] .farewell-strip'),warning=host.locator('.roll-warning');
   const read=()=>peek(page,rollKey);
   const old=initial[rollKey]||null;
   assert.equal(await read(),old);
@@ -144,6 +144,24 @@ export async function checkRoll(page,site,options={}){
     assert.equal(await menu.inputValue(),'leaf-gold');
     await sheet.evaluate(n=>n.scrollIntoView({block:'start'}));
     await snap('saved');
+    if(!world&&mode==='normal'){
+      const captions=await sheet.locator('figcaption').allTextContents();
+      const direct=async button=>how==='key'?button.press('Enter'):hit(button);
+      if(how==='key')await book.locator('#evening-shelf-tab').press('ArrowLeft');
+      else await hit(book.locator('#evening-route-tab'));
+      const place=book.locator('[data-evening-dest=graduation]');
+      if(!await place.isVisible())await direct(book.locator('details:has([data-evening-dest=graduation]) summary'));
+      await direct(place);
+      const suitcase=book.locator('[data-evening-walk] .farewell-strip');
+      await suitcase.locator('.roll-on-page canvas').nth(2).waitFor();
+      assert.deepEqual(await suitcase.locator('figcaption').allTextContents(),captions);
+      assert.match(await suitcase.innerText(),/桌边这封手记仍在/);
+      await snap('case');
+      if(how==='key')await book.locator('#evening-route-tab').press('ArrowRight');
+      else await hit(book.locator('#evening-shelf-tab'));
+      await direct(book.locator('[data-last-roll] summary'));
+      await wait();
+    }
   }else{
     assert.equal(await sheet.count(),0);
     assert.equal(await menu.inputValue(),'island');
