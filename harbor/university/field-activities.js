@@ -138,7 +138,7 @@ export function createFieldActivities(ctx) {
     if(site.id==='home-evening-case' && (choiceId?.startsWith('pack-') || choiceId==='return-key')){
       stage.dispatchEvent(new CustomEvent('islandfarewell',{bubbles:true}));
     }
-    if (ctx.evening?.get().active && !(choice?.postAction??site.postAction)) {
+    if (ctx.evening?.get().active && !site.skipCheckpoint && !(choice?.postAction??site.postAction)) {
       const {x,z}=traveler.root.position;
       ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y],homeFloor:getHomeStorey(ctx.scene)});
     }
@@ -168,7 +168,7 @@ export function createFieldActivities(ctx) {
     const available=reached ? (site.choices || []).filter(c=>c.act!==site.act || c.mesh) : [];
     const primary = !walk ? site.dismountLabel || t('Explore on foot','下车步行') : !reached ? site.approachLabel || t('Walk here','走到这里') : site.act ? site.label : '';
     const explanation=performance.now()<messageUntil && message || (reached ? site.hint : walk ? site.hint || t('Walk to the marker to interact.','走到标记旁即可互动。') : site.dismountHint || t('Leave your vehicle here and walk over.','可以把车停在这里，走过去看看。')) || '';
-    const details=JSON.stringify([site.id,site.title,site.meta,site.fieldUI,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
+    const details=JSON.stringify([site.id,site.title,site.meta,site.fieldUI,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled,c.description])]);
     if (details===signature) return;
     signature=details;
     card.dataset.stopId=site.site||'';

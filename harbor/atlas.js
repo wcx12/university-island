@@ -157,6 +157,10 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     activities?.addPanelActions(stop,body);
     resident?.addStopAction(stop,body);
     if (campus && stop.id==='center') {
+      if(car){
+        const chalk=el('a','wolf-stop-link',t('Meet the three classmates at the board','去黑板前找三个同桌'));
+        chalk.href='#chalk-circle';exhibit.append(chalk);
+      }
       const visit=el('button','wolf-stop-link',t('Share an earbud on the front steps','去门前台阶，分一边耳机'));
       visit.type='button';
       if (car) { visit.onclick=startAtHeadphones; exhibit.append(visit); }
@@ -405,6 +409,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const local=campusWalks.find(p=>hash==='#walk-'+p.id || hash==='#to-'+p.id);
     if (local) hash='#to-'+local.from;
     const id = (hash === '#walk-campus' || followStart(hash)) ? 'teaching'
+      : hash === '#chalk-circle' ? 'center'
       : hash === '#photo-hunt' ? 'vpr'
       : hash.startsWith('#to-') ? hash.slice(4) : null;
     const place = id && stops.find(stop => stop.id === id || stop.workIds.includes(id));
@@ -418,6 +423,17 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       history.replaceState(history.state, '', workId ? '#work-' + workId : '#visit-' + place.id);
     }
     openStop(place, workId, hash);
+    if(hash==='#chalk-circle'){
+      // Land on the playable section below the illustration. A link from
+      // the journal should also lead the keyboard straight to the seats.
+      const heading=panel.querySelector('.six-title');
+      if(heading){
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'start',behavior:'instant'});
+      }
+      return true;
+    }
     const note = hash === '#photo-hunt'
       ? t('The photo hunt uses the 3D map. You can read the TF-VPR paper here.', '实地看图找地点需要 3D 地图。你可以在这里阅读 TF-VPR 论文。')
       : t('This browser is showing the illustrated tour. You can explore this place here.', '当前浏览器使用图文导览，你可以在这里探索这个地点。');
@@ -478,12 +494,12 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       startAtSunTable('play');field?.inviteWolfToSun();
     }
     else if (campus && location.hash==='#island-album') journal?.open('album');
-    else if(campus && ['#campus-fork','#lakeside-chimes'].includes(location.hash)){
+    else if(campus && ['#campus-fork','#lakeside-chimes','#chalk-circle'].includes(location.hash)){
       const lake=location.hash==='#lakeside-chimes';
       if(!field || !car) journal?.open(lake?'north-lake':'gate');
       else {
         startAt(stops.find(s=>s.id===(lake?'north-lake':'center')));changeTransport('walk');
-        const site=field.station(lake?'lake-chimes':'walk-route-wheel');
+        const site=field.station(lake?'lake-chimes':location.hash==='#chalk-circle'?'center-chalk':'walk-route-wheel');
         if(site && car.canWalkAt(site.x,site.z)){car.reset(site.x,site.z,Math.PI/2);field.chooseStation(site.id);}
         else if(site) guideToFieldStation(site.id);
       }
@@ -582,7 +598,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|meet-table-friends)$)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|chalk-circle|meet-table-friends)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();

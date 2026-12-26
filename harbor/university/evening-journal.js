@@ -1,4 +1,5 @@
 import {farewellStrip} from './farewell.js';
+import {renderChalkShelf} from './chalk-print.js';
 import {eveningDestinations,eveningItems} from './evening-markup.mjs';
 import {createJournalNotes} from './journal-notes.js';
 import {createMemoryBook} from './memory-book.js';
@@ -130,6 +131,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     farewell.hidden=!state.packed&&!state.keyReturned;
     if(!farewell.hidden && !archive.hidden) farewell.replaceChildren(farewellStrip(state,lang));
     if(post && !archive.hidden)post.attach($('[data-post-keepsake]'));
+    if(!archive.hidden)renderChalkShelf($('[data-chalk-pages]'),lang);
     const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
     $('[data-progress]').textContent=[
       state.active?t('今晚进行中','In progress'):state.deskItem?t('今晚已收尾','Evening complete'):t('今晚未出发','Ready for a walk'),

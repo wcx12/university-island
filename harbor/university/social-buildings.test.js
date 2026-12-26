@@ -47,11 +47,18 @@ test('the outdoor six-person puzzle can still be seen below the seminar wing',t=
   const active=chalk.interactions()[0].choices.filter(c=>c.mesh);
   assert.equal(active.length,6);
   const direction=new Vector3(14,34,46).normalize();
+  const {view}=chalk.interactions()[0];
+  const closeView=view.cameraOffset.clone().normalize();
   const targets=scene.children.filter(parent=>parent!==station.mesh);
   for(const {mesh,label} of active) {
     const from=mesh.getWorldPosition(new Vector3()).addScaledVector(direction,30);
     const hits=new Raycaster(from,direction.clone().negate(),0,29.97).intersectObjects(targets,true);
     assert.equal(hits.length,0,'unobstructed chalk circle '+label);
+    // Near clipping discards the front of the wing. The two pendants
+    // must still miss the face of each label, even at the active angle.
+    const near=mesh.getWorldPosition(new Vector3()).addScaledVector(closeView,view.nearDepth);
+    const blockers=new Raycaster(near,closeView.clone().negate(),0,view.nearDepth-.03).intersectObjects(targets,true);
+    assert.equal(blockers.length,0,'unobstructed relay seat '+label);
   }
 });
 

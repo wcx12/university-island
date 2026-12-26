@@ -6,7 +6,7 @@
   border-radius: 8px;
   background: #f6f0df;
 }
-.six-table .six-title { margin: 0 0 4px; font: 650 17px/1.35 var(--sans); }
+.six-table .six-title { margin: 0 0 4px; font: 650 17px/1.35 var(--sans); scroll-margin-top: 96px; }
 .six-table .six-rule, .six-table .six-status { margin: 0; font: 13px/1.5 var(--sans); }
 .six-board {
   position: relative;
@@ -47,3 +47,57 @@
 .six-hint summary { width: fit-content; padding: 5px 0; cursor: pointer; }
 .six-hint summary:focus-visible { outline: 2px solid #a7492d; outline-offset: 2px; }
 .six-hint p { margin: 3px 0 0; }
+.six-group { margin: 8px 0; display: flex; align-items: center; gap: 10px; }
+.six-group .six-partner { border-color: #2c5748; background: #2c5748; color: #fff9e9; }
+.six-group .six-reply { margin: 0; color: #385144; font: 13px/1.55 var(--serif); }
+[data-chalk-pages] figure { margin: 16px 0; border-block-start: 1px solid #c9bc9e; padding-top: 16px; }
+[data-chalk-pages] canvas { display: block; width: min(100%, 495px); height: auto; }
+[data-chalk-pages] figcaption { margin: 8px 0; font: 14px/1.6 var(--serif); }
+#evening-dialog [data-chalk-pages] .evening-ink {
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start;
+}
+[data-chalk-pages] [role="status"]:empty { display: none; }
+.six-board .six-seat.six-point { outline: 3px dotted #ffe391; outline-offset: 4px; }
+.six-board .six-seat.six-point:focus-visible { outline-style: solid; }
+.six-board .six-seat:disabled { cursor: default; opacity: .74; }
+@media (forced-colors: active) {
+  /* The chalk strokes are bitmap pixels. Keep a dark backing directly
+     under them. All interactive elements still use system colours. */
+  .six-lines { forced-color-adjust: none; background: #102923; }
+  .six-board .six-seat[aria-pressed="true"],
+  .field-card[data-field-ui="chalk"] button[aria-pressed="true"] {
+    border: 5px double ButtonText;
+    text-decoration: underline;
+  }
+  .six-board .six-seat:disabled { opacity: 1; }
+}
+@media (max-width: 460px) {
+  .six-group { flex-wrap: wrap; gap: 5px; }
+  .six-group .six-reply { flex-basis: 100%; }
+  .six-next { min-height: 42px; }
+}
+
+.field-card[data-field-ui="chalk"] {
+  width: 100%;
+  --chalk-line: #315746;
+}
+.field-card[data-field-ui="chalk"] .field-meta {
+  margin: 2px 0; color: #713e26; font: 650 12px/1.35 var(--sans);
+}
+.field-card[data-field-ui="chalk"] .field-choice-group[data-group="seat"] {
+  order: -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  flex-basis: 100%; gap: 4px; min-width: 0;
+}
+.field-card[data-field-ui="chalk"] .field-actions button {
+  padding: 5px 7px; min-height: 36px;
+}
+.field-card[data-field-ui="chalk"] .field-actions button[data-kind="seat"] {
+  min-height: 39px; min-width: 0; font: 650 15px/1 var(--serif);
+}
+.field-card[data-field-ui="chalk"] [data-field-choice="chalk-partner"] {
+  border: 1px solid var(--chalk-line); color: #fff7d7; background: var(--chalk-line);
+}
+@media(max-height: 520px) {
+  .field-card[data-field-ui="chalk"] .field-actions button { min-height: 32px; padding: 4px; }
+  .field-card[data-field-ui="chalk"] .field-actions button[data-kind="seat"] { min-height: 32px; }
+}

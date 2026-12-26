@@ -2,6 +2,7 @@ import {checkEvening,checkJournalAccess} from './check-evening.mjs';
 import {checkBookshop,checkDelivery} from './check-bookshop.mjs';
 import {checkPostcard} from './check-postcard.mjs';
 import {checkGroup} from './check-group.mjs';
+import {checkChalk} from './check-chalk.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -456,6 +457,8 @@ try {
   await check('Read the board, take and collect a photograph, then resume an ordinary close-up hunt',page=>checkDelivery(page,root.href));
   await check('Preview, confirm and reopen a local graduation letter without rewriting the journal',page=>checkPostcard(page,root.href));
   await check('Take a group portrait, pin it alongside a reply and open it in the other language',page=>checkGroup(page,root.href));
+  await check('Pass the chalk by keyboard and download a journal rubbing in the other language',
+    page=>checkChalk(page,root.href,{how:'key',lang:'en',style:'strangers'}));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser?.close();

@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { createSixPuzzle, drawSixLines, seats } from './six-puzzle.js';
+import {createChalkRelay} from './chalk-relay.js';
+import {keepChalk} from './chalk-rubbings.js';
 
 export function createWorldChalk({scene, lang, stops}) {
   const center = stops.find(stop => stop.id === 'center');
   const t = (en,zh) => lang === 'zh' ? zh : en;
   const puzzle = createSixPuzzle();
+  const relay=createChalkRelay(puzzle,lang);
   const width = 6.22, height = 2.19;
   const labelRadius = 11;
-  // The front corner of the folded roof covers the right side from the footpath.
-  // Keep all six chalk circles on the exposed portion of the original board.
+  // Keep the six circles visible from the footpath, leaving room for the
+  // first completed triangle in the margin when a classmate takes a turn.
   const graphScale = .78, graphLeft = 3;
   const seatX = x => graphLeft + x * graphScale;
   const canvas = document.createElement('canvas');
@@ -45,28 +48,60 @@ export function createWorldChalk({scene, lang, stops}) {
       chalk.strokeStyle = picked ? '#ebae60' : '#e3e2c3';
       chalk.lineWidth = picked ? 2.4 : 1.5;
       chalk.fill(); chalk.stroke();
+      if(label===relay.marker?.label){
+        chalk.save();
+        chalk.beginPath();chalk.ellipse(seatX(x),y,16,22.88,0,0,Math.PI*2);
+        chalk.strokeStyle='#ffe49f';chalk.lineWidth=2;chalk.setLineDash([2.1,3.8]);
+        chalk.stroke();chalk.restore();
+      }
       // Compensate for the wide board. The circles and letters stay in proportion.
       chalk.save(); chalk.translate(seatX(x),y); chalk.scale(1,1.43);
       chalk.font = 'bold 17px Georgia, serif'; chalk.textAlign = 'center'; chalk.textBaseline = 'middle';
       chalk.fillStyle = picked ? '#25473b' : '#f7ecd1'; chalk.fillText(label,0,.7);
       chalk.restore();
     }
+    if(relay.first){
+      // The blank right margin stays clear of all six original hit targets.
+      chalk.save();chalk.translate(322,62);chalk.scale(1,1.43);
+      chalk.strokeStyle='#ffe4a1';chalk.fillStyle='#ffe4a1';chalk.lineWidth=1.9;
+      chalk.font='bold 12px Georgia, serif';chalk.textAlign='center';
+      if(relay.first.kind==='strangers')chalk.setLineDash([3,3]);
+      chalk.beginPath();chalk.moveTo(0,0);chalk.lineTo(-21,35);chalk.lineTo(21,35);
+      chalk.closePath();chalk.stroke();
+      const [a,b,c]=relay.first.seats;
+      chalk.fillText(a,0,-5);chalk.fillText(b,-26,46);chalk.fillText(c,26,46);
+      chalk.restore();
+    }
     texture.needsUpdate = true;
   }
 
-  const viewing = {x:center.x-2, y:1.85, z:center.z-.85, width:9.2, height:6.9};
+  // A shallow view keeps both pendants above A and B. Reserve room for the
+  // real controls so the side rail never overlaps a seat on a narrow screen.
+  const viewing = {x:center.x-2.13, y:2.24, z:center.z-2.5, width:6.96,height:4.5,
+    table:true,nearDepth:12.5,cameraOffset:new THREE.Vector3(0,.348,1).normalize().multiplyScalar(235)};
   const stand = {x:center.x-2.13, z:center.z+2.32, radius:2.55};
   let playing = false;
   const choices = seats.map(([label],i) => ({
     id:'seat-'+label, label, mesh:hits[i],
+    kind:'seat',
+    get description(){
+      const friends=puzzle.friendsOf(label);
+      return t('Seat '+label+'. Knows '+friends.join(', ')+'.','座位 '+label+'。认识 '+friends.join('、')+'。');
+    },
     get pressed() { return puzzle.selected.includes(label); },
     get disabled() { return puzzle.selected.length===3 && !puzzle.selected.includes(label); },
-    act() { puzzle.pick(label); paint(); },
+    act() { relay.pick(label); paint(); },
   }));
-  choices.push({id:'next', label:t('New seating','换一桌'), act() { puzzle.next(); paint(); }});
+  choices.push({id:'chalk-partner',get label(){return relay.label;},act(){
+    const pair=relay.act();
+    if(pair)relay.respond(keepChalk(pair,lang));
+    paint();
+  }});
+  choices.push({id:'next', label:t('New seating','换一桌'), act() { relay.next(); paint(); }});
 
   function hint() {
     const selected = puzzle.selected.join(' · ');
+    if(relay.prompt)return (!relay.pair&&puzzle.selected.length===3?selected+'　':'')+relay.prompt;
     switch (puzzle.result) {
       case 'friends': return t(selected + ' all know each other.',selected + ' 两两认识，找到了！');
       case 'strangers': return t(selected + ' are mutual strangers.',selected + ' 两两都不认识，找到了！');
@@ -88,6 +123,7 @@ export function createWorldChalk({scene, lang, stops}) {
     },
     interactions() {
       return [{...stand,id:'center-chalk', title:t('Six-person chalkboard','六人黑板'),
+        fieldUI:playing?'chalk':undefined,meta:playing?relay.summary:'',skipCheckpoint:true,
         pinX:board.position.x, pinY:board.position.y+.96, pinZ:board.position.z,
         mesh:board, label:playing ? t('Put the chalk down','放下粉笔') : t('Pick up the chalk','拿起粉笔'),
         hint:playing ? hint() : t('Solve the puzzle on the board.','到黑板前试试六人问题。'),
