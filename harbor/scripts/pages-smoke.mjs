@@ -14,11 +14,14 @@ const index = Number(process.env.SMOKE_INDEX ?? 0);
 const total = Number(process.env.SMOKE_TOTAL ?? 1);
 assert.ok(Number.isInteger(index) && Number.isInteger(total) && index >= 0 && index < total, 'Invalid smoke shard');
 let journey = 0;
-const browser = await chromium.launch(process.env.ISLAND_CHROME ? {channel:'chrome'} : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+let browser;
 
 async function check(name, test) {
   if (journey++ % total !== index) return;
   console.time(name);
+  // A fresh context isolates site data but retains the same GPU process.
+  // Retire SwiftShader's previous scenes before starting the next journey.
+  browser = await chromium.launch(process.env.ISLAND_CHROME ? {channel:'chrome'} : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   // On a CPU-only browser a reload can block on retiring a full WebGL
@@ -40,6 +43,8 @@ async function check(name, test) {
     throw error;
   } finally {
     await context.close();
+    await browser.close();
+    browser=undefined;
   }
 }
 
@@ -453,5 +458,5 @@ try {
   await check('Take a group portrait, pin it alongside a reply and open it in the other language',page=>checkGroup(page,root.href));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
-  await browser.close();
+  await browser?.close();
 }

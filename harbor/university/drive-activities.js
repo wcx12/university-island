@@ -49,8 +49,8 @@ export function createDriveActivities({
   const hunt = createPhotoHunt({ stage, lang, stops, post, aimPrint,
     startDriving() { clearDestination(); startDriving(); },
     getPosition:() => car.root.position,
-    captureView(stop,subject) {
-      renderScene();
+    captureView(stop,subject,hasFrame) {
+      if(!hasFrame)renderScene();
       const canvas = renderer.domElement;
       const result = stop ? evaluatePhoto({stop, camera:getCamera(), scene, traveler:car.root,
         width:canvas.width, height:canvas.height},subject) : {points:[],copies:[]};
@@ -279,6 +279,8 @@ export function createDriveActivities({
     controls:dt => mouse.active ? mouse.update(dt) : {},
     update, takeOver, stopMouse, resetRoute,
     hasModal:hunt.hasModal,
+    holdFrame:hunt.holdFrame,
+    get awaitingFrame(){return hunt.awaitingFrame;},
     drawMap(ctx,xs,zs) {
       if (route && routeIndex < route.points.length-1) {
         ctx.save();

@@ -80,11 +80,13 @@ for(const [index,size] of profiles.entries()){
           await page.keyboard.down('j');
           await page.waitForTimeout(1050);await page.keyboard.up('j');
           await settle();await hit(hud);await hit(panel.locator('.hunt-primary'));
+          await panel.locator('.hunt-feedback').waitFor();
           assert.equal(await panel.locator('.hunt-cell').count(),0,'An off-target photo must fail');
           assert.equal(await page.evaluate(key=>localStorage.getItem(key),postPrefix+id+'.frame'),null);
           await snap(id+'-off-target');await hit(panel.locator('.hunt-aim'));await settle();
         }
         await hit(hud);await hit(panel.locator('.hunt-primary'));
+        await panel.locator('.hunt-feedback').waitFor();
         await snap(id+'-capture');
         const feedback=await panel.locator('.hunt-feedback').innerText();
         assert.equal(await panel.locator('.hunt-cell').count(),9,feedback);

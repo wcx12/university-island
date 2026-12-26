@@ -1,7 +1,7 @@
-import { detailInCell, photoCrop } from './photo-landmarks.js';
+import { detailInCell } from './photo-landmarks.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './exhibit-links.js';
 import {findPrint,letters,textFor} from './campus-post-data.js';
-import {maxPhotoChars} from './campus-post-state.js';
+import {developPhoto,printCrop} from './photo-paper.js';
 import {readingPeriod} from './campus-time.js';
 
 // The clues are views of the island's actual models. Keep each check anchored
@@ -55,25 +55,6 @@ function print(src, alt, caption) {
   return figure;
 }
 
-// Make a print from this driver's current view. Rendering immediately before
-// drawImage also works with WebGL's default preserveDrawingBuffer=false.
-function snapshot(source) {
-  const {x,y,w,h} = photoCrop(source.width,source.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = 720;
-  canvas.height = 480;
-  canvas.getContext('2d').drawImage(source, x, y, w, h, 0, 0, 720, 480);
-  const shot=canvas.toDataURL('image/jpeg', .88);
-  if(shot.length<=maxPhotoChars)return {shot,copy:shot};
-  // Keep the full view for the hunt. Only the optional bookshop copy has
-  // to fit into the local progress budget.
-  const small=document.createElement('canvas');
-  small.width=480;small.height=320;
-  small.getContext('2d').drawImage(canvas,0,0,480,320);
-  const jpeg=small.toDataURL('image/jpeg',.68);
-  return {shot,copy:jpeg.length<=maxPhotoChars?jpeg:null};
-}
-
 export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDriving, getPosition, captureView, clearInput }) {
   const t = (en, zh) => lang === 'zh' ? zh : en;
   const local=textFor(lang);
@@ -97,6 +78,7 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
   let index = 0;
   let playing = false;
   let attempt = null;
+  let paper,developing;
   let hintOpen = false;
   let departing = false;
   let job=null,held=null;
@@ -168,6 +150,7 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
   }
 
   function clearRound() {
+    paper=developing=undefined;
     attempt = null;
     hintOpen = false;
   }
@@ -229,6 +212,8 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
 
   // A route change can hide the clue without ending the current round.
   function close() {
+    paper=developing=undefined;
+    dialog.removeAttribute('aria-busy');
     if (!dialog.open) return null;
     const from = origin;
     leaving = false;
@@ -250,16 +235,42 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
     }
   }
 
-  function check() {
+  function hasShutter(){
+    return dialog.open && playing && !attempt && !departing && !developing && stage.classList.contains('driving');
+  }
+  function holdFrame(source){
+    if(!hasShutter())return;
+    // A failed copy falls back to a fresh render when pressing the shutter.
+    try{paper=printCrop(source);}catch{paper=null;}
+  }
+  async function check(event) {
+    if(!hasShutter())return;
+    const shutter=event.currentTarget;
+    developing=shutter;
+    dialog.setAttribute('aria-busy','true');
+    shutter.setAttribute('aria-disabled','true');
+    shutter.textContent=t('Developing…','正在冲洗…');
     const round = order[index];
     const near = distanceToStop(round) <= 10;
+    let result;
     try {
-      const {canvas,points,copies}=captureView(near?round.stop:null,job?.id);
+      const {canvas,points,copies}=captureView(near?round.stop:null,job?.id,Boolean(paper));
       const period=document.getElementById('campus-time')?.dataset.period||readingPeriod();
-      attempt = {near,points,copies,...snapshot(canvas),period,selected:null,correct:false};
+      const exposure=paper||printCrop(canvas);
+      paper=undefined;
+      // Chromium can synchronously wait for outstanding GPU work even at
+      // the start of toBlob. Let the busy label paint and the click finish.
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      if(developing!==shutter || !dialog.open)return;
+      result = {near,points,copies,...await developPhoto(exposure),period,selected:null,correct:false};
     } catch {
-      attempt = {near, points:[], shot:null, selected:null, correct:false};
+      result = {near, points:[], shot:null, selected:null, correct:false};
     }
+    // Escape, retake and changing assignments all invalidate the old button.
+    if(developing!==shutter || !dialog.open)return;
+    developing=undefined;
+    dialog.removeAttribute('aria-busy');
+    attempt=result;
     render();
     (dialog.querySelector('.hunt-cell') || dialog.querySelector('.hunt-feedback'))?.focus();
   }
@@ -459,5 +470,6 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
   });
   updateTab();
   return { addHomeShortcut, open, close, cancel, startPrint, finishPrint, hasModal: () => dialog.open,
+    holdFrame,get awaitingFrame(){return paper===undefined && hasShutter();},
     get printSubject(){return job?.id;} };
 }

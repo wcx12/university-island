@@ -1072,8 +1072,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (!mapOnScreen && !driving) { clock.reset(); return; }
       const paused = Boolean(panel.open || talking() || activities?.hasModal());
       // Keep the last map frame under reading dialogs. Resize gets one fresh
-      // frame, and the photo shutter can still draw the camera on demand.
-      if (paused && frozenBackdrop && mount.clientWidth === width && mount.clientHeight === height) {
+      // frame, as does a camera opened before the last dialog has cleared.
+      if (paused && frozenBackdrop && !activities?.awaitingFrame && mount.clientWidth === width && mount.clientHeight === height) {
         clock.reset();
         return;
       }
@@ -1229,6 +1229,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       const showTraveler=car.root.visible;
       if(onsiteView?.nearDepth && activeCamera===camera) car.root.visible=false;
       try { renderScene(); } finally { car.root.visible=showTraveler; }
+      if(paused)activities?.holdFrame?.(renderer.domElement);
       frozenBackdrop = paused;
       for (const pin of pins) {
         projected.copy(pin.position).project(activeCamera);
