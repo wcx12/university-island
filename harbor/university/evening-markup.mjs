@@ -16,6 +16,7 @@ export const eveningDestinations = [
     ['teaching','教学楼','Teaching building','拿张图论草稿','Pick up a graph sketch'],
     ['center','学创中心','Innovation Center','在黑板前接着想','Continue the discussion'],
     ['library','图书馆','Library','可选 · 为读者挑论文','Optional · recommend a paper'],
+    ['garden','长椅四行诗','Four benches','坐在柳树下，给校园留一句','Leave a line beneath the willows'],
   ]},
   {group:['回家路上','Along the way'], sites:[
     ['gate','校门路口','Campus gate','选接下来走的路','Choose your next turn'],
@@ -84,6 +85,7 @@ export function eveningDialog({lang,base,revision}) {
       <div data-post-keepsake hidden></div>
       <div data-chalk-pages hidden></div>
       <div data-orange-book hidden tabindex="-1"></div>
+      <section data-garden-book hidden tabindex="-1"></section>
       <details class="evening-group hy-receiver" data-hy-details>
         <summary>${t('从黄花园寄来的明信片','Postcard from Huanghuayuan')}<span aria-hidden="true">+</span></summary>
         <div data-hy-receiver></div>

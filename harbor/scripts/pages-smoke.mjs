@@ -5,6 +5,7 @@ import {checkGroup} from './check-group.mjs';
 import {checkChalk} from './check-chalk.mjs';
 import {checkRoll} from './check-last-roll.mjs';
 import {checkOranges} from './check-oranges.mjs';
+import {checkGarden} from './check-garden.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -465,6 +466,8 @@ try {
     page=>checkRoll(page,root.href,{how:'click',lang:'zh'}));
   await check('Carry oranges to both pairs, keep the first peel and preview a graduation frame',
     page=>checkOranges(page,root.href,{how:'key',lang:'en',way:'whole'}));
+  await check('Write four garden lines, revise one and keep the illustrated page in both languages',
+    page=>checkGarden(page,root.href,{how:'key',lang:'zh'}));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser?.close();

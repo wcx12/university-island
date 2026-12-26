@@ -17,6 +17,7 @@ import { createEveningFriends } from './evening-friends.js';
 import { createRockVisitor } from './rock-visitor.js';
 import {createBookshopBoard} from './bookshop-board.js';
 import {createOrangeWalk} from './orange-world.js';
+import {createGardenWalk} from './garden-world.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -32,7 +33,8 @@ export function createFieldActivities(ctx) {
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
   const fruit=createOrangeWalk(ctx);
-  systems.push(fruit);
+  const garden=createGardenWalk(ctx);
+  systems.push(fruit,garden);
   if(ctx.post)systems.push(createBookshopBoard(ctx));
   systems.push(sunTable,eleven,createRockVisitor(ctx),...[createEveningHome,createEveningStudies,createEveningLane,
     createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
@@ -83,6 +85,7 @@ export function createFieldActivities(ctx) {
     let best=Infinity;
     nearby=null;
     for (const site of sites) {
+      if(site.passive&&!inReach(site)&&chosenStation!==site.id&&activities.trip?.field!==site.id)continue;
       const d=distance(site);
       // An actionable object takes precedence over a closer object still out of reach.
       const score=d-(inReach(site) ? localLimit : 0);
@@ -136,7 +139,7 @@ export function createFieldActivities(ctx) {
     else actionPoint.set(site.pinX??site.x,traveler.root.position.y+1.1,site.pinZ??site.z);
     const wave=site.id==='wolf-evening-hello' && (!ctx.world?.companion?.greeting || choiceId==='wolf-evening-goodbye');
     if (wave) traveler.gesture?.('wave');
-    else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y,site.handPoint?'pass':undefined);
+    else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y,site.handPoint?(site.handKind??'pass'):undefined);
     message='';
     announce(action());
     if(site.id==='home-evening-case' && (choiceId?.startsWith('pack-') || choiceId==='return-key')){
@@ -253,7 +256,7 @@ export function createFieldActivities(ctx) {
       // Do not put unrelated action pins under the route card or its Stop
       // button. Stopping anywhere immediately restores local discoveries.
       if(activities.followingRoute) continue;
-      if(site.fieldUI==='orange'&&site===nearby&&inReach(site))continue;
+      if((site.fieldUI==='orange'||site.fieldUI==='garden')&&site===nearby&&inReach(site))continue;
       if (distance(site)>(site.pinRange??localLimit)) continue;
       if(site.site==='home' && stage.dataset.cameraView==='first' && !house.homePinVisible(camera.position,site)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
@@ -325,6 +328,7 @@ export function createFieldActivities(ctx) {
       }
     },
     chooseStation(id) { chosenStation=id; },
+    gardenVisit:garden.current,
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),
     homeArchive:systems.find(s=>s.archiveSpot).archiveSpot,
     getSunBoard:sunTable.getContext, inviteWolfToSun:sunTable.inviteWolf,

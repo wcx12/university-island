@@ -261,7 +261,7 @@ export function createDriveActivities({
       if (!road) return false;
       select({id:site.id,field:site.id,x:site.x,z:site.z,radius:site.radius,
         parkX:road[0],parkZ:road[1],[lang]:{name:site.title||site.label}});
-      if(follow && car.mode==='walk') moveTo(goalFor(destination),true);
+      if(follow && car.mode==='walk') moveTo(goalFor(destination),true,'',follow==='jog');
       return true;
     },
     planFootpath:footpaths.plan,

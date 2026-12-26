@@ -268,6 +268,7 @@ export function addScenery(kit) {
       box(b,u,.466,0,.11,.072,.56,'#5a7064');
     }
     block(x,z,1.70,1.21);
+    return obstacles.at(-1);
   }
   function garden(x,z,scale=1) {
     const radius=4.25*scale;
@@ -275,7 +276,8 @@ export function addScenery(kit) {
     occupy(x,z,radius);
     addReadingGarden(kit,x,z,scale);
     tree(x,z,3.7*scale,'willow',true);
-    bench(x+3*scale,z+.42,Math.PI/2);
+    const seat=bench(x+3*scale,z+.42,Math.PI/2);
+    seat.readingGarden=x;
     block(x,z,4.16*scale,4.16*scale);
   }
   [[-50,-64,1],[-24,-64,.83],[-36,-46,.88],[-46,-46,.82],[-50,0,.80],

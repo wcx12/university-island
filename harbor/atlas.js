@@ -255,7 +255,26 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       stage.scrollIntoView({block:'nearest',behavior:'instant'});
     }
   }
+  function visitGarden(direct=false,index,follow=false){
+    if(!field||!car){journal?.open('garden');return;}
+    const id=index===undefined?field.gardenVisit?.():'garden-'+index;
+    const site=id&&field.station(id);
+    if(!site){journal?.open('garden');return;}
+    if(panel.open)panel.close();
+    if(direct||!driving){
+      if(!driving)startAt(stops.find(s=>s.id==='library'));
+      clearInput();activities.resetRoute();
+      changeTransport('walk');
+      if(car.canWalkAt(site.x,site.z))car.reset(site.x,site.z,Math.PI);
+      else guideToFieldStation(site.id);
+      field.chooseStation(site.id);selectCamera('third');
+    }else{
+      changeTransport('walk');guideToFieldStation(site.id,follow);
+    }
+    stage.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function guideEvening(id) {
+    if (id==='garden') { visitGarden();return; }
     if (id==='oranges') { visitOranges();return; }
     if (!car || !field) { journal.open(id); return; }
     if (!evening.get().active && id!=='graduation') evening.start();
@@ -471,6 +490,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if(campus && location.hash==='#huanghuayuan'){journal?.deskPostcard();return;}
     if(campus && location.hash==='#last-roll'){journal?.lastRoll();return;}
     if(campus && location.hash==='#orange-walk'){visitOranges(true);return;}
+    if(campus && location.hash==='#reading-garden'){visitGarden(true);return;}
     if (campus && !car && openStaticDestination(location.hash)) return;
     const follow=followStart(location.hash), shot=heroShot(location.hash);
     const walk=campus && campusWalks.find(p=>location.hash==='#walk-'+p.id);
@@ -591,7 +611,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
       if(post?.isOpen() && location.hash!=='#campus-post')post.close(true);
-      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album','#huanghuayuan','#last-roll','#orange-walk'].includes(location.hash)) journal.close();
+      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album','#huanghuayuan','#last-roll','#orange-walk','#reading-garden'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !heroShot(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
@@ -616,7 +636,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|chalk-circle|meet-table-friends|orange-walk)$)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|chalk-circle|meet-table-friends|orange-walk|reading-garden)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();
@@ -1035,6 +1055,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,post,guideToFieldStation,soundEnabled:()=>sound,
       oranges:journal?.oranges,openOrangeBook:journal?.openOrangeBook,
+      garden:journal?.garden,openGarden:journal?.openGarden,visitGarden,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     const meetingPins = [];
     for (const option of stage.querySelectorAll('#island-destination option[value^="eleven-"]')) {

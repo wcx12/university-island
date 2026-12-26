@@ -32,6 +32,15 @@
   #evening-dialog .roll-frame strong{font-size:11px}
   #evening-dialog .roll-actions button{padding-inline:7px;font-size:13px}
 }
+#evening-dialog [data-garden-book]{position:relative;margin:18px 0;scroll-margin-block-start:18px;border-block-start:1px dashed #a9a88c;padding-top:15px;color:#203d34}
+#evening-dialog [data-garden-book] h3{margin:0 0 8px;font:650 19px/1.5 var(--serif)}
+#evening-dialog [data-garden-book] blockquote{margin:10px 0;white-space:pre-line;font:500 17px/1.8 var(--serif)}
+#evening-dialog [data-garden-book] p{margin:5px 0;font:500 15px/1.55 var(--sans)}
+#evening-dialog [data-garden-book] canvas{display:block;width:min(100%,440px);height:auto;border:1px solid #c6bb93}
+#evening-dialog [data-garden-book] button{border-radius:4px;min-height:44px;padding:7px 10px;max-width:100%;white-space:normal;font:650 14px/1.35 var(--sans);margin-top:7px;border:1px solid #9ca188;background:#fffaf0;color:#264239}
+@media(forced-colors:none) and (min-width:550px){
+  #evening-dialog .garden-transcript{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 @media(forced-colors:active){
   #evening-dialog .roll-frame[aria-pressed=true]{border-color:Highlight}
   #evening-dialog .roll-frame:focus-visible{outline:3px dashed ButtonText}

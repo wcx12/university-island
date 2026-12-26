@@ -1,6 +1,7 @@
 import {graduationPage} from './last-roll.js';
 import {orangeScene,orangeWarning} from './orange-story.js';
 import {orangeStop} from './orange-trip.js';
+import {gardenPassage,gardenWarning,written,nextBench} from './garden-page.js';
 import {readingPeriod} from './campus-time.js';
 import {nextVertices,graphPrompt} from './graph-walk.js';
 import {eveningItems} from './evening-markup.mjs';
@@ -12,6 +13,7 @@ import {explainRank,libraryQuery, libraryWords, rankSamplePapers, sampleReaders}
 
 const names={
   oranges:['A bag of oranges','一袋橘子'],
+  garden:['Four benches','长椅四行诗'],
   teaching:['The teaching building','教学楼'],center:['The discussion table','学创中心讨论桌'],
   library:['The library workbench','图书馆实验桌'],gate:['The gate signpost','校门路牌'],
   print:['The print window','街角打印亭'],canteen:['The canteen window','食堂窗口'],
@@ -24,7 +26,8 @@ const objects=Object.fromEntries(Object.entries(eveningItems).map(([key,[zh,en]]
 
 // This is the text counterpart to walking up to a prop. Persistent discoveries
 // share the same evening store and restaurant recipes as the 3D campus.
-export function createTextWalk({host,lang,evening,post,oranges,openOrangeBook,onChange}) {
+export function createTextWalk({host,lang,evening,post,oranges,openOrangeBook,garden,openGarden,onChange}) {
+  let bench=0,editing=false;
   let errandAt;
   const t=(en,zh)=>lang==='zh'?zh:en;
   let place='teaching', route=[], sceneStep=0, feedback='', reader='', rule='', compared=false, delivered='';
@@ -38,6 +41,7 @@ export function createTextWalk({host,lang,evening,post,oranges,openOrangeBook,on
   function select(id) {
     if (!Object.hasOwn(names,id)) return false;
     if(id==='oranges')errandAt=orangeStop(oranges.get());
+    if(id==='garden'){bench=nextBench(garden.get());editing=false;}
     if (place!==id) { clearLocal(); place=id; }
     render();
     return true;
@@ -189,6 +193,33 @@ export function createTextWalk({host,lang,evening,post,oranges,openOrangeBook,on
       }
     }
     switch(place) {
+      case 'garden':{
+        const page=garden.get();
+        const part=gardenPassage(page,bench,readingPeriod(),lang,oranges.get().kept);
+        const done=written(page)===4;
+        line('h4',part.name+' · '+part.progress).setAttribute('aria-live','polite');
+        say(part.lead);
+        if(part.ink===null||editing){
+          say(part.clue);
+          part.choices.forEach((label,i)=>button('garden-line-'+i,label,()=>{
+            editing=false;
+            if(i!==part.ink)garden.act(bench,i,page);
+          }));
+        }else{
+          say(part.reply);
+          if(done)button('garden-proof',t('Read the poem','翻看四行诗'),openGarden);
+          button('garden-next',t('Next · ','走到')+part.nextName,()=>{bench=part.next;});
+          button('garden-revise',t('Revise this line','改这一行'),()=>{editing=true;});
+        }
+        if(garden.issue){
+          say(gardenWarning(garden.issue,lang));
+          if(garden.issue==='unavailable')button('garden-retry',t('Retry saving','重试保存'),()=>garden.retry());
+          if(garden.issue==='conflict')button('garden-load',t('Discard edits and reload','放弃修改，读本机诗页'),()=>{
+            if(garden.load()){bench=nextBench(garden.get());editing=false;}
+          });
+        }
+        break;
+      }
       case 'oranges':{
         const current=oranges.get(),light=readingPeriod();
         const scene=orangeScene(current,errandAt,light,lang);
