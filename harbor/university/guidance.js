@@ -47,11 +47,16 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
   cue.append(direction, instruction);
   details.append(cue, distance);
   const follow = make('button', 'uni-route-follow', t('Follow route', '沿路线前往'));
-  follow.type = 'button';
-  follow.addEventListener('click', () => {
-    if (onFollow() && !stopMouse.hidden) stopMouse.focus({preventScroll:true});
-  });
-  destination.append(header, details, follow);
+  const jog = make('button', 'uni-route-jog', t('Jog', '慢跑前往'));
+  const actions = make('div', 'uni-route-actions');
+  for(const button of [follow,jog]){
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      if (onFollow(button===jog) && !stopMouse.hidden) stopMouse.focus({preventScroll:true});
+    });
+  }
+  actions.append(follow,jog);
+  destination.append(header, details, actions);
 
   const mouse = make('div', 'uni-mouse-status');
   const mouseText = make('span', '');
@@ -108,7 +113,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
 
   function setDestination(stop) {
     selected = stop || null;
-    follow.hidden = !stop;
+    actions.hidden = !stop;
     destination.hidden = !stop;
     document.querySelectorAll('.pin[data-stop-id], .ticket[data-stop]').forEach(button => {
       const active = !!stop && (button.dataset.stopId || button.dataset.stop) === stop.id;
@@ -131,7 +136,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     const nextCue = arrived ? 'arrived' : offRoute ? 'offRoute' : turns[turn] ? turn : '';
     if (cueKey !== nextCue) {
       cueKey = nextCue;
-      follow.hidden = Boolean(arrived) || turn === 'dismount';
+      actions.hidden = Boolean(arrived) || turn === 'dismount';
       let symbol = '', text = '';
       if (arrived) { symbol = '✓'; text = t('You have arrived', '已到达'); }
       else if (offRoute) { symbol = '↝'; text = t('Head back to the road', '请回到附近道路'); }
@@ -156,12 +161,15 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     if (mouseState === status && mouseText.textContent===text && (status !== 'invalid' || !mouse.hidden)) return;
     mouseState = status;
     clearTimeout(toastTimer);
-    mouse.hidden = !text;
+    const focused = document.activeElement===stopMouse;
+    const atFlag = status==='arrived' && destination.hasAttribute('data-arrived') && label===selected?.[lang]?.name;
+    mouse.hidden = !text || atFlag;
+    if (focused && status!=='driving') stage.querySelector('#scene')?.focus({preventScroll:true});
     if (!text) return;
     mouseText.textContent = text;
     mouse.dataset.state = status;
     stopMouse.hidden = status !== 'driving';
-    live.textContent = text;
+    if (!atFlag) live.textContent = text;
     if (status !== 'driving') toastTimer = setTimeout(() => { mouse.hidden = true; }, 4200);
   }
 

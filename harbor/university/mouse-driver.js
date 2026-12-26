@@ -1,4 +1,5 @@
 import { canDriveOnLand } from './geography.js';
+import { runningSpeed } from './walking-pace.js';
 
 // Follow the planned road with the same steering, throttle and brakes as a player.
 // The car owns its position, collision tests, turning radius and wheel animation.
@@ -13,9 +14,11 @@ export function createMouseDriver(car, obstacles = []) {
   let stalledTime = 0;
   let turnCheck = 0;
   let parkingMove = null;
+  let jog = false;
 
-  function setRoute(points) {
+  function setRoute(points, options = {}) {
     if (!points?.length) { cancel(); return; }
+    jog = car.mode === 'walk' && options.jog === true;
     path = [points[0]];
     distances = [0];
     for (const point of points.slice(1)) {
@@ -35,6 +38,7 @@ export function createMouseDriver(car, obstacles = []) {
   }
   function cancel() {
     status = 'idle';
+    jog = false;
     path = [];
     distances = [];
   }
@@ -43,7 +47,8 @@ export function createMouseDriver(car, obstacles = []) {
   function progressAt(x, z) {
     let nearest = Infinity;
     let progress = distances[segment];
-    const end = distances[segment] + 10;
+    const start = segment;
+    let end = distances[start] + 10;
     for (let i=segment; i<path.length-1 && distances[i]<end; i++) {
       const [ax, az] = path[i], [bx, bz] = path[i+1];
       const dx = bx - ax, dz = bz - az;
@@ -52,6 +57,9 @@ export function createMouseDriver(car, obstacles = []) {
       if (squared >= nearest) continue;
       nearest = squared;
       progress = distances[i] + fraction*(distances[i+1]-distances[i]);
+      // A straight connector can itself exceed the search horizon. Include
+      // the turn just ahead of the walker without jumping to a distant loop.
+      if (i===start) end=Math.max(end,progress+2);
       segment = i;
     }
     return progress;
@@ -66,6 +74,15 @@ export function createMouseDriver(car, obstacles = []) {
   function angleDifference(yaw, desired) {
     const angle = desired-yaw;
     return Math.atan2(Math.sin(angle),Math.cos(angle));
+  }
+  // A jog is opt-in per route. Look far enough ahead to brake to walking
+  // pace before a bend, then let the usual close-range steering take over.
+  function straightAhead(along, remaining, x, z, desired) {
+    if (remaining < 1.85 || Math.abs(angleDifference(car.root.rotation.y,desired))>.22) return false;
+    const [u,v]=pointAt(along+1.8);
+    const dx=u-x, dz=v-z;
+    return dx*Math.cos(desired)-dz*Math.sin(desired)>1.65 &&
+      Math.abs(dx*Math.sin(desired)+dz*Math.cos(desired))<.19;
   }
   function hasTurningRoom(x,z) {
     const radius = 4.4;
@@ -110,7 +127,9 @@ export function createMouseDriver(car, obstacles = []) {
       chosenGear = false;
       parkingMove = null;
       const stoppingDistance=car.mode==='walk' ? remaining-arrivalRadius*.65 : remaining;
-      return {travelHeading:desired, travelSpeed:Math.min(car.maxSpeed,Math.sqrt(10*stoppingDistance))};
+      const routeJog=jog && car.mode==='walk' && straightAhead(along,remaining,x,z,desired);
+      return {travelHeading:desired, routeJog,
+        travelSpeed:Math.min(routeJog?runningSpeed:car.maxSpeed,Math.sqrt(10*stoppingDistance))};
     }
     if (!chosenGear) {
       // Reverse into nearby points behind the car. Longer trips use the

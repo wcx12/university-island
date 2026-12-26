@@ -180,7 +180,7 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
   }
   return {
     get position(){return host.root.position;}, getPlace:()=>destination||place,
-    interactions:()=>Object.keys(locations).map(station), rendezvous, bumpTargets:[bump],
+    interactions:()=>Object.keys(locations).map(station), rendezvous, invite, bumpTargets:[bump],
     update(elapsed,dt,player) {
       const delta=player.paused?0:Math.max(0,dt);
       if (!bump.active) walk(delta);

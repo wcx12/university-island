@@ -4,6 +4,7 @@ import { Box3, BoxGeometry, Group, Matrix4, Mesh, Scene, Vector3 } from 'three';
 import { createCampusGround } from './ground.js';
 import { createCampusTraveler } from './mobility.js';
 import { createMouseDriver } from './mouse-driver.js';
+import { runningSpeed, walkingSpeed } from './walking-pace.js';
 import { canDriveOnLand, isLand, residenceSite } from './geography.js';
 
 test('the overhanging terrace extends travel only as far as its constructed edge', () => {
@@ -155,6 +156,31 @@ test('looking around holds the planted body and right-click walking stops near i
   assert.equal(route.status,'arrived');
   assert.ok(Math.hypot(p.x-24,p.z-23)<.18);
   assert.ok(Math.abs(traveler.speed)<.08);
+});
+
+test('jogging is per route, eases into turns and stops at the same target at different frame rates',t=>{
+  const walker=makeWalker(t), path=createMouseDriver(walker);
+  const points=[[20,20],[33,20],[33,28],[39,28]];
+  for (const fps of [15,30,60]){
+    for (const jog of [true,false]){
+      walker.reset(20,20,0);
+      path.setRoute(points,jog ? {jog} : undefined);
+      let peak=0, corner=0, frames=0;
+      const p=walker.root.position;
+      while(path.active && frames<fps*30){
+        walker.update(1/fps,path.update(1/fps));
+        if (Math.hypot(p.x-33,p.z-20)<.65) corner=Math.max(corner,Math.abs(walker.speed));
+        peak=Math.max(peak,Math.abs(walker.speed));
+        frames++;
+      }
+      assert.equal(path.status,'arrived',JSON.stringify({fps,jog,x:p.x,z:p.z,peak,corner,frames}));
+      assert.ok(Math.hypot(p.x-39,p.z-28)<.18);
+      assert.ok(Math.abs(peak-(jog?runningSpeed:walkingSpeed))<.001);
+      assert.ok(corner>0 && corner<=walkingSpeed+.01);
+      assert.ok(Math.abs(walker.speed)<.08);
+      if(jog)assert.ok(frames/fps<13);
+    }
+  }
 });
 
 test('the rally car keeps four wheels on a sloping road when driven or parked', t => {

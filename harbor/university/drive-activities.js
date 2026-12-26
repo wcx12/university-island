@@ -44,7 +44,7 @@ export function createDriveActivities({
   scene.add(marker);
   const arrow = createRouteArrow(scene);
   const guide = createGuidanceUI({ stage, lang, onSelect:select,
-    onFollow:() => trip && moveTo(goalFor(destination),true),
+    onFollow:jog => trip && moveTo(goalFor(destination),true,'',jog),
     onCancel:clearDestination, onMouseCancel:stopMouse });
   const hunt = createPhotoHunt({ stage, lang, stops,
     startDriving() { clearDestination(); startDriving(); },
@@ -206,7 +206,7 @@ export function createDriveActivities({
       onMini ? miniAt(event) : groundAt(event);
     if(moveTo(point) && onMini)radar.setAttribute('aria-pressed','false');
   }
-  function moveTo(point, followTrip = false, label = '') {
+  function moveTo(point, followTrip = false, label = '', jog = false) {
     walkLabel=followTrip ? destination?.[lang]?.name : label;
     // A seated visitor's hips are inside the solid cushion. Start a new
     // walking route from their unobstructed aisle, as keyboard movement does.
@@ -225,7 +225,7 @@ export function createDriveActivities({
       guide.setMouseState('arrived');
       return true;
     }
-    mouse.setRoute(path.points);
+    mouse.setRoute(path.points,{jog});
     followingDestination = followTrip;
     mousePoint = point;
     marker.position.set(point[0],(car.walkingStoreyHeight ?? .075)+.055,point[1]);

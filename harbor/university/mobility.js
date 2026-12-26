@@ -338,7 +338,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
         const goal = input.travelHeading ?? (input.screenForward ?? Math.PI/2) + Math.atan2(turn, throttle);
         const delta = turnAngle(yaw, goal);
         heading = mode==='walk' ? walkingHeading(goal,dt) : yaw+Math.max(-3.1*dt, Math.min(3.1*dt,delta));
-        const pace=mode==='walk' && input.run && input.travelHeading===undefined ? runningSpeed : topSpeed[mode];
+        const running=input.travelHeading===undefined?input.run:input.routeJog;
+        const pace=mode==='walk' && running ? runningSpeed : topSpeed[mode];
         target = Math.min(input.travelSpeed ?? pace, pace) * Math.max(0,Math.cos(goal-heading));
         steering = Math.max(-1, Math.min(1, delta*1.5));
       } else { steering=turnVelocity=0; }

@@ -237,6 +237,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (!evening.get().active && id!=='graduation') evening.start();
     if (panel.open) panel.close();
     if (id==='wolf') { resident.goMeet(); return; }
+    // A journal visit to a friend is an invitation. Reaching the court
+    // early by jogging should not leave the player alone at the hoop.
+    if (id==='eleven') field.inviteEleven('court');
     const ids={
       teaching:'teaching-evening-draft',center:'center-evening-discussion',library:'library-recommend',
       gate:'evening-gate',print:'evening-print',canteen:'evening-canteen','north-lake':'evening-lake-bench',
