@@ -5,8 +5,11 @@ import * as THREE from 'three';
 function surfaceKey(material) {
   if (!material || !['MeshStandardMaterial','MeshBasicMaterial'].includes(material.type) ||
       material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || material.clippingPlanes) return null;
-  // Additional texture sets may address other UV channels or need tangents.
-  if (Object.entries(material).some(([key,value])=>value?.isTexture && key!=='map')) return null;
+  // An illuminated window can read the same atlas for diffuse and emitted
+  // light. Its UVs, transforms and channels are identical. Keep unrelated
+  // secondary maps and textures that need tangents outside these batches.
+  if (Object.entries(material).some(([key,value])=>value?.isTexture && key!=='map' &&
+      !(key==='emissiveMap' && value===material.map))) return null;
   if (material.map) return material.map.channel===0 ? material.uuid : null;
   const settings=material.toJSON();
   delete settings.uuid;

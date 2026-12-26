@@ -52,3 +52,26 @@ test('diffuse tint batches by finish, textured signs cull by cell, and instanced
   assert.equal(signs.length,2);
   assert.ok(signs.every(o=>o.geometry.attributes.uv.count===24));
 });
+
+test('shared light atlases keep UVs and lamp gain, independent maps remain unbatched',()=>{
+  const group=new THREE.Group(), glass=new THREE.PlaneGeometry(), day=new THREE.Texture();
+  const lamp=new THREE.MeshStandardMaterial({map:day,emissiveMap:day,emissive:0xffcd90,emissiveIntensity:0});
+  lamp.userData.lamplight=1.1;
+  for(const x of [0,1,2,73]) {
+    const m=new THREE.Mesh(glass,lamp);m.position.x=x;group.add(m);
+  }
+  const other=lamp.clone();other.emissiveMap=new THREE.Texture();
+  const separate=new THREE.Mesh(glass,other);
+  const glow=lamp.clone();glow.map=glow.emissiveMap=new THREE.Texture();glow.map.channel=1;
+  const extraUV=new THREE.Mesh(glass,glow);
+  group.add(separate,extraUV);
+  batchStatic(group,64);
+  assert.equal(group.children.length,4);
+  assert.ok(group.children.includes(separate) && group.children.includes(extraUV));
+  const windows=group.children.find(m=>m.geometry.attributes.position.count===12);
+  assert.equal(windows.material.map,day);
+  assert.equal(windows.material.emissiveMap,day);
+  assert.equal(windows.material.emissiveIntensity,0);
+  assert.equal(windows.material.userData.lamplight,1.1);
+  assert.deepEqual([...windows.geometry.attributes.uv.array],Array(3).fill([...glass.attributes.uv.array]).flat());
+});
