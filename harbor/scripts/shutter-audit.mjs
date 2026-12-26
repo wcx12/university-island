@@ -10,6 +10,19 @@ const browser=await chromium.launch(process.env.ISLAND_CHROME?{channel:'chrome'}
 try{
   const page=await browser.newPage();
   const errors=[];
+  if(process.env.CAMERA_UTC){
+    // 03:00 UTC puts Lang Erxia in front of the library window in Beijing.
+    await page.clock.setFixedTime(new Date('2026-12-26T'+process.env.CAMERA_UTC+':05:00Z'));
+  }
+  if(process.env.ENCODER==='stall'){
+    await page.addInitScript(()=>{
+      const encode=HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob=function(done,format,...args){
+        if(format==='image/jpeg')return;
+        return encode.call(this,done,format,...args);
+      };
+    });
+  }
   page.setDefaultTimeout(60_000);
   page.setDefaultNavigationTimeout(120_000);
   page.on('pageerror',e=>errors.push(e.message));

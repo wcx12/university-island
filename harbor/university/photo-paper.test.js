@@ -52,3 +52,33 @@ test('An oversized photo retains the hunt original and only a bounded copy can r
   assert.deepEqual(await developPhoto(wide),{shot:large,copy:null});
   await assert.rejects(developPhoto(wide),/No photograph/);
 });
+
+test('A stuck encoder gets exactly one fallback from the frozen image, never a second shutter',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let late,reads=0;
+  const data='data:image/jpeg;base64,/9j/AA==';
+  const canvas={
+    toBlob(callback){late=callback;},
+    toDataURL(type,q){reads++;assert.equal(type,'image/jpeg');assert.equal(q,.88);return data;},
+  };
+  const work=developPhoto(canvas);
+  t.mock.timers.tick(4499);
+  assert.equal(reads,0);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await work,{shot:data,copy:data});
+  late(null);late({});t.mock.timers.tick(5000);
+  assert.equal(reads,1);
+  const cancelled=developPhoto(canvas,()=>false);
+  t.mock.timers.tick(4500);
+  await assert.rejects(cancelled,/No photograph/);
+  assert.equal(reads,1);
+});
+
+test('A null blob can recover from the same exposure but a blank or wrong image is never accepted',async()=>{
+  const shot='data:image/jpeg;base64,/9j/AA==';
+  const paper={toBlob(done){done(null);},toDataURL:()=>shot};
+  assert.deepEqual(await developPhoto(paper),{shot,copy:shot});
+  for(const data of ['data:,','data:image/png;base64,AA==','https://invalid.example/']){
+    await assert.rejects(developPhoto({...paper,toDataURL:()=>data}),/No photograph/);
+  }
+});

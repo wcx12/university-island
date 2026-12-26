@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {stops} from './content.js';
 import {letters,prints} from './campus-post-data.js';
-import {aimAtPrint,printViewpoint} from './print-view.js';
+import {aimAtPrint,blocksLamp,printViewpoint} from './print-view.js';
+import {locateWolf} from './wolf-encounter.js';
 import {buildLandmarks} from '../landmarks.js';
 import {addAcademics} from './academics.js';
 import {addNeighborhood} from './neighborhood.js';
@@ -29,6 +30,23 @@ test('Bookshop camera guides remain within the original hunt gates and face the 
     assert.ok(Math.abs(moved.x-(open.x+10))<1e-10);
   }
   assert.equal(printViewpoint({id:'gate'},()=>true),null);
+});
+
+test('The library mark moves sideways when a visitor stands across the lens',()=>{
+  const stop=stops.find(s=>s.id==='library');
+  const wolf=locateWolf(stops,new Date('2026-12-26T03:05:00Z'));
+  assert.equal(wolf.stopId,'library');
+  const free=()=>true;
+  const normal=printViewpoint(stop,free,'lamp');
+  assert.equal(blocksLamp(stop,normal.x,normal.z,wolf),true);
+  const clear=printViewpoint(stop,free,'lamp',wolf);
+  assert.equal(blocksLamp(stop,clear.x,clear.z,wolf),false);
+  assert.ok(Math.abs(clear.x-normal.x)<=1.25);
+  assert.equal(clear.z,normal.z);
+  for(const point of [{x:normal.x,z:normal.z+1},{x:wolf.x+2,z:wolf.z},{x:wolf.x,z:stop.z-1}]){
+    assert.deepEqual(printViewpoint(stop,free,'lamp',point),normal);
+  }
+  assert.deepEqual(printViewpoint(stop,(x,z)=>x===normal.x&&z===normal.z,'lamp',wolf),normal);
 });
 
 test('All six notes have their own target on the real models in phone and desktop crops',t=>{

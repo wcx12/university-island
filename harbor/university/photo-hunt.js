@@ -262,7 +262,8 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
       // the start of toBlob. Let the busy label paint and the click finish.
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
       if(developing!==shutter || !dialog.open)return;
-      result = {near,points,copies,...await developPhoto(exposure),period,selected:null,correct:false};
+      const active=()=>developing===shutter && dialog.open;
+      result = {near,points,copies,...await developPhoto(exposure,active),period,selected:null,correct:false};
     } catch {
       result = {near, points:[], shot:null, selected:null, correct:false};
     }

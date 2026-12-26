@@ -40,15 +40,29 @@ export function aimAtPrint(stop,x,z,id,eyeHeight=2.12){
   return {yaw,pitch};
 }
 
-export function printViewpoint(stop,canWalkAt,id){
+// At the library Lang Erxia often stands exactly between the narrow lamp
+// and its mark. Step to the side of his silhouette, without moving him or
+// allowing a ray through a person, the window frame or a tree.
+export function blocksLamp(stop,x,z,person){
+  if(!person)return false;
+  const dx=stop.x+frames.lamp.x-x,dz=stop.z+frames.lamp.z-z;
+  const t=((person.x-x)*dx+(person.z-z)*dz)/(dx*dx+dz*dz);
+  if(t<0||t>1)return false;
+  return Math.hypot(person.x-x-dx*t,person.z-z-dz*t)<.67;
+}
+
+export function printViewpoint(stop,canWalkAt,id,person){
   const target=subject(stop,id);
   if(!target)return null;
+  let first=null;
   for(const back of [0,1.1,-.8,2.2])for(const offset of [0,-.5,.5,-1.25,1.25,-2,2,3,-3]){
     const x=stop.x+target.x+(target.shift??0)+offset,z=stop.z+target.z+target.range+back;
     if(Math.hypot(x-stop.parkX,z-stop.parkZ)>9.3 || !canWalkAt(x,z))continue;
-    return {x,z,...aimAtPrint(stop,x,z,id)};
+    const candidate={x,z,...aimAtPrint(stop,x,z,id)};
+    if(id!=='lamp'||!blocksLamp(stop,x,z,person))return candidate;
+    first??=candidate;
   }
-  return null;
+  return first;
 }
 
 export function printOptics(aperture,aspect){
