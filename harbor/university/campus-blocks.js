@@ -3,13 +3,16 @@ import {brickBox} from './academic-masonry.js';
 import {halls,footprint} from './campus-plots.js';
 import {campusGlazing} from './campus-glazing.js';
 import {plantBorder} from './perennial-borders.js';
+import {stoneTrim} from './cut-stone.js';
+import {shopShelves,bookshopAwning} from './bookshop.js';
 
 const stone='#d8cdb9', cap='#f2e6cf', cement='#afa899', iron='#304749', jade='#42655d';
 const terracotta='#ad5942', shadow='#2d383c', copper='#ae7e4e';
 const fabric=['#d4aa78','#7696a0','#f9ebd7','#ca725d','#516d78','#ebe3b8'];
 
 export function addCampusBlocks(kit,inscription) {
-  const {group,box,cylinder,beam,root,obstacles,groundBox}=kit;
+  const {group,cylinder,beam,root,obstacles,groundBox}=kit;
+  const box=stoneTrim(kit.box,[stone,cap,cement,'#a99380','#948e83','#897968','#ac9981']);
   const pane=campusGlazing();
   function face(parent,x,z,angle=0) {
     const g=group(parent);
@@ -159,7 +162,8 @@ export function addCampusBlocks(kit,inscription) {
         if (main && Math.abs(x)<2.6) continue;
         for(let k=0;k<levels;k++) {
           const y=k*step+1.73;
-          opening(f,x,y,stride-.34,2.14,(i+3*k)%5===1?1:7);
+          const room=(i+3*k)%5===1?1:[0,2,3,5,7][(i+2*k)%5];
+          opening(f,x,y,stride-.34,2.14,room);
           box(f,x,y+1.20,.21,stride,.115,.54,stone);
           if (primary) for(const s of [-1,1]) box(f,x+s*stride*.33,y,.207,.075,2.37,.32,copper);
         }
@@ -178,7 +182,7 @@ export function addCampusBlocks(kit,inscription) {
       box(bay,0,h*.5,0,4.6,h,.43,iron);
       for(let k=0;k<levels;k++){
         if(!k) doors(face(bay,0,.3),0);
-        else for(let i=-1;i<=1;i++)pane(bay,i*1.49,1.69+k*step,.25,1.44,2.91,7);
+        else for(let i=-1;i<=1;i++)pane(bay,i*1.49,1.69+k*step,.25,1.44,2.91,[0,5,7][(i+k+1)%3]);
       }
       for(const s of [-1,1]) {
         box(bay,s*2.37,h*.5,.52,.42,h+.6,1.3,cap);
@@ -194,7 +198,7 @@ export function addCampusBlocks(kit,inscription) {
       inscription(bay,'理 学 楼','SCIENCES',4,.78,0,3.34,2.65,jade,'#fff4d7');
       box(bay,0,h+.53,.57,5.32,.48,1.43,stone);
       // Real openwork orbital sculpture above the entrance.
-      const brass=new THREE.MeshStandardMaterial({color:'#e9be74',roughness:.36,metalness:.46});
+      const brass=new THREE.MeshStandardMaterial({color:'#d9ae6c',roughness:.59,metalness:.41});
       const atom=group(bay);atom.position.set(0,8.40,.89);
       for(let k=0;k<3;k++) {
         const orbit=new THREE.Mesh(new THREE.TorusGeometry(1.63,.052,5,36),brass);
@@ -218,6 +222,7 @@ export function addCampusBlocks(kit,inscription) {
     }
   }
   function bookshop(g,{w,d}) {
+    const shelve=shopShelves();
     const h=6.19;
     brickBox(g,0,h*.5,0,w,h,d);
     for(const s of [1,-1]) {
@@ -230,11 +235,7 @@ export function addCampusBlocks(kit,inscription) {
         box(f,x,1.43,.089,2,2.65,.21,shadow);
         for(let k=0;k<4;k++){
           box(f,x,.40+k*.49,.33,1.89,.07,.37,'#b08963');
-          for(let i=0;i<11;i++) {
-            const bh=.22+.14*Math.sin(i*2+k)**2;
-            box(f,x-.81+i*.16,.45+k*.49+bh*.5,.31,.14,bh,.21,
-              ['#e5b56d','#bc735b','#e0d5bb','#769896','#6a7767','#dfc09a'][Math.abs(j+k*13+i*5)%6]);
-          }
+          shelve(f,x,.447+k*.49);
         }
         box(f,x,2.5,.28,1.82,.27,.21,'#e9c885');
         box(f,x,1.39,.52,.049,2.45,.065,iron);
@@ -245,12 +246,7 @@ export function addCampusBlocks(kit,inscription) {
         for(const q of [1.94,2.39,2.84,7.37])box(f,q*side,1.56,.4,.23,3.06,.57,stone);
         for(const q of [2.84,7.08])cylinder(f,q*side,1.46,1.9,.064,.095,2.72,jade,8);
       }
-      for(let j=-17;j<=17;j++) {
-        const x=j*.434,c=Math.abs(j)%2?'#e7dbb7':'#698e73';
-        const sheet=box(f,x,2.858,1.15,.437,.091,2.23,c);
-        sheet.rotation.x=.16;
-        box(f,x,2.58,2.24,.437,.24,.062,c);
-      }
+      bookshopAwning(f);
       box(f,0,2.854,2.26,3.6,.74,.18,jade);
       inscription(f,'校园书店','BOOKS  &  STATIONERY',3.53,.68,0,2.86,2.36,jade,'#fff2cd');
     }
@@ -314,7 +310,7 @@ export function addCampusBlocks(kit,inscription) {
     box(bed,0,.246,0,w,.4,.86,'#a99380');
     box(bed,0,.465,0,w+.12,.116,.97,cap);
     box(bed,0,.53,0,w-.16,.056,.68,'#71644b');
-    plantBorder(bed,0,0,w-.18,.67,0,'salvia',231+Math.floor(19*w),.559);
+    plantBorder(bed,0,0,w-.18,.67,0,'salvia',231+Math.floor(19*w),.559,true);
     obstacles.push({x,z,halfX:angle ? .49 : w*.5,halfZ:angle?w*.5:.49});
   }
   border(10.35,-28.65,3.32);border(21.66,-28.65,3.54);

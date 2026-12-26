@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {coatedSurface} from './building-finishes.js';
+import {stoneTrim} from './cut-stone.js';
 
-export function addLakeBridge({ group, box, groundBox, beam, cylinder, obstacles }) {
+export function addLakeBridge({ group, box:baseBox, groundBox, beam, cylinder, obstacles }) {
+  const box=stoneTrim(baseBox,['#e6e1cc','#f8eed4']);
   const bridge = group();
   bridge.position.set(33.9, 0, -71);
   const span = 5.5, halfDeck = 1.08;

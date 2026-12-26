@@ -5,7 +5,9 @@ export function coatedSurface(color,finish) {
   const key=finish+color;
   if(!coatings.has(key)) {
     const glazing=finish==='glass'||finish==='window';
-    const surface=new MeshStandardMaterial({color,roughness:glazing?.18:.36,metalness:glazing?.32:.68});
+    const copper=finish==='copper';
+    const surface=new MeshStandardMaterial({color,roughness:glazing?.37:copper?.58:.68,
+      metalness:copper?.54:glazing?.06:.02});
     if(finish==='window'||finish==='bulb'){
       surface.emissive.setHex(0xffb96a);surface.emissiveIntensity=0;
       surface.userData.lamplight=finish==='window'?.5:1.45;

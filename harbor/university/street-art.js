@@ -20,10 +20,11 @@ function tile(paint) {
 
 function brick(x,y) {
   const row=y>>4, course=(x+(row%2)*16)%128, joint=course%32;
-  const fleck=((13*x+7*y+x*y)%9)-4;
-  if (y%16<1 || joint<1) return [173+fleck,143+fleck,119+fleck,255];
-  const shade=((row*17+(course>>5)*11)%13)-6 + fleck*.7 + (y%16===14?5:0);
-  return [163+shade,96+shade,76+shade,255];
+  const fleck=(((x*17+y*71)^(x*y))%19)-9;
+  if (y%16<1 || joint<1) return [155+fleck,128+fleck,107+fleck,255];
+  const shade=((row*17+(course>>5)*11)%17)-8+fleck*.67+3*Math.sin(x*.25+y*.19)
+    +(y%16===14?8:y%16===1?-12:0);
+  return [163+shade,96+shade*.88,76+shade*.73,255];
 }
 
 function slate(x,y) {
@@ -66,7 +67,7 @@ function mesh(group,geometry,material,x,y,z) {
 
 export function streetFinishes() {
   const masonry=new THREE.MeshStandardMaterial({map:tile(brick),roughness:.96});
-  const glazingMaterial=new THREE.MeshStandardMaterial({map:tile(glazing),roughness:.32,metalness:.14});
+  const glazingMaterial=new THREE.MeshStandardMaterial({map:tile(glazing),roughness:.41,metalness:.06});
   const roofTexture=tile(slate), roofColors=new Map();
   function panel(low,high) {
     const geometry=new THREE.PlaneGeometry(1,1), uv=geometry.attributes.uv;

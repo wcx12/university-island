@@ -6,24 +6,26 @@ export function campusGlazing() {
   const sheet=document.createElement('canvas');
   sheet.width=1024;sheet.height=512;
   const ctx=sheet.getContext('2d');
+  let seed=7311;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let i=0;i<8;i++) {
     ctx.save();
     ctx.translate(i%4*256,Math.floor(i/4)*256);
     ctx.beginPath();ctx.rect(0,0,256,256);ctx.clip();
     const warm=i===1 || i===6;
-    const gradient=ctx.createLinearGradient(0,0,50,256);
-    const tones=warm?['#797a70','#e3c18a','#937e61']:['#364e54','#91aeb0','#3c5b60'];
+    const gradient=ctx.createLinearGradient(0,0,16+9*i,256);
+    const tones=warm?['#645948','#c8a875','#8b6b52']:['#334c52','#769599','#344e4e'];
     for (const [j,tone] of tones.entries()) gradient.addColorStop(j*.5,tone);
     ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256);
     // Projected ceiling strips, the backs of desks and shelves.
     ctx.fillStyle=warm?'#ffedaf':'#c7d5c9';
-    ctx.fillRect(42,52,102,6);ctx.fillRect(160,52,66,6);
+    ctx.fillRect(28+i*4,43+i%3*6,95,5);ctx.fillRect(156+i*4,43+i%3*6,63,5);
     ctx.fillStyle=warm?'#836049':'#304a50';
     ctx.fillRect(0,199,256,9);
     for(let j=0;j<13;j++){
       const h=12+(j*37+i*17)%42;
       ctx.fillStyle=['#426069','#637e7e','#a88e69','#969c86'][j%4];
-      ctx.fillRect(128+j*8,199-h,7,h);
+      ctx.fillRect((i%2?125:23)+j*8,199-h,7,h);
     }
     ctx.fillStyle='rgba(24,41,44,.30)';
     ctx.fillRect(0,0,256,24);ctx.fillRect(0,0,15,256);
@@ -57,13 +59,27 @@ export function campusGlazing() {
       }
       ctx.fillStyle='#795643';for(let line=0;line<3;line++)ctx.fillRect(156,164+line*7,42-line*6,3);
     }
-    ctx.fillStyle='rgba(189,228,229,.13)';
-    ctx.beginPath();ctx.moveTo(144,0);ctx.lineTo(224,0);ctx.lineTo(55,256);ctx.lineTo(-25,256);ctx.fill();
+    // A diffuse band of sky and mottled tree reflections, painted behind
+    // the real mullions. Pale room prints remain legible in warm windows.
+    const sky=ctx.createLinearGradient(0,0,0,236);
+    sky.addColorStop(0,'rgba(206,224,221,.08)');
+    sky.addColorStop(.46,warm?'rgba(245,229,194,.05)':'rgba(211,238,231,.21)');
+    sky.addColorStop(1,'rgba(53,71,67,.13)');
+    ctx.fillStyle=sky;ctx.fillRect(0,0,256,256);
+    for(let j=0;j<60;j++){
+      const x=random()*256,y=178+random()*66+23*Math.sin(i+x*.019);
+      const rad=7+random()*23;
+      ctx.fillStyle=j%4===0?'rgba(199,189,128,.068)':'rgba(29,63,54,.052)';
+      ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
+    }
+    const soffit=ctx.createLinearGradient(0,0,0,43);
+    soffit.addColorStop(0,'rgba(17,27,30,.53)');soffit.addColorStop(1,'rgba(17,27,30,0)');
+    ctx.fillStyle=soffit;ctx.fillRect(0,0,256,43);
     ctx.restore();
   }
   const map=new THREE.CanvasTexture(sheet);
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
-  const glass=new THREE.MeshStandardMaterial({map,color:'#d6e1db',metalness:.14,roughness:.25,emissive:'#17221d'});
+  const glass=new THREE.MeshStandardMaterial({map,color:'#dce5df',metalness:.045,roughness:.38,emissive:'#131e19'});
   const lit=glass.clone();
   lit.emissiveMap=map;lit.emissive.setHex(0xffce8b);lit.emissiveIntensity=0;lit.userData.lamplight=1.1;
   const panels=Array.from({length:8},(_,i)=>{

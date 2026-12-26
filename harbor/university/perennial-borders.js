@@ -9,7 +9,7 @@ function paint(hex) {
   return pigments.get(hex);
 }
 
-export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035) {
+export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035,planter=false) {
   const p=[],c=[],indices=[];
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const ca=Math.cos(angle),sa=Math.sin(angle);
@@ -26,11 +26,12 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
     vertex(Math.cos(a)*length*.5*edge,.004,Math.sin(a)*width*.5*edge,mulch);
   }
   for(let i=0;i<n;i++) indices.push(center,1+(i+1)%n,1+i);
-  const count=Math.min(95,Math.max(8,Math.ceil(length*width*3.3)));
+  const count=Math.min(95,Math.max(8,Math.ceil(length*width*(planter?16:3.3))));
   for(let i=0;i<count;i++) {
     const a=random()*Math.PI*2,r=Math.sqrt(random())*.46;
-    const u=r*Math.cos(a)*length,v=r*Math.sin(a)*width;
-    const scale=(species==='reed'?.9:.75)*(.55+random()*.75);
+    const u=planter?(random()-.5)*(length-.21):r*Math.cos(a)*length;
+    const v=planter?(random()-.5)*width*.78:r*Math.sin(a)*width;
+    const scale=(species==='reed'?.9:planter?.58:.75)*(.55+random()*.75);
     const golden=species==='gold', wild=species==='reed' || species==='grass';
     const shade=wild?0x475f43:0x395e4b, green=wild?0x8c9b61:0x698557;
     for(let j=0;j<6;j++) {
@@ -55,6 +56,18 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
         vertex(tip+Math.cos(t)*arm,head-.02,v+Math.sin(t)*arm,0xe2b45e);
         vertex(tip+Math.cos(t+.29)*arm*.52,head+.01,v+Math.sin(t+.29)*arm*.52,0xe2b45e);
         indices.push(mid,petal,petal+1,mid,petal+1,petal+2);
+      }
+    } else if(planter) {
+      const shift=.04*Math.sin(i*1.32);
+      for(let k=0;k<9;k++){
+        const d=2.4*k+random(),dx=Math.cos(d),dz=Math.sin(d);
+        const lift=.021*scale*k, size=scale*(.065-k*.0035);
+        const u0=tip+shift*k/8, v0=v+shift*.5;
+        const tone=k<4?0x896c95:k<7?0xa68ab6:0xd1b2d0;
+        const petal=vertex(u0,head+lift-.036,v0,0x614970);
+        vertex(u0+size*(dx-dz*.57),head+lift+.012,v0+size*(dz+dx*.57),tone);
+        vertex(u0+size*(dx+dz*.57),head+lift+.024,v0+size*(dz-dx*.57),tone);
+        indices.push(petal,petal+1,petal+2);
       }
     } else {
       const top=vertex(tip+.013,head+.14*scale,v,wild?0xd0b481:0xbeb1ce);

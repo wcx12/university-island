@@ -1,4 +1,5 @@
 import { MeshStandardMaterial } from 'three';
+import {stoneTrim} from './cut-stone.js';
 
 const pine='#214844', bronze='#b9945b', stone='#d4c5ae', pale='#e8ddc8', joint='#776e60';
 
@@ -33,7 +34,7 @@ function lodge(kit,entry,occupy,finishes,inscription) {
   box(hut,0,1.99,-1,2.21,1.66,.11,'#c9b795');
   box(hut,.19,2.09,-.92,1.39,.88,.08,pine);
   for(let j=0;j<3;j++) box(hut,-.23+j*.43,2.1,-.864,.33,.49,.04,j===0?'#c88354':pale);
-  const pane=new MeshStandardMaterial({color:'#7aa5af',opacity:.31,roughness:.20,metalness:.35,
+  const pane=new MeshStandardMaterial({color:'#7aa5af',opacity:.31,roughness:.34,metalness:.08,
     transparent:true,depthWrite:false});
   for(const dir of [0,1,-1]) {
     const face=group(hut);face.rotation.y=dir*Math.PI/2;
@@ -55,6 +56,7 @@ function lodge(kit,entry,occupy,finishes,inscription) {
 }
 
 export function dressSchoolGate(kit,entry,occupy,finishes,inscription) {
+  kit={...kit,box:stoneTrim(kit.box,[stone,pale,'#91816e'])};
   const {box,group,beam,cylinder}=kit;
   entry.name='Campus gateway · twin pedestrian bays';
   for(const s of [-1,1]) {
