@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {growingWood,treeFoot} from './tree-bark.js';
 import {wellRadius,appendWell} from './tree-well.js';
+import {fansPerFork} from './crown-detail.js';
 
 function randomSequence(seed) {
   return () => {
@@ -36,7 +37,7 @@ function leafSpray(maple) {
       ctx.save();
       ctx.translate(x+length*t*dx-side*dy*reach,y+length*t*dy+side*dx*reach);
       ctx.rotate(angle+Math.PI/2+side*(.34+rand()*.7));
-      const size=.56+rand()*.56;
+      const size=.41+rand()*.52;
       ctx.scale(size,size);
       ctx.fillStyle=leaves[Math.floor(rand()*leaves.length)];
       ctx.beginPath(); ctx.moveTo(0,1);
@@ -48,7 +49,7 @@ function leafSpray(maple) {
         ctx.bezierCurveTo(2,-19,11,-17,10,-12);
       }
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle='rgba(255,230,148,.57)'; ctx.lineWidth=.85;
+      ctx.strokeStyle='rgba(255,230,148,.45)'; ctx.lineWidth=.81;
       ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-11); ctx.stroke();
       ctx.restore();
     }
@@ -119,6 +120,7 @@ function driftingLeaves(scene,trees) {
 export function addAutumnCampus(kit, occupy) {
   const sites=[];
   const materials=[false,true].map(maple=>new THREE.MeshStandardMaterial({
+    userData:{autumnSprays:true},
     map:leafSpray(maple),side:THREE.DoubleSide,alphaTest:.36,roughness:1,vertexColors:true,
     emissive:maple?'#ae5039':'#bb984e',emissiveIntensity:.078,
   }));
@@ -157,17 +159,20 @@ export function addAutumnCampus(kit, occupy) {
       const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
       const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
       const length=new THREE.Vector3().addScaledVector(forward,Math.sin(tilt)).addScaledVector(up,Math.cos(tilt));
-      const first=pos.length/3, normal=forward.clone().multiplyScalar(.64).add(up).normalize();
+      const arch=up.clone().multiplyScalar(Math.sin(tilt)).addScaledVector(forward,-Math.cos(tilt));
+      const first=pos.length/3, normal=forward.clone().multiplyScalar(.58).add(up).normalize();
       const sheet=brush()<.5?0:1, mirror=brush()<.5, ochre=brush()-.5;
-      const sag=.06+.20*brush(), twist=.44*(brush()-.5);
+      const sag=.036+.122*brush(), twist=.52*(brush()-.5);
       for(const [u,v] of [[.5,.54],[0,0],[1,0],[1,1],[0,1]]) {
         const offset=u-.5, fold=Math.abs(offset);
-        const point=anchor.clone().addScaledVector(side,offset*width*(.78+.31*v)).addScaledVector(length,(v-.08)*height);
-        point.addScaledVector(forward,height*(.10-fold*.32)*v);
-        point.y-=height*(v*v*sag+fold*.26+twist*offset);
+        const point=anchor.clone().addScaledVector(side,offset*width*(.80+.25*v)).addScaledVector(length,(v-.08)*height);
+        // Arch across each spray locally, even when the branch is seen
+        // edge on. Outer leaves dip on one side and lift on the other.
+        point.addScaledVector(arch,height*(.182-.60*fold+twist*offset));
+        point.y-=height*(v*v*sag+fold*.125);
         const n=normal.clone().addScaledVector(side,offset*1.32).addScaledVector(forward,v*.41).normalize();
         pos.push(point.x,point.y,point.z);uv.push(((mirror?1-u:u)+sheet)*.5,v);norm.push(n.x,n.y,n.z);
-        const light=tint*(.63+.51*v+.09*fold);
+        const light=tint*(.66+.42*v+.10*fold);
         tints.push(light*(1+.13*ochre),light*(1-.12*ochre),light*(1-.25*ochre));
       }
       for(let j=1;j<=4;j++)indices.push(first,first+j,first+1+j%4);
@@ -177,16 +182,21 @@ export function addAutumnCampus(kit, occupy) {
       const spread=h*range*(.21+.79*Math.sin(Math.PI*(.28+.73*t)))*(.75+rand()*.39);
       const origin=axis(.345+.44*t), dx=Math.sin(yaw), dz=Math.cos(yaw);
       const bend=[origin[0]*.7+dx*spread*.44,h*(.48+.35*t),origin[2]*.7+dz*spread*.44];
-      const lift=(maple?.485:.497)+.33*t+.037*Math.cos(3*yaw+.5*index)+.023*Math.sin(5*yaw);
+      const lift=(maple?.485:.497)+.363*t+.038*Math.cos(3*yaw+.5*index)+.027*Math.sin(5*yaw);
       const crown=new THREE.Vector3(dx*spread+.14*Math.sin(wind),h*lift,dz*spread+.21*Math.cos(wind));
       timber.limb([[...origin,h*(.016-.009*t),.84],[...bend,h*(.010-.005*t),.92],
         [crown.x,crown.y,crown.z,h*.003,1]],6);
-      const elbow=new THREE.Vector3(...bend);
-      for(let j=0;j<14;j++){
-        const f=brush()**.68, a=yaw+j*2.39996+brush()*.7;
-        const anchor=crown.clone().lerp(elbow,1-f);
-        const shade=.65+.27*t+.21*f+brush()*.25;
-        spray(anchor,a,h*(.17+brush()*.14),h*(.15+brush()*.13),.17+brush()*1.76,shade);
+      const elbow=new THREE.Vector3(...bend),fork=elbow.clone().lerp(crown,.36);
+      const twig=(k%2?1:-1)*h*(.071+.031*Math.cos(yaw));
+      const bud=elbow.clone().lerp(crown,.78).add(new THREE.Vector3(dz*twig,h*(.06-.043*t),-dx*twig));
+      timber.limb([[...fork.toArray(),h*.007,.79],[...bud.toArray(),h*.0019,1]],4);
+      for(let j=0;j<fansPerFork;j++){
+        // Dense cores grow last. Keep outer tips and both sides of the
+        // fork when the whole campus is seen at thumbnail scale.
+        const f=.66*brush()**.74+.34*(1-j/fansPerFork),a=yaw+j*2.39996+brush()*.69;
+        const anchor=j%3===1?fork.clone().lerp(bud,f):elbow.clone().lerp(crown,f);
+        const shade=.62+.30*t+.21*f+brush()*.23;
+        spray(anchor,a,h*(.173+brush()*.147),h*(.14+brush()*.10),.29+brush()*1.24,shade);
       }
     }
     timber.mount(tree);
@@ -199,7 +209,7 @@ export function addAutumnCampus(kit, occupy) {
     // Keep the roadway clear and leave just a few leaves on the paving.
     const litter=[],colors=[],color=new THREE.Color();
     if(well)appendWell(litter,colors,well,base);
-    for(let n=0;n<80;n++) {
+    for(let n=0;n<54;n++) {
       const a=rand()*Math.PI*2, r=Math.sqrt(rand())*h*.70;
       const lx=Math.cos(a)*r,lz=Math.sin(a)*r;
       if(!kit.isLand(x+lx,z+lz)||kit.roadDistance(x+lx,z+lz)<3.0) continue;

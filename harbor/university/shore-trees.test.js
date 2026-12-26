@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group, Scene, OrthographicCamera, Vector3} from 'three';
+import {Group, Scene, OrthographicCamera, PerspectiveCamera, Vector3} from 'three';
 import {addAutumnCampus} from './autumn-campus.js';
+import {gradeAutumnCrowns,fansPerFork} from './crown-detail.js';
 import {addLakeWillows} from './lake-willows.js';
 import {createCampusTrees} from './campus-trees.js';
 import {batchStatic} from '../batch.js';
@@ -103,4 +104,42 @@ test('Grove detail follows the existing zoom hysteresis with finite normals at b
   assert.equal(mesh.geometry,near);
   cam.zoom=1;lod.update(cam);
   assert.equal(mesh.geometry,far);
+});
+
+test('Autumn grades retain a spray on every fork and reuse the close-up buffers on both sides of each threshold',t=>{
+  const kit=garden(t);
+  addAutumnCampus(kit,()=>{});
+  batchStatic(kit.root,64);
+  const before=new Map();
+  kit.root.traverse(m=>{
+    if(m.material?.userData?.autumnSprays)before.set(m,m.geometry.index.array.slice());
+  });
+  assert.ok(before.size>=2);
+  gradeAutumnCrowns(kit.scene);
+  const iso=width=>new OrthographicCamera(-width/2,width/2,width/2,-width/2);
+  const camera=new PerspectiveCamera();
+  let branches=0;
+  for(const [m,previous] of before){
+    const lod=m.parent,g=m.geometry,count=g.index.count;
+    assert.ok(lod.isLOD);
+    assert.equal(count%(fansPerFork*12),0);
+    const block=count/fansPerFork;
+    branches+=block/12;
+    for(let i=0;i<count;i+=12){
+      const offset=(i%block)*fansPerFork+Math.floor(i/block)*12;
+      assert.deepEqual(g.index.array.subarray(i,i+12),previous.subarray(offset,offset+12));
+    }
+    for(const [span,fans] of [[16,fansPerFork],[69,9],[64,9],[137,6],[110,6],[108,9],[55,fansPerFork]]){
+      lod.update(iso(span));
+      assert.equal(g.drawRange.count,block*fans);
+      assert.equal(m.geometry,g);
+    }
+    camera.position.copy(g.boundingSphere.center);
+    camera.position.z+=g.boundingSphere.radius+160;
+    camera.updateMatrixWorld();lod.update(camera);
+    assert.equal(g.drawRange.count,block*6);
+    camera.position.z-=155;camera.updateMatrixWorld();lod.update(camera);
+    assert.equal(g.drawRange.count,count);
+  }
+  assert.equal(branches,61*19);
 });
