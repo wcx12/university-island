@@ -71,3 +71,15 @@ node harbor/scripts/orange-audit.mjs $site "$root/orange-on-foot"
 ```
 
 `landscape-audit` 统计正常玩法镜头实际绘制的帧间隔、绘制调用与三角面。默认测试白天和暮色，桌面与手机尺寸。长椅特写脚本使用相同的地形生成器、光照和相机，隔离掉建筑与游玩界面；可把另一份已装依赖的检出目录作为第二个参数来核对旧场景。浏览器触控与尺寸模拟不代表实体手机的发热、显存和帧率。请在同一台电脑单独跑每次计时，保留原始 `measurements.jsonl`。
+
+要分辨浏览器刷新抖动与地图绘制间隔，可以在单独的 PowerShell 窗口运行下面的长采样。全岛地图的目标是每秒 30 帧，步行跟随屏幕刷新。输出中的 `display` 记录浏览器相邻回调间隔，`samples` 每行依次记录相对起始时间、两次绘制间隔、期间回调次数、测量回调开始时与帧时间戳的差值、绘制调用数。时间单位为毫秒。
+
+```powershell
+$env:TRACE = '1'
+$env:SIZES = '390x844'
+$env:PERIODS = 'blue'
+$env:VIEWS = 'map,walk-science'
+$env:SAMPLES = '540'
+$dest = 'output/playwright/pacing-' + (Get-Date -Format yyyyMMdd-HHmmss)
+node harbor/scripts/landscape-audit.mjs 'http://127.0.0.1:4330/' $dest
+```

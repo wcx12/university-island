@@ -34,20 +34,33 @@ function installCounter(){
     };
   }
 }
-function measure(count){
+function measure(input){
+  const trace=typeof input==='object';
+  const count=trace?input.count:input;
   const {drawing}=window;
   const frames=[],triangles=[],calls=[];
+  const display=[],samples=[],round=n=>+n.toFixed(2);
+  let lastTick=0,hops=0;
   let previous=0,lastCalls=drawing.calls,lastTriangles=drawing.triangles;
   const start=performance.now();
   return new Promise((resolve,reject)=>{
     const tick=time=>{
       if(time-start>60000)return reject(Error('No rendered frames'));
+      if(trace){
+        if(lastTick)display.push(round(time-lastTick));
+        lastTick=time;
+        hops++;
+      }
       if(lastCalls!==drawing.calls){
         if(previous){
+          // All times are relative. No URLs, storage or player inputs.
+          if(trace)samples.push([round(time-start),round(time-previous),hops,
+            round(performance.now()-time),drawing.calls-lastCalls]);
           frames.push(time-previous);
           calls.push(drawing.calls-lastCalls);
           triangles.push(Math.round(drawing.triangles-lastTriangles));
         }
+        hops=0;
         previous=time;
         lastCalls=drawing.calls;
         lastTriangles=drawing.triangles;
@@ -55,7 +68,7 @@ function measure(count){
       if(frames.length<count)return requestAnimationFrame(tick);
       const q=(values,f=.5)=>Number(values.sort((a,b)=>a-b)[Math.floor(f*values.length)].toFixed(1));
       const canvas=document.querySelector('#scene canvas');
-      resolve({frames:frames.length,buffer:[canvas.width,canvas.height],
+      resolve({...(trace?{display,samples}:{}),frames:frames.length,buffer:[canvas.width,canvas.height],
         medianMs:q(frames),p95Ms:q(frames,.95),over50:frames.filter(n=>n>50.1).length,
         drawCalls:q(calls),triangles:q(triangles),maxCalls:Math.max(...calls)});
     };
@@ -113,7 +126,7 @@ async function run(id,period){
       assert.equal(await time.getAttribute('data-period'),period);
       // Drop the first uploads, layout change and camera easing from metrics.
       await page.evaluate(measure,process.env.MOTION==='on'?96:14);
-      const record=await page.evaluate(measure,samples);
+      const record=await page.evaluate(measure,process.env.TRACE==='1'?{count:samples}:samples);
       const shot=[id,period,view].join('-')+'.png';
       await page.screenshot({path:path.join(out,shot),scale:'css'});
       const camera=await page.locator('.stage').getAttribute('data-camera-view');
