@@ -44,6 +44,7 @@ const campusStyles = ['coast', 'exhibits', 'university', 'university-exhibits', 
 const styles = await Promise.all(campusStyles.map(name => readFile(path.join(assets,name+'.css'),'utf8')));
 await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
 const versionedAssets = ['campus-boot.js', 'illustrated.js', 'university.js', 'campus.css', 'hero-preview.webp', 'hero-portrait.webp', 'hero-sheet.png', 'wolf-turntable.webp', 'eleven-portrait.webp',
+  'rock-live.webp','rock-rhythm.webp','rock-encore.webp',
   'thumb-hero.webp','thumb-wolf.webp','thumb-sun.webp','thumb-eleven.webp',
   'university-view.webp', 'north-lake.webp', 'hillside-terrace.webp', 'hillside-living.webp',
   'hillside-dining.webp', 'hillside-suite.webp', 'hillside-suite-open.webp', 'hillside-cinema.webp', 'hillside-clustering.mp4',

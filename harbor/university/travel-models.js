@@ -108,12 +108,12 @@ export function createTravelModels() {
     }
     animate(mode,0,0,0,0,motion);
   }
-  function sit(height,dt,floorOffset,seatTime,point,amount) {
+  function sit(height,dt,floorOffset,seatTime,point,amount,listening) {
     gestures.reset();
     walk.rotation.y=0;
     elapsed+=clamp(dt,0,.15);
     bedRest.undo();
-    walker.poseSeated(height/scale,elapsed,floorOffset,scale,1,seatTime,contact(point),amount);
+    walker.poseSeated(height/scale,elapsed,floorOffset,scale,1,seatTime,contact(point),amount,listening);
   }
   function recline(height,dt) {
     gestures.reset();

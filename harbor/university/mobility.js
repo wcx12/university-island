@@ -106,15 +106,15 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     else {
       seat.elapsed+=dt;
       if (reach) reach.elapsed+=dt;
-      models.sit(seat.height,dt,floorOffset,seat.elapsed,reach,reach ? reachPose(reach.elapsed) : 0);
+      models.sit(seat.height,dt,floorOffset,seat.elapsed,reach,reach ? reachPose(reach.elapsed) : 0,seat.listening);
       if (reach && reach.elapsed>=.72) reach=null;
     }
   }
-  function settleAt(x,z,yaw,height,{support,exit}={},pose='sitting') {
+  function settleAt(x,z,yaw,height,{support,exit,listening=false}={},pose='sitting') {
     if (mode!=='walk' || ![x,z,yaw,height].every(Number.isFinite) || height<=0 ||
       blocked(x,z,yaw,support ? {...footprints.walk,support} : footprints.walk)) return false;
     const approach=seat?.approach ?? {x:root.position.x,z:root.position.z,yaw:root.rotation.y};
-    seat={height,approach,exit,pose,asleep:pose==='lying',elapsed:0};
+    seat={height,approach,exit,pose,listening,asleep:pose==='lying',elapsed:0};
     root.position.set(x,root.position.y,z);
     root.rotation.y=yaw;
     followGround();

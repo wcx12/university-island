@@ -428,13 +428,13 @@ export function heroLook(time, delay=0, duration=.11, release=.15) {
     *(1-THREE.MathUtils.smoothstep(phase,stop,stop+release));
   return window(1.8,2.72)-window(4.65,5.35);
 }
-export function poseHeroHead(head,blink=0,time=0) {
+export function poseHeroHead(head,blink=0,time=0,gazeOffset=0) {
   const features=featuresByHead.get(head);
   if (!features) return;
   const closed=clamp(blink,0,1);
   // The gaze and expression are independent of the physical eye socket.
   const glance=heroLook(time);
-  features.gaze.set(-glance*.0037,glance*.00095);
+  features.gaze.set(gazeOffset-glance*.0037,glance*.00095);
   features.eyes.morphTargetInfluences[0]=closed;
   features.eyes.visible=closed<.96;
   features.lids.morphTargetInfluences[0]=closed;

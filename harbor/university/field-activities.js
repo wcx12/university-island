@@ -14,6 +14,7 @@ import { createEveningLane } from './evening-lane.js';
 import { createEveningLibrary } from './evening-library.js';
 import { createEveningOutings } from './evening-outings.js';
 import { createEveningFriends } from './evening-friends.js';
+import { createRockVisitor } from './rock-visitor.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -28,7 +29,7 @@ export function createFieldActivities(ctx) {
   const systems = [createWaysideStations, createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
-  systems.push(sunTable,eleven,...[createEveningHome,createEveningStudies,createEveningLane,
+  systems.push(sunTable,eleven,createRockVisitor(ctx),...[createEveningHome,createEveningStudies,createEveningLane,
     createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
   const layer = element('div','field-pins',stage);
   const house=systems.find(system=>system.homePinVisible);
@@ -41,6 +42,7 @@ export function createFieldActivities(ctx) {
   const meta=element('p','field-meta',card);
   meta.hidden=true;
   const hint = element('p','field-hint',card);
+  let preview = null;
   hint.setAttribute('aria-live','polite');
   const buttons = element('div','field-actions',card);
   const main = element('button','field-main',buttons);
@@ -150,6 +152,10 @@ export function createFieldActivities(ctx) {
     const local=showingField(nearby);
     stage.classList.toggle('route-stopover',Boolean(activities.trip && stopover && local));
     const site=active && local && nearby;
+    if (preview!== (site?.preview ?? null)) {
+      preview?.remove(); preview=site?.preview ?? null;
+      if (preview) hint.before(preview);
+    }
     card.hidden=!site;
     stage.classList.toggle('has-field',Boolean(site));
     if (!site) { signature=''; return; }

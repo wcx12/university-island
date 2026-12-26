@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 const skin = new Color('#f2bd98');
 const knuckle = new Color('#d89172');
@@ -166,6 +166,7 @@ function relaxed(writer,pose) {
     const open=waving || (pointing && i===0), folded=fist || (pointing && i!==0);
     let flex=[.10+.045*i,.27+.105*i,.48+.14*i];
     if (pose==='curl') flex=[.36+.072*i,.93+.127*i,1.27+.17*i];
+    if (pose===i) flex=[-.48,-.26,-.08];
     if (open) flex=[-.04+.013*i,.012+.014*i,.078+.015*i];
     if (folded) flex=[1.09+.063*i,2.75+.049*i,4.43+.048*i];
     const spread=splay*(waving ? 3.8 : folded ? -.41 : pose==='curl' ? .45 : 1);
@@ -234,7 +235,8 @@ function gripping(writer,steering) {
 
 export function createHeroHand(side, mode = 'walk') {
   const grip = mode === 'bike' || mode === 'drive';
-  const key = (mode==='drive' ? 'wheel' : grip ? 'grip' : 'relaxed') + (side < 0 ? '-z' : '+z');
+  const counting=mode==='count';
+  const key = (counting ? 'count' : mode==='drive' ? 'wheel' : grip ? 'grip' : 'relaxed') + (side < 0 ? '-z' : '+z');
   if (!hands.has(key)) {
     const writer = surfaceWriter();
     if (grip) gripping(writer,mode==='drive');
@@ -243,12 +245,12 @@ export function createHeroHand(side, mode = 'walk') {
     if (!grip) {
       geometry.morphAttributes.position=[];
       geometry.morphAttributes.normal=[];
-      for(const pose of handPoses.slice(1)) {
+      for(const pose of counting?[0,1]:handPoses.slice(1)) {
         const target=surfaceWriter();
         relaxed(target,pose);
         const mesh=target.finish(side);
-        mesh.attributes.position.name=pose;
-        mesh.attributes.normal.name=pose;
+        mesh.attributes.position.name=String(pose);
+        mesh.attributes.normal.name=String(pose);
         geometry.morphAttributes.position.push(mesh.attributes.position);
         geometry.morphAttributes.normal.push(mesh.attributes.normal);
       }
@@ -260,8 +262,31 @@ export function createHeroHand(side, mode = 'walk') {
   // The grip is centred on the steering rim / handlebar at y = -.052.
   // Widen it across the bar without moving the point of contact.
   if (grip) hand.scale.set(1.025,1,1.12);
-  else hand.scale.set(1.18,1.28,1.20);
+  else if(!counting) hand.scale.set(1.18,1.28,1.20);
   hand.name = 'hero-hand-' + key;
   hand.castShadow = hand.receiveShadow = true;
   return hand;
+}
+
+// Landscape phone grip, in handset space: thumb on the bezel, fingertips on
+// the reverse. Mirroring this pose with a standing hand flattens the thumb.
+export function createPhoneHand() {
+  if(!hands.has('phone')) {
+    const writer=surfaceWriter();
+    loft(writer,[section(.110,-.117,-.045,.035,.023),section(.115,-.097,-.041,.041,.026),
+      section(.114,-.072,-.039,.046,.026),section(.112,-.057,-.038,.045,.024),
+      section(.109,-.043,-.037,.039,.018)],acrossPalm,24);
+    for(let i=0;i<4;i++) {
+      const x=.078+.021*i, length=[.079,.086,.073,.056][i];
+      const path=new CatmullRomCurve3([point(x,-.070,-.039),point(x+.004,-.05,-.038),
+        point(x+.008,-.048+length*.42,-.029),point(x+.006,-.05+length*.74,-.022)]);
+      digit(writer,spans.map(t=>path.getPoint(t)),.0083-i*.00045,acrossPalm,point(0,0,-1));
+    }
+    const thumb=new CatmullRomCurve3([point(.142,-.090,-.036),point(.154,-.068,-.021),
+      point(.146,-.052,.007),point(.126,-.038,.022),point(.105,-.037,.021)]);
+    digit(writer,spans.map(t=>thumb.getPoint(t)),.011,point(0,1,0),point(0,0,1));
+    hands.set('phone',writer.finish(1));
+  }
+  const hand=new Mesh(hands.get('phone'),material);hand.name='Hand holding the earbud player';
+  hand.castShadow=hand.receiveShadow=true;return hand;
 }

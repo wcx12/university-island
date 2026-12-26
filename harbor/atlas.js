@@ -151,6 +151,12 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     }
     activities?.addPanelActions(stop,body);
     resident?.addStopAction(stop,body);
+    if (campus && stop.id==='center') {
+      const visit=el('button','wolf-stop-link',t('Share an earbud on the front steps','去门前台阶，分一边耳机'));
+      visit.type='button';
+      if (car) { visit.onclick=startAtHeadphones; exhibit.append(visit); }
+      else exhibit.append(el('p','',t('A rock fan from Tsinghua Mathematics visits these steps. The listening scene opens in the 3D map.','一位喜欢摇滚的清华数学系朋友坐在门前台阶上。进入 3D 地图就能和他分一边耳机。')));
+    }
     if (tableResident && stop.id === 'center') {
       const meet = el('button','wolf-stop-link',car ? t('Join sun123zxy at the Nine Gates table','到东侧牌桌找 sun123zxy') : t('Meet sun123zxy','认识 sun123zxy'));
       meet.type='button'; meet.onclick=()=>startAtSunTable();
@@ -254,6 +260,18 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     changeTransport('walk');
     if (mode==='research') field.walkToSunLab();
     else field.walkToSun();
+  }
+  function startAtHeadphones() {
+    const stop=stops.find(s=>s.id==='center');
+    startAt(stop);
+    if (!car || !field) return;
+    changeTransport('walk');
+    const site=field.station('center-headphones');
+    if (site) {
+      field.chooseStation(site.id);
+      if (car.canWalkAt(site.x,site.z)) car.reset(site.x,site.z,Math.PI/2);
+      else activities.walkTo([site.x,site.z],site.title);
+    }
   }
   function startAtEleven(place='canteen') {
     if (panel.open) panel.close();
@@ -413,6 +431,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     else if (meeting && elevenResident) startAtEleven(meeting[1]);
     else if (location.hash === '#nine-gates-lab' && tableResident) startAtSunTable('research');
     else if (location.hash === '#play-sun123zxy' && tableResident) startAtSunTable();
+    else if (campus && location.hash==='#play-headphones') startAtHeadphones();
     else if (location.hash === '#lang-er-xia') resident?.open();
     else if (campus && location.hash.startsWith('#play-')) {
       let id=location.hash.slice(6);
@@ -442,6 +461,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       else history.replaceState(history.state, '', location.pathname + location.search);
     });
     // Let real links handle history, copying, and opening a work in a new tab.
+    document.querySelector('[data-rock-visit]')?.addEventListener('click',event=>{
+      if (location.hash==='#play-headphones' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault(); startAtHeadphones();
+      }
+    });
     document.querySelectorAll('[data-campus-work]').forEach(link => {
       link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

@@ -354,6 +354,30 @@ try {
   });
   await check('Visible graph and direct canvas picking in three viewports',page=>checkPaper(page,campus));
   await check('Recover an unsaved walk and pack a reverse graph route',page=>checkEvening(page,campus));
+  await check('Shared earphones play the concert, allow mute and return to campus',async page=>{
+    const loaded=new Set();
+    page.on('response',response=>{
+      const match=new URL(response.url()).pathname.match(/\/rock-(live|rhythm|encore)\.webp$/);
+      if(match && response.ok()) loaded.add(match[1]);
+    });
+    await page.goto(campus+'#play-headphones');
+    const main=page.locator('[data-field-main]');
+    const choice=id=>page.locator('[data-field-choice="rock-'+id+'"]');
+    await main.filter({hasText:'分我一边耳机'}).click();
+    await choice('mute').click();
+    await choice('mute').filter({hasText:'打开耳机声音'}).waitFor();
+    await main.filter({hasText:'给她进拍'}).click();
+    await page.locator('.rock-performing .rock-performance-frame[aria-label]').waitFor();
+    await main.filter({hasText:'跟着敲台阶'}).click();
+    await choice('why').click();
+    await page.locator('.field-card .rock-phone-screen').waitFor();
+    assert.equal(loaded.size,3,'All three concert sheets must load');
+    await choice('rhythm').click();
+    await main.filter({hasText:'敲一下台阶'}).click();
+    await choice('leave').click();
+    await main.filter({hasText:'分我一边耳机'}).waitFor();
+    assert.equal(await page.locator('.rock-performing,.field-card .rock-phone-screen').count(),0);
+  });
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

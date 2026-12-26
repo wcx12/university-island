@@ -249,7 +249,8 @@ export function createHeroRig(mode = 'walk') {
   }
 
   const contact = new THREE.Vector3(), contactRotation = new THREE.Quaternion();
-  function poseSeated(height,elapsed,floorOffset,scale,hemLift=1,seatTime=1,goal=null,reach=0) {
+  const wristAngles=new THREE.Euler();
+  function poseSeated(height,elapsed,floorOffset,scale,hemLift=1,seatTime=1,goal=null,reach=0,listening=false) {
     fitJacket(hemLift);
     updateHeroSatchel(jacket,'sit');
     gestureBody(null,chest,head);
@@ -263,15 +264,24 @@ export function createHeroRig(mode = 'walk') {
     chest.position.set(.012,.002*breath,0);
     chest.rotation.set(.012,-.035,-.094+.005*breath-.16*settle-.20*reach);
     head.rotation.set(-.010,.047+.093*glance,-.062+.024*glance-.004*breath+.09*settle-.11*reach);
+    if(listening) {
+      chest.position.set(.018,.002*breath,.013);
+      chest.rotation.set(.045,.052,-.135+.006*breath);
+      head.rotation.set(-.026,.23,-.021);
+    }
     poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {
-      const side=sides[i], x=.379+.035*side, z=side*.156;
+      const side=sides[i], x=.379+(listening?.075:.035)*side, z=side*(listening?.166:.156);
       const floor=floorOffset ? floorOffset(x*scale,z*scale)/scale : 0;
       placeFoot(i,x,floor+flatSoleHeight,z,0,side*.07);
       if (hemLift===1) legs[i].fitSeat?.(height);
       // Support the wrists on the thighs. Both hands remain clear of the knees.
       contact.set(.277+.036*side+.055*settle,root.position.y+.105,side*.145);
       contactRotation.setFromAxisAngle(zAxis,1.12);
+      if(listening) {
+        contact.set(.325+.049*side,root.position.y+.222+.006*side,side*.143);
+        contactRotation.setFromEuler(wristAngles.set(-side*1.43,-.08*side,1.52));
+      }
       grip(i,contact,contactRotation);
       const weights=arms[i].hand.morphTargetInfluences;
       weights.fill(0);

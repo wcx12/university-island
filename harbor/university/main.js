@@ -37,6 +37,7 @@ import {eveningStudyObstacles} from './evening-studies.js';
 import {recommendationObstacle} from './evening-library.js';
 import {laneObstacles} from './evening-lane.js';
 import {eveningOutingObstacles} from './evening-outings.js';
+import {rockVisitorObstacle} from './rock-visitor.js';
 
 let companion, ground;
 
@@ -45,7 +46,7 @@ function buildWorld(scene) {
   const world = buildTerrain(scene, { geography, stops, addScenery, campus: true, ground,
     addLandmarks: scene => buildLandmarks(scene, stops, [addNeighborhood, addAcademics], 48, ground, architecturalOcclusion) });
   world.obstacles.push(...keepsakeObstacles(stops), ...sunTableObstacles(), ...elevenPlaceObstacles(),
-    ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles());
+    ...eveningStudyObstacles(stops), recommendationObstacle(stops), ...laneObstacles(), ...eveningOutingObstacles(), rockVisitorObstacle);
   for(const [key,p] of Object.entries(walkProps)) world.obstacles.push({...p,halfX:key==='lake'?.73:.38,halfZ:.25});
   const setSightline = clearCampusSightline(scene);
   const model = createWolfModel(scene, wolfAppearance);
