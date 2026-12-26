@@ -12,7 +12,7 @@ import { hillsideLot } from './hillside-footprint.js';
 export function createDriveActivities({
   stage, mount, lang, stops, geography, car, world, scene, camera, renderer,
   getCamera=()=>camera, renderScene=()=>renderer.render(scene,getCamera()),
-  radar, miniPoint, startDriving, clearInput, guideToFieldStation,
+  radar, miniPoint, startDriving, clearInput, guideToFieldStation, post, aimPrint,
 }) {
   const roads = createRoadNavigator(geography, world.obstacles);
   const home=stops.find(stop=>stop.id==='home');
@@ -46,7 +46,7 @@ export function createDriveActivities({
   const guide = createGuidanceUI({ stage, lang, onSelect:select,
     onFollow:jog => trip && moveTo(goalFor(destination),true,'',jog),
     onCancel:clearDestination, onMouseCancel:stopMouse });
-  const hunt = createPhotoHunt({ stage, lang, stops,
+  const hunt = createPhotoHunt({ stage, lang, stops, post, aimPrint,
     startDriving() { clearDestination(); startDriving(); },
     getPosition:() => car.root.position,
     captureView(stop) {
@@ -241,7 +241,7 @@ export function createDriveActivities({
     clearDestination();
   }
   function openHash(hash) {
-    if (hash === '#photo-hunt') { hunt.open(); return; }
+    if (hash === '#photo-hunt') { hunt.finishPrint(); hunt.open(); return; }
     if (hash === '#drive') {
       hunt.close();
       startDriving();
@@ -296,7 +296,7 @@ export function createDriveActivities({
       if (destination) guide.drawTarget(ctx,xs(destination.x),zs(destination.z));
       if (mousePoint) guide.drawMouseTarget(ctx,xs(mousePoint[0]),zs(mousePoint[1]));
     },
-    openHash, openHunt: hunt.open, closeHunt:hunt.close,
+    openHash, openHunt: hunt.open, closeHunt:hunt.close, startPrint:hunt.startPrint,
     dispose() {
       ticket.dispose();
       resetRoute();

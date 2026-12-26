@@ -339,10 +339,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
       const letter=letters.find(l=>l.place===place);
       if(letter)open('friend',letter.friend,{place,shot,period});
     },
-    keep(id,shot,period){
-      if(!save.expose(id,{source:'camera',shot,period}))return false;
-      open('subject',id);return true;
-    },
+    keep:(id,shot,period)=>save.expose(id,{source:'camera',shot,period}),
     refresh(){if(dialog.open)draw();},
     dispose(){
       stop();save.dispose();close();dialog.remove();

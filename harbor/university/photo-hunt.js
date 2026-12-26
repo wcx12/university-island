@@ -1,5 +1,8 @@
 import { detailInCell, photoCrop } from './photo-landmarks.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './exhibit-links.js';
+import {findPrint,letters,textFor} from './campus-post-data.js';
+import {maxPhotoChars} from './campus-post-state.js';
+import {readingPeriod} from './campus-time.js';
 
 // The clues are views of the island's actual models. Keep each check anchored
 // to the forecourt in the stop data so a later road edit moves it with the site.
@@ -60,11 +63,20 @@ function snapshot(source) {
   canvas.width = 720;
   canvas.height = 480;
   canvas.getContext('2d').drawImage(source, x, y, w, h, 0, 0, 720, 480);
-  return canvas.toDataURL('image/jpeg', .88);
+  const shot=canvas.toDataURL('image/jpeg', .88);
+  if(shot.length<=maxPhotoChars)return {shot,copy:shot};
+  // Keep the full view for the hunt. Only the optional bookshop copy has
+  // to fit into the local progress budget.
+  const small=document.createElement('canvas');
+  small.width=480;small.height=320;
+  small.getContext('2d').drawImage(canvas,0,0,480,320);
+  const jpeg=small.toDataURL('image/jpeg',.68);
+  return {shot,copy:jpeg.length<=maxPhotoChars?jpeg:null};
 }
 
-export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition, captureView, clearInput }) {
+export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDriving, getPosition, captureView, clearInput }) {
   const t = (en, zh) => lang === 'zh' ? zh : en;
+  const local=textFor(lang);
   const title = t('Photo hunt', '看图找地点');
   const assetRoot = document.body.dataset.base + 'assets/harbor/photo-hunt/';
   const rounds = clues.map(clue => ({ ...clue, stop: stops.find(stop => stop.id === clue.id) }));
@@ -87,6 +99,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   let attempt = null;
   let hintOpen = false;
   let departing = false;
+  let job=null,held=null;
   const entryURL = new URL(location.href);
   if (entryURL.hash === '#photo-hunt') {
     const token = entryURL.searchParams.get('photo') ?? history.state?.islandPhotoCheckpoint;
@@ -123,11 +136,14 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   }
 
   function roundLabel() {
+    if(job)return t('Frame shot','取景拍照');
     return t('Photo ', '照片 ') + (index + 1) + ' / ' + order.length;
   }
 
   function updateTab() {
-    const label = playing ? t('View clue photo', '打开线索照片') : title;
+    const label = job?roundLabel()+' · '+local(job.title):playing ? t('View clue photo', '打开线索照片') : title;
+    if(job)hud.dataset.postSubject=job.id;
+    else delete hud.dataset.postSubject;
     hud.setAttribute('aria-label', label);
     hud.classList.toggle('has-clue', playing);
     hud.replaceChildren();
@@ -164,6 +180,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   function drive() {
     playing = true;
     departing = false;
+    if(job){close();if(!stage.classList.contains('driving'))startDriving();return;}
     if (origin && stage.classList.contains('driving') && !document.querySelector('#panel[open]')) {
       dismiss();
     } else {
@@ -177,11 +194,32 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   }
 
   function cancel() {
+    if(job){finishPrint();return;}
     playing = false;
     index = 0;
     clearRound();
     if (dialog.open) dismiss();
     updateTab();
+  }
+
+  // A bookshop assignment borrows the same camera and visibility test,
+  // retaining the normal round, close-up setting and even a marked photo.
+  function startPrint(id){
+    const item=findPrint(id);
+    if(!item || post?.save.get().entries[id]?.step!=='asked')return null;
+    const round=rounds.find(entry=>entry.id===item.letter.place);
+    if(!round)return null;
+    close();
+    held??={order,index,playing,attempt,hintOpen,departing,closeStudy};
+    job=item;order=[round];index=0;playing=true;departing=false;closeStudy=false;
+    clearRound();updateTab();
+    return round.stop;
+  }
+  function finishPrint(){
+    if(!job)return;
+    close();
+    ({order,index,playing,attempt,hintOpen,departing,closeStudy}=held);
+    held=null;job=null;updateTab();
   }
 
   // A route change can hide the clue without ending the current round.
@@ -212,7 +250,8 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     const near = distanceToStop(round) <= 10;
     try {
       const {canvas, points} = captureView(near ? round.stop : null);
-      attempt = {near, points, shot:snapshot(canvas), selected:null, correct:false};
+      const period=document.getElementById('campus-time')?.dataset.period||readingPeriod();
+      attempt = {near, points, ...snapshot(canvas), period, selected:null, correct:false};
     } catch {
       attempt = {near, points:[], shot:null, selected:null, correct:false};
     }
@@ -251,13 +290,17 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   function render() {
     const round = order[index];
     const won = attempt?.correct;
-    const heading = node('h2', '', title);
+    const heading = node('h2', '', job?local(job.title):title);
     heading.id = 'photo-hunt-title';
     const close = button('×', 'hunt-close', dismiss);
     close.setAttribute('aria-label', t('Close photo', '关闭照片'));
     const head = node('header', 'hunt-dialog-head');
-    exhibitLinks.update('#photo-hunt', true, playing ? {first:order[0].id, round:index+1} : null);
-    head.append(heading, exhibitLinks.nav, close);
+    head.append(heading);
+    if(!job){
+      exhibitLinks.update('#photo-hunt', true, playing ? {first:order[0].id, round:index+1} : null);
+      head.append(exhibitLinks.nav);
+    }
+    head.append(close);
 
     const sheet = node('div', 'hunt-sheet');
     const images = node('div', 'hunt-prints');
@@ -269,6 +312,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
       images.append(captured);
     }
     sheet.append(images);
+    if(job)sheet.append(node('p','hunt-instruction',local(job.letter.name)+' · '+local(job.choice)));
     if (playing && departing && !stage.classList.contains('driving')) {
       sheet.append(node('p','hunt-instruction',t('Continue this clue on the map and take a fresh photo.',
         '这张线索已经保留。回到地图，重新取景即可继续。')));
@@ -299,7 +343,19 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
         images.querySelector('.hunt-pick')?.setAttribute('aria-describedby',feedback.id);
         sheet.append(feedback);
       }
-      if (won) {
+      if(won && job){
+        const take=button(t('Keep this print','把这张留给朋友'),'hunt-primary',()=>{
+          const saved=post.save.get().entries[job.id];
+          if(saved?.step==='asked' && !post.keep(job.id,attempt.copy,attempt.period)){
+            take.textContent=t('Could not keep the photo. Retake it.','没能留下这张照片，请重拍。');return;
+          }
+          const id=job.id;
+          finishPrint();
+          post.inspect(id);
+        });
+        const retake=button(t('Retake photo','重新取景'),'hunt-secondary',()=>{clearRound();drive();});
+        actions.append(take,retake);
+      } else if (won) {
         if(index===0) sheet.append(node('p','hunt-instruction',t('TF-VPR studies place recognition across views. This challenge checks your position and the detail you marked.','TF-VPR 研究跨视角地点识别。这次匹配依据你的位置和标出的细节。')));
         if (index === order.length-1) {
           sheet.append(node('p', 'hunt-instruction', t('You found all three places from a different angle.', '三张照片都认出来了。你从不同视角找回了同一地点。')));
@@ -318,6 +374,11 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
             dialog.querySelector('.hunt-primary')?.focus();
           }));
         }
+        if(post?.canKeep(round.id) && attempt.copy){
+          const letter=letters.find(l=>l.place===round.id);
+          actions.append(button(t('Keep a copy for ','留一张给')+local(letter.name),'hunt-secondary hunt-offer',
+            ()=>post.offer(round.id,attempt.copy,attempt.period)));
+        }
       } else {
         if(closeStudy && !won) sheet.append(node('p','hunt-instruction',t('Close-up challenge · pinpoint the detail on a 4 × 4 grid.','特写挑战 · 在 4 × 4 格中找出细节。')));
         if(!attempt) sheet.append(node('p','hunt-instruction',t('Frame '+t(...round.detail)+', take a photo and mark the matching square.', '让'+t(...round.detail)+'入镜，拍照后点出对应的一格。')));
@@ -327,6 +388,12 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
         details.ontoggle = () => { if (details.isConnected) hintOpen = details.open; };
         sheet.append(details);
         const searching = stage.classList.contains('driving');
+        if(job && searching && distanceToStop(round)<=10 && (!attempt||!attempt.points.length)){
+          const aim=button(t('Face the landmark','转向地标'),'hunt-secondary hunt-aim',()=>{
+            clearRound();close();aimPrint?.(round.stop);
+          });
+          actions.append(aim);
+        }
         if (attempt || !searching || departing) {
           actions.append(button(attempt?.near ? t('Retake photo','重新取景') : t('Continue the search', '继续寻找'), 'hunt-primary', () => {
             clearRound(); drive();
@@ -336,8 +403,8 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
           actions.append(button(t('Back to exploring', '回到地图'), 'hunt-secondary', dismiss));
         }
       }
-      if (!(won && index === order.length-1)) {
-        actions.append(button(t('End hunt', '结束挑战'), 'hunt-end', cancel));
+      if (job || !(won && index === order.length-1)) {
+        actions.append(button(job?t('Put the note away','先收起便条'):t('End hunt', '结束挑战'), 'hunt-end', cancel));
       }
     }
     sheet.append(actions);
@@ -350,10 +417,10 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     // Keep the room underneath the clue until the driver actually sets off.
     // Dismissing a photo returns to the same work and its selected tab.
     returnFocus = document.activeElement;
-    if (location.hash !== '#photo-hunt') {
+    if (!job && location.hash !== '#photo-hunt') {
       history.pushState({islandPhotoFrom:location.href}, '', '#photo-hunt');
     }
-    origin = history.state?.islandPhotoFrom ?? null;
+    origin = job?null:history.state?.islandPhotoFrom ?? null;
     leaving = false;
     clearInput();
     if (!playing) prepare();
@@ -386,5 +453,5 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     returnFocus = null;
   });
   updateTab();
-  return { addHomeShortcut, open, close, cancel, hasModal: () => dialog.open };
+  return { addHomeShortcut, open, close, cancel, startPrint, finishPrint, hasModal: () => dialog.open };
 }

@@ -3,6 +3,7 @@ import { createFrameClock } from './frame-clock.js';
 import { createTripFocus } from './trip-focus.js';
 import {createStudentActions} from './university/student-actions.js';
 import {campusWalks} from './university/campus-plots.js';
+import {aimAtPrint,printViewpoint} from './university/print-view.js';
 import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
@@ -262,9 +263,16 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   function visitPost(kind,id){
     if(!field || !car){post?.open();return;}
     journal?.close();
+    if(activities?.hasModal()){
+      activities.closeHunt();
+      if(location.hash==='#photo-hunt')history.replaceState(null,'',location.pathname+location.search);
+    }
     if(panel.open)panel.close();
     if(kind==='board'){startAtBookshop();return;}
-    if(kind==='route-print'){guideToFieldStation('evening-print');return;}
+    if(kind==='route-print'){
+      changeTransport('walk');guideToFieldStation('evening-print');
+      stage.scrollIntoView({block:'nearest',behavior:'instant'});return;
+    }
     if(kind==='kiosk'){
       const counter=field.station('evening-print');
       if(!counter)return;
@@ -274,7 +282,28 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       }else guideToFieldStation(counter.id);
       return;
     }
-    activities.startPrint?.(id,kind==='walk');
+    const stop=activities.startPrint(id);
+    if(!stop){post.inspect(id);return;}
+    if(kind==='camera')startAt(stop);
+    changeTransport('walk');
+    const view=printViewpoint(stop,car.canWalkAt);
+    if(kind==='walk'){
+      const x=view?.x??stop.parkX,z=view?.z??stop.parkZ;
+      activities.guideToStation({id:'print-view-'+stop.id,x,z,radius:1.55,
+        title:t('Photo spot · ','取景点 · ')+stop[lang].short});
+      stage.scrollIntoView({block:'nearest',behavior:'instant'});
+    }else{
+      if(view && car.mode==='walk')car.reset(view.x,view.z,view.yaw);
+      aimPrint(stop);
+    }
+  }
+  function aimPrint(stop){
+    if(!car)return;
+    const {x,z}=car.root.position,view=aimAtPrint(stop,x,z);
+    if(!view)return;
+    selectCamera('first',true);
+    firstLook?.turn(view.yaw-car.root.rotation.y,view.pitch);
+    $('#photo-hunt-tab')?.focus({preventScroll:true});
   }
   function startAtBookshop(){
     const bookshop=campusWalks.find(w=>w.id==='books');
@@ -955,9 +984,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     activities = createDriveActivities?.({ stage, mount, panel, lang, stops, geography,
       car, world, scene, camera, getCamera, renderScene, renderer, radar, miniPoint,
       startDriving() { if (panel.open) panel.close(); setDriving(true); },
-      clearInput, guideToFieldStation,
+      clearInput, guideToFieldStation, post, aimPrint,
     });
-    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,guideToFieldStation,soundEnabled:()=>sound,
+    field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,post,guideToFieldStation,soundEnabled:()=>sound,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     const meetingPins = [];
     for (const option of stage.querySelectorAll('#island-destination option[value^="eleven-"]')) {
