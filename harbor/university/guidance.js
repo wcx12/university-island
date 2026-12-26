@@ -124,6 +124,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     cueKey = '';
     distance.textContent = '';
     cue.hidden = true;
+    mouse.removeAttribute('data-following');
     if (!stop) { live.textContent = ''; return; }
     label.textContent = stop[lang].name;
     label.title = label.textContent;
@@ -163,6 +164,7 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     clearTimeout(toastTimer);
     const focused = document.activeElement===stopMouse;
     const atFlag = status==='arrived' && destination.hasAttribute('data-arrived') && label===selected?.[lang]?.name;
+    mouse.toggleAttribute('data-following',status==='driving' && Boolean(selected) && label===selected?.[lang]?.name);
     mouse.hidden = !text || atFlag;
     if (focused && status!=='driving') stage.querySelector('#scene')?.focus({preventScroll:true});
     if (!text) return;

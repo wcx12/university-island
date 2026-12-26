@@ -401,6 +401,33 @@ try {
     assert.equal(await page.locator('.rock-performing,.field-card .rock-phone-screen').count(),0);
   });
   await check('Journal follows the selected walk and both keyboard directions',page=>checkJournalAccess(page,root.href));
+  await check('Walk, jog, stop and clear a route without hiding Photo hunt',async page=>{
+    await page.setViewportSize({width:320,height:568});
+    await page.goto(root.href+'#after-class');
+    await page.locator('#scene[data-ready=true]').waitFor();
+    await page.locator('.evening-pocket').click();
+    await page.locator('[data-evening-dest=library]').click();
+    const jog=page.locator('.uni-route-jog'),stop=page.locator('.uni-mouse-stop');
+    const cancel=page.locator('.uni-route-dismiss');
+    const reachable=async el=>assert.ok(await el.evaluate(node=>{
+      const r=node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'Route controls must remain reachable');
+    await jog.press('Enter');
+    await stop.waitFor();
+    await reachable(cancel);await reachable(stop);await reachable(page.locator('.hunt-tab'));
+    assert.ok(await page.locator('.uni-mouse-stop:focus').isVisible());
+    await page.keyboard.press('Enter');
+    await stop.waitFor({state:'hidden'});
+    await page.setViewportSize({width:1280,height:800});
+    await page.locator('.uni-route-follow').click();
+    await stop.waitFor();
+    await reachable(cancel);await reachable(stop);
+    await cancel.click();
+    await stop.waitFor({state:'hidden'});
+    assert.equal(await page.locator('.stage').getAttribute('data-route-to'),null);
+    assert.ok(await page.locator('#overview:focus').isVisible());
+  });
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();
