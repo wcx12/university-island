@@ -296,7 +296,7 @@ export function createHeroRig(mode = 'walk') {
         contact.set(.325+.049*side,root.position.y+.222+.006*side,side*.143);
         contactRotation.setFromEuler(wristAngles.set(-side*1.43,-.08*side,1.52));
       }else if(reading){
-        contact.set(.268,root.position.y+.143,side*.184);
+        contact.set(.372,root.position.y+.268,side*.190);
         contactRotation.setFromEuler(wristAngles.set(-side*.31,.15*side,1.79));
       }
       grip(i,contact,contactRotation);

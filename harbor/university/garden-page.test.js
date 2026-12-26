@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Vector3} from 'three';
+import {Box3,Group,Vector3} from 'three';
 import {periods} from './campus-time.js';
 import {createTravelModels} from './travel-models.js';
 import {createLapBook} from './lap-book.js';
@@ -148,4 +148,35 @@ test('The walk uses the exact bench support, leaves old checkpoints alone and ex
   assert.equal(walk.current(),'garden-1');
   walk.interactions()[0].act();assert.equal(traveler.isSeated,false);
   walk.dispose();garden.dispose();assert.equal(traveler.root.children.length,0);
+});
+
+test('Both folded trouser legs clear the open book on the limestone, at the kerb and on lower grass',()=>{
+  const models=createTravelModels(),root=new Group(),point=new Vector3();
+  root.add(models.walk);
+  const book=createLapBook(root);
+  book.place(.419);
+  const group=root.getObjectByName('Borrowed book · reading garden');
+  for(const floor of [()=>0,()=>-.16,(_x,z)=>z>0?0:-.16]){
+    models.sit(.419,1/60,floor,1,null,0,false,true);
+    root.updateMatrixWorld(true);
+    let legs=0;
+    models.walk.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      // Each continuous trouser mesh contains the knee and the ankle.
+      const bounds=new Box3().setFromObject(mesh,true);
+      if(bounds.min.y>.15||bounds.max.y<.54||bounds.max.x-bounds.min.x<.35)return;
+      const pos=mesh.geometry.attributes.position;
+      let under=0;
+      for(let i=0;i<pos.count;i++){
+        point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+        group.worldToLocal(point);
+        if(Math.abs(point.x)>.150||Math.abs(point.z)>.225)continue;
+        assert.ok(point.y-.155*Math.abs(point.z)<-.016,'Leave clearance beneath both covers');
+        under++;
+      }
+      assert.ok(under>130);legs++;
+    });
+    assert.equal(legs,2);
+  }
+  book.dispose();
 });

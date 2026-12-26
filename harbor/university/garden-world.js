@@ -83,7 +83,7 @@ export function createGardenWalk({world,scene,traveler,garden,oranges,lang,openG
       title:part.name,meta:note+(warning?' · '+warning:''),hint,choices:actions,
       label:reading?t('起身','Stand up'):t('坐下翻书','Sit and read'),
       act:reading?up:()=>sit(place),view:reading?view:undefined,
-      handKind:'page',handPoint:()=>touch.set(support.x+.34,.873,support.z+.10)};
+      handKind:'page',handPoint:()=>touch.set(support.x+.453,.998,support.z+.10)};
   }
   return {
     interactions:()=>places.filter(Boolean).map(describe),

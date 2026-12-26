@@ -2,6 +2,8 @@
 
 在王晨旭的大学岛上开车、骑行或步行逛八个地点，约狼二夏一起烤肉，或到学习与创新中心找 sun123zxy 试一手九莲宝灯。
 
+[放学以后的几条路](CAMPUS-LIFE.md)收录了[一袋橘子](https://wcx12.github.io/university-island/zh/#orange-walk)、[长椅四行诗](https://wcx12.github.io/university-island/zh/#reading-garden)、[书店摄影委托](https://wcx12.github.io/university-island/zh/#campus-post)、黑板接力、黄花园来信和[毕业三帧](https://wcx12.github.io/university-island/zh/#last-roll)的地图与阅读版入口。
+
 [进入大学岛](https://wcx12.github.io/university-island/zh/) · [English](https://wcx12.github.io/university-island/) · [和狼二夏聊聊](https://wcx12.github.io/university-island/zh/#lang-er-xia) · [TF-VPR 看图找地点](https://wcx12.github.io/university-island/zh/#photo-hunt)
 
 [下课以后](https://wcx12.github.io/university-island/zh/#after-class)从教学楼的草稿桌开始。可以带着纸到学创中心主持讨论，去图书馆试一轮论文推荐，或在校门口改道去吃饭、见朋友、到北湖坐一会儿。回到小窝，用钥匙开门、打开台灯、坐到桌前，挑一样随身物件留到下次。毕业行李箱里也能装进自己留下的纪念物。

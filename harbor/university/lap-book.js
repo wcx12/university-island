@@ -42,7 +42,9 @@ export function createLapBook(parent){
   return {
     show(up){book.visible=up;if(!up)elapsed=1;},
     place(height){
-      book.position.set(.298,height+.228,0);
+      // This is a low seat. Leave both bent knees below the lowest corner
+      // of the dust jacket, with the spine leaning towards the reader.
+      book.position.set(.449,height+.37,0);
       book.visible=true;
     },
     mark(which){
