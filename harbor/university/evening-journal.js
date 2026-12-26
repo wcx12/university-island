@@ -21,6 +21,9 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     if(!letters.open || archive.hidden || !dialog.open){inbox?.suspend();return;}
     if(!inbox)inbox=mountMailbox(letters.querySelector('[data-hy-receiver]'),lang);
     else inbox.refresh();
+    // A collapsed details has no content height. Align only after the
+    // letter is in the flow so short landscape screens start at its title.
+    if(document.activeElement===letters.querySelector('summary'))document.activeElement.scrollIntoView({block:'start'});
   }
   function foldLetter(){
     if(!letters.open)return;

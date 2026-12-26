@@ -2,6 +2,7 @@ import {findPrint,letters,prints,replyText,stamps,textFor} from './campus-post-d
 import {createPostState,postPrefix} from './campus-post-state.js';
 import {readingPeriod} from './campus-time.js';
 import {downloadPrint,printPostcard} from './campus-post-art.js';
+import {groupPage,portraitInsert} from './print-group-page.js';
 import {boardStrip,contact,mountedPhoto,node,portrait,postcardImport,press,printStage,replied,roll,stampMark,waiting} from './campus-post-paper.js';
 
 export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
@@ -67,6 +68,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     heading.focus({preventScroll:true});
   }
   function goBack(){
+    if(screen==='pose'||screen==='portrait'){go(screen==='pose'&&save.get().group?'portrait':'finale');return;}
     if(screen==='contact'||screen==='detail'){go(screen==='detail'?'contact':'subject',choice);return;}
     if(screen==='subject'||screen==='counter'){visit(findPrint(choice).letter.friend);return;}
     board();
@@ -90,7 +92,11 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     const lede=label('选一张朋友的便条。去现场拍照或翻找旧底片，取片时就能读到回信。',
       'Pick a note. Take a picture on the island or search the negatives. Collect the print to read your friend’s reply.');
     page.append(lede);
-    if(count===3)page.append(main(['拆开三人合写的信','Open the joint letter'],'finale',()=>go('finale')));
+    if(count===3){
+      const end=group(main(['拆开三人合写的信','Open the joint letter'],'finale',()=>go('finale')));
+      if(state.group)end.append(press(t(['看四人合照','See our group photo']),'see-group',()=>go('portrait')));
+      page.append(end);
+    }
     const wall=node('div','post-wall');
     for(const letter of letters)wall.append(boardStrip(letter,state,lang,()=>visit(letter.friend)));
     page.append(wall);
@@ -252,17 +258,21 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
       node('blockquote','post-quote',t(['“还有一张，咱们一起。”','“One more. All of us this time.”'])));
     if(copies.length===6)page.append(label('六张照片拼成了三对。印到最后，书店把余下的小半卷也塞进了信封，留给你。',
       'Six prints make three pairs. The bookshop slips the last half-roll into the envelope for you.'));
-    page.append(press(t(['回留言板','Back to the board']),'board',board));
+    page.append(group(main(state.group?['翻看四人合照','See our group photo']:['一起拍张合照','Take a group photo'],
+      'pose',()=>go(state.group?'portrait':'pose')),press(t(['回留言板','Back to the board']),'board',board)));
   }
   function draw(){
     const state=save.get(),item=findPrint(choice),letter=letters.find(l=>l.friend===choice);
-    if((screen==='friend'&&!letter)||(screen==='finale'&&replied(state).length!==3)||
+    if((screen==='friend'&&!letter)||(['finale','pose','portrait'].includes(screen)&&replied(state).length!==3)||
         (['subject','counter','contact','detail'].includes(screen)&&!state.entries[choice]))screen='board';
+    if(screen==='portrait'&&!state.group)screen='pose';
     if(item && state.entries[choice]?.step!=='asked' && ['detail','contact'].includes(screen))screen='subject';
     page.replaceChildren();
     page.dataset.screen=screen;
     back.hidden=screen==='board';caption.hidden=!back.hidden;
-    back.textContent='← '+t(screen==='detail'?['底片','Negatives']:screen==='contact'?['选取景方式','Photo options']:
+    back.textContent='← '+t(screen==='pose'&&state.group?['看原照','Original photo']:
+      screen==='portrait'||screen==='pose'?['合写的信','Joint letter']:
+      screen==='detail'?['底片','Negatives']:screen==='contact'?['选取景方式','Photo options']:
       screen==='subject'||screen==='counter'?['看便条','Note']:['留言板','Board']);
     if(screen==='board')showBoard(state);
     else if(screen==='friend')showLetter(state,letter);
@@ -274,6 +284,12 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     else if(screen==='contact')showContact(item);
     else if(screen==='detail')showDetail(item);
     else if(screen==='finale')showFinale(state);
+    else if(screen==='pose'||screen==='portrait'){
+      const edit=screen==='pose';
+      setTitle(t(edit?['这次，一起入镜','Get in the picture']:['我们的合照','All four of us']),
+        t(['校园书店   /   四人合照','Campus Books   /   Group portrait']));
+      groupPage({page,state,lang,save,go,edit});
+    }
     else if(screen==='stamp'){
       setTitle(t(['高中岛来信与纪念章','High School Island mail & stamps']),t(['本地明信片','Local postcard']));
       page.append(label('黄花园的毕业来信收在手记里。信中的文字不会印在书店照片上。',
@@ -292,9 +308,11 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
   }
   function attach(host){
     const state=save.get(),item=findPrint(state.pin);
-    host.hidden=!item&&!state.stamp;
+    host.hidden=!item&&!state.stamp&&!state.group?.pinned;
     host.replaceChildren();
     if(host.hidden)return;
+    if(state.group?.pinned)host.append(portraitInsert(state,lang,()=>open('portrait')));
+    if(!item&&!state.stamp)return;
     const insert=node('section','post-keepsake');
     const side=node('div');
     if(item){
@@ -329,6 +347,17 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
   notify();
   window.addEventListener('storage',external);
   document.addEventListener('click',handleOpen);
+  // A native dialog that first opened on the board can skip the newly
+  // revealed Back button when Firefox wraps Tab. Keep both ends reachable
+  // as the reader switches pages and the controls change.
+  dialog.addEventListener('keydown',event=>{
+    if(event.key!=='Tab'||event.ctrlKey||event.altKey||event.metaKey)return;
+    const controls=[...dialog.querySelectorAll('button:enabled,input:enabled,a[href]')]
+      .filter(node=>node.tabIndex>=0&&node.getClientRects().length);
+    const first=controls[0],last=controls.at(-1);
+    if(!first||event.target!==(event.shiftKey?first:last))return;
+    event.preventDefault();(event.shiftKey?last:first).focus();
+  });
   dialog.addEventListener('cancel',event=>{
     if(event.target!==dialog)return; // cancelling a file picker keeps the board open
     event.preventDefault();close();

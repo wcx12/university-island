@@ -111,6 +111,47 @@
 .post-keepsake .post-mount figcaption { padding:11px 32px 11px 0 }
 .post-keepsake h3,.post-keepsake p { margin:0 0 5px }
 .post-keepsake .post-stamp-preview { border:0;padding:0;margin:5px 0 }
+.post-page:is([data-screen=pose],[data-screen=portrait]) .post-heading { font-size:clamp(25px,4vw,35px) }
+.portrait-layout { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(238px,1fr);gap:24px;align-items:start }
+.portrait-stage { min-width:0;margin:0;position:sticky;top:76px }
+.portrait-surface,.portrait-thumb { display:grid;place-items:center;aspect-ratio:3/2;width:100%;background:#ece4d0;
+  border:1px solid #cdbf9f;box-shadow:0 5px 11px #46371c19;overflow:hidden }
+.portrait-surface canvas { width:100%;height:auto;display:block }
+.portrait-surface>p { padding:12px;font-size:15px }
+.portrait-caption { text-align:center;font-size:13px;line-height:1.45;margin:13px 0 2px;color:#524f3d }
+.portrait-controls,.portrait-picks { min-width:0;margin:0;padding:0;border:0 }
+.portrait-picks+.portrait-picks { margin-top:16px }
+.portrait-picks legend { font:700 16px/1.3 var(--serif);padding:0 0 8px }
+.portrait-row { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px }
+.portrait-row .post-action { position:relative;min-width:0;padding:6px 2px;font-size:14px;min-height:44px }
+.portrait-row .post-action[aria-pressed=true] { color:#163e33;border:2px solid currentColor;padding:5px 1px }
+.portrait-row .post-action[aria-pressed=true]::before { content:'';position:absolute;bottom:4px;left:calc(50% - 7px);width:14px;border-bottom:2px solid currentColor }
+.portrait-note { font-size:15px;margin:0 0 17px;line-height:1.63;text-wrap:pretty }
+.portrait-picks+.portrait-actions { margin-top:17px }
+.portrait-controls .portrait-note:last-child { font-size:14px;margin:14px 0 }
+.portrait-actions { gap:8px }
+.portrait-actions .post-main { width:100% }
+.portrait-status:empty { display:none }
+.portrait-instruction { margin-top:20px;padding-top:12px;border-top:1px solid var(--keyline) }
+.portrait-thumb { flex:none;position:relative;width:min(36%,214px);border:5px solid #fff9e7 }
+.portrait-thumb img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover }
+.portrait-thumb img+img { top:auto;height:auto;filter:drop-shadow(0 1px 1px #fffc) }
+.portrait-thumb img[hidden] { display:none }
+.portrait-insert+.post-keepsake { border-top:0;padding-top:0 }
+@media(prefers-reduced-motion:no-preference){
+  [data-screen=portrait] .portrait-surface canvas { animation:portraitDevelop .65s ease-out }
+  @keyframes portraitDevelop { from { opacity:.18;filter:sepia(.6) } to { opacity:1;filter:none } }
+}
+@media(max-width:620px){
+  .portrait-layout { grid-template-columns:minmax(0,1fr);gap:14px }
+  .portrait-stage { position:static;max-width:375px;justify-self:center;width:100% }
+  .portrait-caption { margin-top:9px }
+  .portrait-thumb { width:min(100%,266px) }
+}
+@media(max-height:520px) and (min-width:621px){
+  .portrait-stage { top:51px }
+  .portrait-surface { margin:auto;max-width:calc((100dvh - 145px)*1.5) }
+}
 .farewell-echo { padding-left:13px;border-left:2px solid #985035;font:500 17px/1.55 var(--serif) }
 @media (prefers-reduced-motion:no-preference) {
   .post-roller .post-mount { animation:postFeed .52s cubic-bezier(.28,.52,.56,1) }
@@ -150,6 +191,17 @@
   .post-letter blockquote { font-size:16px;line-height:1.47 }
   .post-subject { padding:10px;gap:4px 8px }
   .post-subjects { gap:8px }
+  .portrait-row .post-action { font-size:13px }
+}
+@media(max-width:620px) and (max-height:700px){
+  [data-screen=pose] .post-eyebrow { display:none }
+  .post-page[data-screen=pose] { padding-block:8px 12px }
+  .post-page[data-screen=pose] .post-heading { font-size:22px;margin:0 0 6px }
+  [data-screen=pose] .portrait-stage { width:min(100%,43dvh) }
+  [data-screen=pose] .portrait-caption { font-size:12px;margin:4px 0 0 }
+  .portrait-layout { gap:6px }
+  .portrait-picks legend { padding-bottom:4px;font-size:14px }
+  .portrait-picks+.portrait-picks,.portrait-picks+.portrait-actions { margin-top:8px }
 }
 @media (max-height:520px) {
   .post-bar { padding-block:0 }

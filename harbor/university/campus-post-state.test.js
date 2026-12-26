@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createPostState,postPrefix,maxPhotoChars,maxPostcardBytes,readPostcard,postcardFile} from './campus-post-state.js';
 import {letters,prints,textFor,findPrint,replyText,replyMemory,isEchoFor,stamps} from './campus-post-data.js';
 import {stops} from './content.js';
+import {availableGroup,beginPortrait,groupWords,poses,setBackdrop,validGroup} from './print-group.js';
 
 const sheet={source:'sheet',period:'blue'};
 const camera={source:'camera',period:'dawn',shot:'data:image/jpeg;base64,/9j/4AAQ/9k='};
@@ -176,6 +177,71 @@ test('Parallel pages cannot rewind a print or overwrite a concurrent picture on 
   assert.equal(runs,0);
   left.dispose();a.signal();
   assert.equal(runs,0);
+});
+
+function fillRoll(store,ids=['lamp','flame','table']){
+  for(const id of ids){
+    assert.ok(store.ask(id));
+    assert.ok(store.expose(id,id==='flame'?camera:sheet));
+    assert.ok(store.collect(id,{mealEaten:true,experiment:true,draftPath:'DCAB'}));
+  }
+}
+test('Portrait unlocks only after one reply from each friend and never duplicates a photograph',()=>{
+  const host=page(),store=createPostState(host);
+  assert.equal(beginPortrait(store.get()),null);
+  fillRoll(store,['books','lamp','flame']);
+  assert.equal(beginPortrait(store.get()),null);
+  fillRoll(store,['table']);
+  store.pin('books');store.stamp('gate');
+  const state=store.get(),first=beginPortrait(state);
+  assert.deepEqual(first,{v:1,pose:'together',front:'books',strip:['books','flame','table'],pinned:false});
+  assert.equal(setBackdrop(first,'board',state.entries),first);
+  const alt=setBackdrop(first,'lamp',state.entries);
+  assert.deepEqual(alt.strip,['lamp','flame','table']);
+  assert.equal(alt.front,'lamp');
+  assert.equal(host.map.has(postPrefix+'group'),false);
+  const before=new Map(host.map);
+  assert.ok(store.portrait({...alt,pinned:true}));
+  const saved=host.map.get(postPrefix+'group');
+  assert.ok(saved.length<128&&!saved.includes('base64'));
+  for(const [key,raw] of before)assert.equal(host.map.get(key),raw);
+  assert.ok(Object.isFrozen(store.get().group.strip));
+  assert.deepEqual(createPostState(host).get(),store.get());
+  fillRoll(store,['board','vents']);
+  assert.deepEqual(beginPortrait(store.get()),{...alt,pinned:true});
+  const scenes=new Set();
+  for(const item of prints)for(const pose of poses){
+    const row={...setBackdrop(alt,item.id,store.get().entries),pose:pose.id};
+    assert.ok(store.portrait(row));
+    const lines=['zh','en'].map(lang=>groupWords(row,store.get().entries,lang));
+    assert.ok(Object.values(lines[0]).every(s=>/[\u4e00-\u9fff]/.test(s)));
+    assert.ok(Object.values(lines[1]).every(s=>/[A-Za-z]/.test(s)&&!/[\u4e00-\u9fff]/.test(s)));
+    scenes.add(lines[1].line+lines[1].note);
+  }
+  assert.equal(scenes.size,18);
+});
+test('Portrait checks the subject order, prerequisites, versions and optional storage recovery',()=>{
+  const host=page(),store=createPostState(host);
+  fillRoll(store);const group=beginPortrait(store.get());
+  assert.ok(validGroup(group));
+  assert.equal(availableGroup(group,{}),false);
+  for(const patch of [{front:'books'},{v:2},{pose:'<invalid>'},{strip:'abc'},{strip:['lamp','lamp','lamp']},
+    {strip:['table','flame','lamp']},{strip:[]},{front:null},{note:'private'},{pinned:1},{pose:['wave']}]){
+    assert.equal(store.portrait({...group,...patch}),false);
+  }
+  const id=postPrefix+'group';
+  host.full=true;
+  assert.ok(store.portrait(group));
+  assert.equal(store.get().pending,true);assert.ok(!host.map.has(id));
+  host.full=false;assert.ok(store.retry());
+  const elsewhere=createPostState(host),other=elsewhere.get().group;
+  assert.ok(store.portrait({...group,pose:'wave'}));
+  assert.equal(elsewhere.portrait({...other,pinned:true},other),false);
+  assert.equal(elsewhere.get().group.pose,'wave');
+  const future=JSON.stringify({...group,v:5});
+  host.map.set(id,future);host.signal();
+  assert.equal(store.get().group,null);assert.equal(store.get().blocked,true);
+  assert.equal(store.portrait(group),false);assert.equal(host.map.get(id),future);
 });
 
 test('Import accepts one small, versioned stamp with no player content',async()=>{

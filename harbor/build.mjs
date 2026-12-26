@@ -46,6 +46,7 @@ await writeFile(path.join(assets,'campus.css'),styles.join('\n'));
 const versionedAssets = ['campus-boot.js', 'illustrated.js', 'university.js', 'campus.css', 'hero-preview.webp', 'hero-portrait.webp', 'hero-sheet.png', 'wolf-turntable.webp', 'eleven-portrait.webp',
   'rock-live.webp','rock-rhythm.webp','rock-encore.webp',
   'thumb-hero.webp','thumb-wolf.webp','thumb-sun.webp','thumb-eleven.webp',
+  'friends/together.webp','friends/wave.webp','friends/late.webp',
   'university-view.webp', 'north-lake.webp', 'hillside-terrace.webp', 'hillside-living.webp',
   'hillside-dining.webp', 'hillside-suite.webp', 'hillside-suite-open.webp', 'hillside-cinema.webp', 'hillside-clustering.mp4',
   'hillside-arrival.webp', 'hillside-probe-day.webp', 'hillside-probe-dusk.webp', 'hillside-probe-deck.webp', 'hillside-probe-facade.webp',

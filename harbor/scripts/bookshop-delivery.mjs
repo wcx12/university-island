@@ -98,14 +98,32 @@ for(const [i,size] of sizes.entries()){
       await log({size,lang,period,printed:id,source:JSON.parse(await get(postPrefix+id+'.frame')).source});
       shots++;
     }
+    if(process.env.GROUP_POSE){
+      await hit(page.locator('.evening-pocket'));
+      await hit(page.locator('#evening-dialog[open] [data-post-open]'));
+      await post('finale');await post('pose');
+      await post('pose-'+process.env.GROUP_POSE);
+      await dialog.locator('.portrait-stage[aria-busy=false] canvas').waitFor();await snap('group-draft');
+      await post('shutter');await post('pin-group');
+      await dialog.locator('.portrait-stage[aria-busy=false] canvas').waitFor();
+      await ready();await snap('group-saved');
+      const group=JSON.parse(await get(postPrefix+'group'));
+      assert.equal(group.pose,process.env.GROUP_POSE);assert.equal(group.pinned,true);
+      for(const id of group.strip)assert.equal(JSON.parse(await get(postPrefix+id+'.frame')).source,'camera');
+      await post('close');
+      if(await page.locator('#evening-dialog[open]').count())await page.keyboard.press('Escape');
+      await assertCurrent();
+      await log({size,lang,period,group});
+    }
     step='return-to-clue';
     await hit(clue);await hunt.waitFor();
     assert.equal(await hunt.locator('.hunt-crop img').getAttribute('src'),reference);
     assert.match(await hunt.locator('figcaption').innerText(),/1 \/ 3/);
     await hit(hunt.locator('.hunt-end'));await hunt.waitFor({state:'hidden'});
     await hit(page.locator('.evening-pocket'));await hit(page.locator('#evening-shelf-tab'));
-    await page.locator('.post-keepsake:visible').waitFor();
-    await page.locator('.post-keepsake').scrollIntoViewIfNeeded();await snap('graduation');
+    await page.locator('.post-keepsake:visible').first().waitFor();
+    assert.equal(await page.locator('.post-keepsake:visible').count(),process.env.GROUP_POSE?2:1);
+    await page.locator('.post-keepsake').first().scrollIntoViewIfNeeded();await snap('graduation');
     await hit(page.locator('#evening-route-tab'));await hit(page.locator('#evening-dialog[open] [data-post-open]'));
     await post('bookshop');await page.locator('.field-card[data-stop-id=books]:visible').waitFor();
     await ready();await snap('board-after');await assertCurrent();

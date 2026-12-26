@@ -79,6 +79,8 @@ export function letterView(card,lang='zh'){
   text.dir='auto';text.textContent=card.message
   const foot=document.createElement('div');foot.className='hy-foot'
   foot.textContent=(EN?'Graduation · Chongqing':'重庆 · 毕业日')+(card.leaf?'　/　'+cap[card.leaf][EN?1:0]+(EN?' leaf':'的梧桐叶'):'')
-  el.append(top,text,foot)
+  const body=document.createElement('div');body.className='hy-body'
+  body.append(top,text)
+  el.append(body,foot)
   return el
 }

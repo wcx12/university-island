@@ -24,7 +24,6 @@
 }
 
 #evening-dialog .hy-receiver{margin-bottom:15px;border-bottom:1px solid var(--book-line)}
-#evening-dialog .hy-receiver summary{scroll-margin-block-start:56px}
 #evening-dialog .hy-receiver[open]{padding-bottom:14px}
 #evening-dialog .hy-receiver>[data-hy-receiver]{display:block}
 #evening-dialog .hy-heading span{flex:none;white-space:nowrap}
@@ -32,10 +31,23 @@
 #evening-dialog .hy-inbox {overflow-wrap:anywhere}
 #evening-dialog .hy-inbox p{margin:10px 0;font-size:14px;line-height:1.65}
 #evening-dialog .hy-inbox a{display:inline-block;color:#215c50;font-weight:650;text-decoration:underline;text-underline-offset:3px}
-#evening-dialog .hy-notice,#evening-dialog .hy-actions button{scroll-margin-block-start:72px}
+/* The journal already reserves 72px of scroll padding for the sticky tabs. */
+#evening-dialog .hy-notice,#evening-dialog .hy-actions button,#evening-dialog .hy-receiver summary{scroll-margin-block-start:2px}
 #evening-dialog .hy-inbox button:focus-visible,#evening-dialog .hy-receiver summary:focus-visible,
 #evening-dialog .hy-inbox a:focus-visible{outline:3px solid #95502b;outline-offset:2px}
 @media(forced-colors:active){
   .hy-actions button,.hy-letter,.hy-notice{border:1px solid ButtonText}
   #evening-dialog .hy-actions button:focus-visible{outline-color:Highlight}
+}
+@media(max-height:480px) and (min-width:590px){
+  #evening-dialog .hy-letter{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);
+    gap:6px 14px;align-items:start;align-content:start;margin-block:7px;padding:10px}
+  #evening-dialog .hy-print{grid-column:1;grid-row:1}
+  #evening-dialog .hy-foot{grid-column:1;grid-row:2;margin:0;justify-content:flex-start;align-self:start}
+  #evening-dialog .hy-body{grid-column:2;grid-row:1/3;min-width:0}
+  #evening-dialog .hy-heading{margin:0 4px 5px}
+  #evening-dialog .hy-heading strong{font-size:16px}
+  #evening-dialog .hy-message{font-size:16px}
+  #evening-dialog .hy-notice{padding:5px 10px;font-size:14px}
+  #evening-dialog .hy-actions{margin-top:8px}
 }

@@ -1,10 +1,11 @@
 import {periods} from './campus-time.js';
 import {findPrint,prints,replyMemory,isEchoFor,stamps} from './campus-post-data.js';
+import {availableGroup,freezeGroup,validGroup} from './print-group.js';
 
 export const postPrefix='university-island.campus-post.v1.';
 export const maxPhotoChars=165000;
 export const maxPostcardBytes=1024;
-const slots=prints.flatMap(({id})=>[id+'.asked',id+'.frame',id+'.print']).concat(['pin','stamp']);
+const slots=prints.flatMap(({id})=>[id+'.asked',id+'.frame',id+'.print']).concat(['pin','stamp','group']);
 const isStamp=value=>typeof value==='string' && Object.hasOwn(stamps,value);
 const fields=(obj,...keys)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
   Object.keys(obj).length===keys.length && keys.every(key=>Object.hasOwn(obj,key));
@@ -30,6 +31,7 @@ export async function postcardFile(file){
 
 function check(slot,obj){
   if(obj?.v!==1)return false;
+  if(slot==='group')return validGroup(obj);
   if(slot==='pin')return fields(obj,'v','id') && (obj.id===''||Boolean(findPrint(obj.id)));
   if(slot==='stamp')return fields(obj,'v','stamp') && (obj.stamp===''||isStamp(obj.stamp));
   const [id,part]=slot.split('.');
@@ -45,14 +47,14 @@ function unpack(slot,raw){
   if(typeof raw!=='string'||raw.length>maxPhotoChars+128)return false;
   try{
     const value=JSON.parse(raw);
-    if(check(slot,value))return Object.freeze(value);
+    if(check(slot,value))return slot==='group'?freezeGroup(value):Object.freeze(value);
   }catch{}
   return false;
 }
 
 // Each milestone has its own write-once slot. A stale tab can never move a
 // printed picture back to "asked" or erase work for the other five subjects.
-// Only a deliberate choice of bookmark or imported stamp is replaceable.
+// Only a deliberate choice of bookmark, portrait or stamp is replaceable.
 export function createPostState(host=window){
   const saved=new Map(), pending=new Map(), listeners=new Set();
   let current;
@@ -75,8 +77,9 @@ export function createPostState(host=window){
         source:frame?.source,period:frame?.period,shot:frame?.shot,echo:receipt?.echo,
       });
     }
-    const pin=value('pin')?.id;
+    const pin=value('pin')?.id,group=value('group');
     current=Object.freeze({entries:Object.freeze(entries),
+      group:availableGroup(group,entries)?group:null,
       pin:entries[pin]?.step==='printed'?pin:'',stamp:value('stamp')?.stamp||'',
       pending:pending.size>0,blocked:[...saved.values()].some(entry=>entry.value===false)});
     for(const callback of listeners)callback(current);
@@ -133,6 +136,14 @@ export function createPostState(host=window){
     },
     pin:id=>(id===''||current.entries[id]?.step==='printed') && write('pin',{id},true),
     stamp:stamp=>(stamp===''||isStamp(stamp)) && write('stamp',{stamp},true),
+    portrait(next,previous=current.group){
+      if(!availableGroup(next,current.entries))return false;
+      const stored=refresh('group');
+      // The editor can be open while another tab takes a new picture.
+      // Never replace an unseen shot or an incompatible future record.
+      if(stored?.value===false||value('group')!==previous){publish();return false;}
+      return write('group',freezeGroup(next),true);
+    },
     retry(){
       for(const slot of [...pending.keys()])flush(slot);
       publish();
