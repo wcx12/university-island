@@ -436,6 +436,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   }
   function readHash() {
     if(campus && location.hash==='#campus-post'){post?.open();return;}
+    if(campus && location.hash==='#huanghuayuan'){journal?.deskPostcard();return;}
     if (campus && !car && openStaticDestination(location.hash)) return;
     const follow=followStart(location.hash), shot=heroShot(location.hash);
     const walk=campus && campusWalks.find(p=>location.hash==='#walk-'+p.id);
@@ -556,7 +557,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
       if(post?.isOpen() && location.hash!=='#campus-post')post.close(true);
-      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album'].includes(location.hash)) journal.close();
+      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album','#huanghuayuan'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !heroShot(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();

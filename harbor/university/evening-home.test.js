@@ -240,7 +240,9 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   assertArrivalSightlines(scene,home,spot('home-evening-door').view);
   stage.dataset.cameraView='third';
   arrive(...writing);
+  assert.equal(spot('home-evening-desk').choices.some(c=>c.id==='desk-postcard'),false);
   spot('home-evening-desk').act();
+  assert.equal(spot('home-evening-desk').choices.find(c=>c.id==='desk-postcard').postAction,true);
   spot('home-evening-desk').act();
   assert.ok(state.get().lamp && traveler.isSeated);
   assertChairFits(traveler,home);
@@ -257,6 +259,8 @@ test('walk through the furnished Hillside house, use the lift and return to a sa
   for(const edition of profileEditions) choose('home-desk','home-'+edition.date);
   choose('home-desk','home-postcard');
   assert.match(spot('home-desk').hint,/0\s*\/\s*2/);
+  choose('home-desk','home-to-lamp');
+  assert.deepEqual(requestedWalk,writing);
   for(const [id,action] of [
     ['hillside-living','house-hearth'],['hillside-dining','house-pendants'],
     ['hillside-kitchen','house-kitchen'],['hillside-firepit','house-firepit'],

@@ -1,0 +1,41 @@
+.hy-inbox,.hy-letter,.hy-actions{box-sizing:border-box;min-width:0}
+.hy-letter{display:block;max-width:100%;overflow:hidden;position:relative;margin:13px auto 16px;padding:10px;background:#fff9e8;color:#213e37;border:1px solid #cfba91;box-shadow:0 4px 11px #613e2319,0 2px #dfcca6;border-radius:4px;font:normal 16px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;text-align:left}
+.hy-print{display:block;width:100%;height:auto;border-radius:1px;isolation:isolate}
+.hy-heading,.hy-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:10px 6px 5px}
+.hy-heading strong{font:700 20px/1.28 "KaiTi","STKaiti","楷体",serif;letter-spacing:.05em}
+.hy-heading span{color:#ad492d;font:700 13px/1.13 "KaiTi","STKaiti",serif;letter-spacing:.08em;padding:6px 8px;border:1px solid currentColor;border-radius:3px;outline:1px solid currentColor;outline-offset:-4px;transform:rotate(-5deg)}
+.hy-foot{color:#786448;justify-content:flex-end;margin:12px 6px 2px;font-size:13px;letter-spacing:.06em;line-height:1.4}
+.hy-message{box-sizing:border-box;display:block;width:100%;min-height:96px;border:0;line-height:32px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;padding:0 5px;background:repeating-linear-gradient(transparent 0,transparent 31px,#afc0af 31px,#afc0af 32px);font:500 18px/32px "KaiTi","STKaiti","楷体",serif;letter-spacing:.024em;tab-size:2;color:#2c423c}
+.hy-inbox{color:#2d4038;font:normal 15px/1.72 "PingFang SC","Microsoft YaHei",sans-serif}
+.hy-inbox p,.hy-inbox div p{margin:10px 0;font-size:14px;text-align:left;letter-spacing:.018em;line-height:1.73}
+.hy-notice:empty{display:none}
+.hy-notice{padding:8px 12px;color:#76462c;background:#f5e8c9;border-radius:7px;font-size:15px;font-weight:500}
+.hy-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin-top:14px}
+.hy-actions button{height:auto;min-height:45px;white-space:normal;padding:10px 17px;font-size:15px;line-height:1.4;color:#204138;border-radius:26px;border:1px solid #8ea699;background:#faf6e9;box-shadow:none;cursor:pointer;font-weight:500}
+.hy-actions .hy-primary{background:#1b4941;color:#fff6df;border-color:#1b4941}
+.hy-actions .hy-danger{background:#933e31;color:#fff6df;border-color:#933e31}
+.hy-actions button:focus-visible{outline:3px solid #eab157;outline-offset:2px}
+@media(max-width:420px){
+  .hy-letter{padding:7px}
+  .hy-heading strong{font-size:18px}
+  .hy-message{font-size:17px}
+  .hy-heading span{font-size:12px}
+  .hy-actions button{font-size:14px;padding:9px 14px}
+}
+
+#evening-dialog .hy-receiver{margin-bottom:15px;border-bottom:1px solid var(--book-line)}
+#evening-dialog .hy-receiver summary{scroll-margin-block-start:56px}
+#evening-dialog .hy-receiver[open]{padding-bottom:14px}
+#evening-dialog .hy-receiver>[data-hy-receiver]{display:block}
+#evening-dialog .hy-heading span{flex:none;white-space:nowrap}
+#evening-dialog .hy-receiver summary{min-height:46px;gap:9px}
+#evening-dialog .hy-inbox {overflow-wrap:anywhere}
+#evening-dialog .hy-inbox p{margin:10px 0;font-size:14px;line-height:1.65}
+#evening-dialog .hy-inbox a{display:inline-block;color:#215c50;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+#evening-dialog .hy-notice,#evening-dialog .hy-actions button{scroll-margin-block-start:72px}
+#evening-dialog .hy-inbox button:focus-visible,#evening-dialog .hy-receiver summary:focus-visible,
+#evening-dialog .hy-inbox a:focus-visible{outline:3px solid #95502b;outline-offset:2px}
+@media(forced-colors:active){
+  .hy-actions button,.hy-letter,.hy-notice{border:1px solid ButtonText}
+  #evening-dialog .hy-actions button:focus-visible{outline-color:Highlight}
+}

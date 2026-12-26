@@ -48,6 +48,8 @@ export async function checkBookshop(page,root){
   assert.match(await shelf.locator('.farewell-echo').innerText(),/D → C → A → B/);
   await shelf.locator('[data-post-action="review-lamp"]').click();
   await hit('board');await hit('stamp');
+  await dialog.locator('input[type=file]').dispatchEvent('cancel',{bubbles:true});
+  assert.ok(await dialog.isVisible(),'Cancelling file selection leaves the stamp page open');
   const upload=async card=>dialog.locator('input[type=file]').setInputFiles({
     name:'souvenir.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(card)),
   });

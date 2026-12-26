@@ -4,6 +4,7 @@ import {createJournalNotes} from './journal-notes.js';
 import {createMemoryBook} from './memory-book.js';
 import {createTextWalk} from './evening-text-walk.js';
 import {hasStamp} from './dining-state.js';
+import {mountMailbox} from './postcards/mailbox.js';
 
 export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk}) {
   const dialog=document.getElementById('evening-dialog');
@@ -14,6 +15,28 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
   const walkHost=$('[data-evening-walk]'), shelf=$('[data-evening-shelf]');
   const notes=createJournalNotes($('[data-evening-form]'),evening,lang);
   const albumPage=$('#evening-album-page'), book=createMemoryBook({host:albumPage,lang,evening});
+  const letters=archive.querySelector('[data-hy-details]');
+  let inbox=null;
+  function readLetter(){
+    if(!letters.open || archive.hidden || !dialog.open){inbox?.suspend();return;}
+    if(!inbox)inbox=mountMailbox(letters.querySelector('[data-hy-receiver]'),lang);
+    else inbox.refresh();
+  }
+  function foldLetter(){
+    if(!letters.open)return;
+    letters.open=false;
+    inbox?.suspend();
+  }
+  function deskPostcard(){
+    if(!dialog.open)open();
+    if(archive.hidden)selectTab('shelf');
+    if(!letters.open)letters.open=true;
+    const summary=letters.querySelector('summary');
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'start'});
+  }
+  letters.addEventListener('toggle',readLetter);
+  document.addEventListener('islandpostcard',deskPostcard);
   const tabs=Array.from(dialog.querySelectorAll('[data-evening-tab]'));
   const destinations=new Map(eveningDestinations.flatMap(({sites})=>sites.map(s=>[s[0],s])));
   const destinationButtons=Array.from(dialog.querySelectorAll('[data-evening-dest]'));
@@ -64,6 +87,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
       tab.setAttribute('aria-selected',String(selected)); tab.tabIndex=selected?0:-1;
     }
     route.hidden=name!=='route'; archive.hidden=name!=='shelf';albumPage.hidden=name!=='album';
+    if(archive.hidden)foldLetter();
     if(!albumPage.hidden) book.render();
     if(!archive.hidden){notes.load();render();}
   }
@@ -148,7 +172,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     render();
   }
   function clearJournalHash(){
-    if(['#evening-journal','#island-album'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
+    if(['#evening-journal','#island-album','#huanghuayuan'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
   }
   function close(){
     if(dialog.open){clearJournalHash(); dialog.close();}
@@ -215,11 +239,14 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     if(canPlay()){close(); beginWalk();}
     else {if(!evening.get().active) evening.start(); chooseText('teaching');}
   });
-  dialog.addEventListener('cancel',clearJournalHash);
+  // The file picker also sends a bubbling cancel (notably in Firefox).
+  // Only cancelling the journal itself should consume its deep link.
+  dialog.addEventListener('cancel',event=>{if(event.target===dialog)clearJournalHash();});
   dialog.addEventListener('close',()=>{
     // Native close is queued. Someone may already have started a guided
     // walk (or reopened the book) before this callback gets its turn.
     if(dialog.open)return;
+    foldLetter();
     const target=opener;
     opener=null;
     const current=document.activeElement;
@@ -237,5 +264,12 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+step+tabs.length)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,isOpen:()=>dialog.open,dispose(){document.removeEventListener('islandfarewell',farewell);for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();stopPost?.();textWalk.dispose?.();close();}};
+  return {open,close,deskPostcard,isOpen:()=>dialog.open,dispose(){
+    document.removeEventListener('islandpostcard',deskPostcard);
+    letters.removeEventListener('toggle',readLetter);
+    inbox?.dispose();inbox=null;
+    document.removeEventListener('islandfarewell',farewell);
+    for(const type of events)window.removeEventListener(type,render);
+    stopSaving();banner.remove();unsubscribe?.();stopPost?.();textWalk.dispose?.();close();
+  }};
 }

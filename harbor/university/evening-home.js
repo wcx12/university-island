@@ -131,6 +131,10 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
         label:t('Leave '+names[id],'放好'+names[id]),act:()=>leaveItem(id)});
       choices.push({id:'home-stand',label:t('Stand up','起身'),act:stand});
     }
+    if(state.lamp)choices.push({id:'desk-postcard',postAction:true,label:t('Read a postcard','读黄花园明信片'),act(){
+      document.dispatchEvent(new Event('islandpostcard'));
+      return t('The journal opens on the desk.','桌上的手记翻开了。');
+    }});
     if(state.lamp) choices.push({id:'desk-light',mesh:art.lamp,label:t('Switch off the lamp','熄灯'),act:deskLight});
     const hint=state.active && atDesk
       ?t('Choose one thing to leave on the desk at the end of this evening.','选一件今天带回的东西留在桌上，收起这个傍晚。')

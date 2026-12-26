@@ -1,5 +1,6 @@
 import {checkEvening,checkJournalAccess} from './check-evening.mjs';
 import {checkBookshop,checkDelivery} from './check-bookshop.mjs';
+import {checkPostcard} from './check-postcard.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -109,16 +110,9 @@ try {
     });
   });
 
-  await check('Eight 3D exhibits open and dismiss; sharing preserves the selected work', async page => {
-    await page.goto(campus);
-    await page.locator('#scene[data-ready=true]').waitFor();
-    await visitEveryPlace(page);
-    await page.locator('.ticket[data-stop=studio]').click();
-    await page.locator('[data-room-work=vpr]').click();
-    await page.waitForURL(url => url.hash === '#work-vpr');
-    await page.reload();
-    await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
-  });
+  // Keep the three-viewport graph and the eight-room tour on different
+  // software-rendering workers. Both still run in full on every release.
+  await check('Recover an unsaved walk and pack a reverse graph route',page=>checkEvening(page,campus));
 
   await check('Keyboard focus stays in play; planning a route preserves first person and walking', async page => {
     await page.goto(campus + '#walk-campus');
@@ -376,7 +370,16 @@ try {
     await stories.first().locator('p').first().waitFor();
   });
   await check('Visible graph and direct canvas picking in three viewports',page=>checkPaper(page,campus));
-  await check('Recover an unsaved walk and pack a reverse graph route',page=>checkEvening(page,campus));
+  await check('Eight 3D exhibits open and dismiss; sharing preserves the selected work', async page => {
+    await page.goto(campus);
+    await page.locator('#scene[data-ready=true]').waitFor();
+    await visitEveryPlace(page);
+    await page.locator('.ticket[data-stop=studio]').click();
+    await page.locator('[data-room-work=vpr]').click();
+    await page.waitForURL(url => url.hash === '#work-vpr');
+    await page.reload();
+    await page.locator('#panel[open] [data-room-work=vpr][aria-selected=true]').waitFor();
+  });
   await check('Shared earphones play the concert, allow mute and return to campus',async page=>{
     const loaded=new Set();
     page.on('response',response=>{
@@ -445,6 +448,7 @@ try {
   });
   await check('Bookshop negatives, replies, stamp import and graduation work by keyboard in reading mode',page=>checkBookshop(page,root.href));
   await check('Read the board, take and collect a photograph, then resume an ordinary close-up hunt',page=>checkDelivery(page,root.href));
+  await check('Preview, confirm and reopen a local graduation letter without rewriting the journal',page=>checkPostcard(page,root.href));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

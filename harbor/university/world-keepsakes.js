@@ -1,5 +1,5 @@
 import { profileEditions } from './content.js';
-import { getHomeStorey, insideHome } from './hillside-layout.js';
+import { getHomeStorey, hillsideHome, insideHome } from './hillside-layout.js';
 import { hasStamp, stampPrefix } from './dining-state.js';
 import { createDesk, createCatalogue, createStudioCamera, disposeKeepsake, furniturePlots } from './keepsake-art.js';
 
@@ -96,6 +96,13 @@ export function createWorldKeepsakes({scene,lang,stops,activities,evening}) {
     })) : [];
     if(atHome) {
       homeChoices.push({id:'home-postcard',label:t('Postcard','明信片'),mesh:desk.card,selected:cardOpen,act:selectCard});
+      if(cardOpen)homeChoices.push({id:'home-to-lamp',postAction:true,
+        label:t('Walk to the writing lamp','去写字台读黄花园来信'),act(){
+          const {x,z}=hillsideHome.deskApproach;
+          return activities.walkTo([home.x+x,home.z+z],t('Writing lamp','写字台灯'))
+            ? t('Read your letter by the lamp.','到台灯下，可以翻开黄花园的来信。')
+            : t('The journal also keeps your letters.','也可以在手记的物件页翻信。');
+        }});
       if(!cardOpen) homeChoices.push({id:'home-keep-edition',label:t('File this edition','把这一版夹进手册'),act(){
         evening.remember('profile-'+edition.date,'keep');return t('Edition filed in your island book.','这一版已夹进离岛手册。');
       }});

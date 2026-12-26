@@ -96,7 +96,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     page.append(wall);
     const links=node('div','post-footer');
     if(canPlay())links.append(press(t(['到书店留言板前','See the bookshop board']),'bookshop',()=>leave('board'),'post-link'));
-    const stamp=t(['高中岛纪念章','High School Island stamp'])+(state.stamp?' · '+t(stamps[state.stamp]):'');
+    const stamp=t(['高中岛来信与纪念章','High School Island mail & stamps'])+(state.stamp?' · '+t(stamps[state.stamp]):'');
     links.append(press(stamp+' ↗','stamp',()=>go('stamp'),'post-link'));
     page.append(links,node('p','post-small',t(['相片和进度仅存于本浏览器。故事里的回信在本地生成。',
       'Pictures and progress stay in this browser. Replies are part of this local story.'])));
@@ -275,7 +275,12 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     else if(screen==='detail')showDetail(item);
     else if(screen==='finale')showFinale(state);
     else if(screen==='stamp'){
-      setTitle(t(['高中岛纪念章','High School Island stamp']),t(['本地明信片','Local postcard']));
+      setTitle(t(['高中岛来信与纪念章','High School Island mail & stamps']),t(['本地明信片','Local postcard']));
+      page.append(label('黄花园的毕业来信收在手记里。信中的文字不会印在书店照片上。',
+        'Graduation letters from Huanghuayuan live in the journal. Their text stays off bookshop prints.'),
+        main(['打开黄花园收件页','Open the Huanghuayuan inbox'],'mailbox',()=>{
+          close();document.dispatchEvent(new Event('islandpostcard'));
+        }));
       page.append(postcardImport(save,lang,board));
     }
     if(screen!=='subject'&&screen!=='counter')delete page.dataset.step;
@@ -324,7 +329,10 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
   notify();
   window.addEventListener('storage',external);
   document.addEventListener('click',handleOpen);
-  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  dialog.addEventListener('cancel',event=>{
+    if(event.target!==dialog)return; // cancelling a file picker keeps the board open
+    event.preventDefault();close();
+  });
   dialog.addEventListener('click',event=>{
     if(event.target!==dialog)return;
     const {left,top,right,bottom}=dialog.getBoundingClientRect();

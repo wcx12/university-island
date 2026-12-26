@@ -72,14 +72,14 @@ export function boardStrip(letter,state,lang,open){
 export function postcardImport(save,lang,onComplete){
   const t=textFor(lang),section=node('section','post-import');
   const old=save.get().stamp;
-  section.append(node('p','post-copy',t(['如果高中岛提供毕业明信片，可以在这里夹进一枚纪念章。没有文件也能完成书店的全部故事。',
-    'If High School Island offers a graduation postcard, you can keep its stamp here. You can finish every bookshop story without a file.'])));
+  section.append(node('p','post-copy',t(['图案章另存。若你有旧版图案文件，可以把校门、树影或借书卡盖在书店照片上。没有文件也能完成故事。',
+    'Stamps are separate. A legacy stamp file adds the gate, tree or library card to your prints. All stories work without a file.'])));
   if(old){
     const present=node('div','post-stamp-preview');
     present.append(stampMark(old),node('strong','',t(['当前纪念章 · ','Current stamp · '])+t(stamps[old])));
     section.append(present);
   }
-  const label=node('label','post-file-label',t(['选择本地明信片文件','Choose a local postcard']));
+  const label=node('label','post-file-label',t(['选择旧版图案章文件','Choose a legacy stamp file']));
   const file=node('input','post-file');file.type='file';file.accept='.json,application/json';
   file.id='post-file';file.setAttribute('aria-describedby','post-file-note');label.htmlFor=file.id;
   const note=node('p','post-small',t(['仅接受第 1 版 JSON，最大 1 KB。文件只在本页读取，只会保存选定的图案。',
