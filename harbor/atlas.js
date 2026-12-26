@@ -291,7 +291,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if(!stop){post.inspect(id);return;}
     if(kind==='camera')startAt(stop);
     changeTransport('walk');
-    const view=printViewpoint(stop,car.canWalkAt,id);
+    const view=printViewpoint(stop,car.canWalkAt,id,observer?.position);
     if(kind==='walk'){
       const x=view?.x??stop.parkX,z=view?.z??stop.parkZ;
       // A narrow arrival gate keeps even the far roof view within ten

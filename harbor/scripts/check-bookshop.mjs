@@ -97,6 +97,11 @@ export async function checkDelivery(page,root){
   await clue.click();await hunt.locator('.hunt-aim').click();
   await hunt.waitFor({state:'hidden'});
   await clue.click();await hunt.locator('.hunt-primary').click();
+  // A correctly rejected exposure has a reason but no grid. Report the
+  // actual feedback instead of timing out on a cell that will never exist.
+  const prompt=hunt.locator('.hunt-feedback');
+  await prompt.waitFor();
+  assert.equal(await hunt.locator('[data-cell]').count(),9,await prompt.innerText());
   await hunt.locator('[data-cell="4"]').click();
   await hunt.locator('.matched').waitFor();
   await hunt.locator('.hunt-primary').click();
