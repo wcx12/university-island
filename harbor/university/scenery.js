@@ -360,7 +360,7 @@ export function addScenery(kit) {
     for(let i=0;i<=n;i++) plant(x+(nx-x)*i/n,z+(nz-z)*i/n,3.3+random()*.9,type);
   }
 
-  function meadow(x,z,a,b,tone) {
+  function meadow(x,z,a,b,type) {
     const shape=[];
     for(let j=0;j<11;j++) {
       const th=j*2*Math.PI/11, r=.84+.14*random();
@@ -368,7 +368,11 @@ export function addScenery(kit) {
       if(!isLand(px,pz)) return;
       shape.push([px,pz]);
     }
-    kit.groundPolygon(root,shape,-.008,tone);
+    // Keep the original height map and the seeded placement sequence.
+    // Only the grass skin needs to draw; the survey already holds these faces.
+    const patch=kit.groundPolygon(root,shape,-.008,'#b8c793');
+    kit.surfaces.grove(x,z,a,b,type);
+    patch.removeFromParent();patch.geometry.dispose();
   }
   [[-77,84,12,7,-.32],[-105,100,11,6,-.31],[-24,-79,13,7,-.35],
     [0,-71,10,6,-.40],[-64,-63,11,6,-.31],[38,83,12,7,.41],
@@ -383,8 +387,7 @@ export function addScenery(kit) {
     [-64,83,20,14,'willow'],[-79,2,15,19,'sycamore'],[83,-91,9,5,'pine'],
   ];
   for(const [x,z,a,b,type] of groves) {
-    const grass=type==='pine'?'#a2b17b':type==='sycamore'?'#c3bc81':'#b8c793';
-    meadow(x,z,a,b,grass);
+    meadow(x,z,a,b,type);
     for(let j=0;j<26;j++) {
       const th=random()*Math.PI*2, r=Math.sqrt(random());
       plant(x+a*r*Math.cos(th),z+b*r*Math.sin(th),2.8+random()*2.8,type);

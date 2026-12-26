@@ -9,9 +9,10 @@ const root=new URL(process.argv[2]||'http://127.0.0.1:4173/university-island/');
 const out=path.resolve(process.argv[3]||'output/playwright/landscape-'+Date.now());
 await mkdir(out,{recursive:true});
 const shots=(process.env.VIEWS||'map,walk-gate,walk-science,walk-books,walk-residence,walk-track,follow-campus,lakeside-chimes,lake-lookout,first-lab').split(',');
-// Switching to a hash starts a walk. Take the overview first, before the
-// scene can inherit the camera or the selected stop of a previous capture.
-shots.sort((a,b)=>Number(b==='map')-Number(a==='map'));
+// The lookout intentionally retains a visitor's first-person view. Capture
+// the overview and normal walks before changing the camera for close-ups.
+const order=view=>view==='map'?0:view.startsWith('eye-')?2:1;
+shots.sort((a,b)=>order(a)-order(b));
 const times=(process.env.PERIODS||'day,blue').split(',');
 const profiles=(process.env.SIZES||'1280x800,390x844').split(',');
 const samples=Number(process.env.SAMPLES||90);

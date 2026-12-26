@@ -76,6 +76,27 @@ function meadowWash(routes,random){
   });
 }
 
+// Tint the surveyed turf itself. A second opaque polygon would erase its
+// brush marks, and one plane per grove would add a draw for every patch.
+function underTrees(sheet,x,z,a,b,kind){
+  const {width:n,data}=sheet.image,scale=n/sheetWidth;
+  const ox=(sheetWidth*.5+x)*scale,oy=(sheetWidth*.5-z)*scale;
+  const rx=a*scale,ry=b*scale;
+  const lo=(v,r)=>Math.max(0,Math.floor(v-r*1.2));
+  const hi=(v,r)=>Math.min(n-1,Math.ceil(v+r*1.2));
+  const tint=kind==='pine'?[-26,-16,-5]:kind==='sycamore'?[21,4,-31]:[-10,2,16];
+  for(let j=lo(oy,ry);j<=hi(oy,ry);j++)for(let i=lo(ox,rx);i<=hi(ox,rx);i++){
+    const u=(i+.5-ox)/rx,v=(j+.5-oy)/ry;
+    const k=(j*n+i)*4;
+    const slope=.088*Math.cos(9*u+v*3)+.058*Math.sin(8*v-u*5);
+    const stain=1-THREE.MathUtils.smoothstep(Math.hypot(u,v)+slope,.32,1.04);
+    if(!stain)continue;
+    const flicker=1+.12*Math.cos(18*u-13*v)+.13*Math.sin(17*v+7*u);
+    for(let c=0;c<3;c++)data[k+c]=THREE.MathUtils.clamp(Math.round(data[k+c]+tint[c]*stain*flicker),0,255);
+  }
+  sheet.needsUpdate=true;
+}
+
 // A few strokes in each clump, darker at the base. Mip filtering lets the
 // close detail disappear naturally at a distance, without more grass meshes.
 function grassStrokes(map,random) {
@@ -187,6 +208,7 @@ export function createGroundSurfaces(routes=[]) {
   };
   lawn.customProgramCacheKey=()=>'campus-meadow-wash';
   return {lawn,sand,asphalt,cycle,gravel,curb,dirtEdge,drain,
+    grove(x,z,a,b,kind){underTrees(meadow,x,z,a,b,kind);},
     pavers(tint) {
       const stone=pavers.clone();
       stone.color.set(tint);

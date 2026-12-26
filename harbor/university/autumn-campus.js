@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {growingWood,treeFoot} from './tree-bark.js';
+import {wellRadius,appendWell} from './tree-well.js';
 
 function randomSequence(seed) {
   return () => {
@@ -134,13 +135,15 @@ export function addAutumnCampus(kit, occupy) {
     const timber=growingWood(maple?'#866550':'#807052',index);
     const lean=(rand()-.5)*.63, drift=.18*Math.sin(index*1.733);
     const base=kit.ground?.heightAt(x,z)??0;
-    treeFoot(tree,0,0,base,h*.44,index);
+    const well=wellRadius(kit.ground,x,z,base,h*.055);
+    treeFoot(tree,0,0,base+(well?.012:0),well?well*2.25:h*.44,index);
     const axis=t=>[lean*(1.45*t+.25*Math.sin(10*t)),t*h,drift*(t+.62*Math.sin(8*t))];
     timber.limb([[0,-.02,0,h*.055,.5],[.02,.21,0,h*.043,.77],
       [...axis(.12),h*.034,.96],[...axis(.24),h*.030,1],[...axis(.38),h*.028,.94],
       [...axis(.55),h*.022,.83],[...axis(.69),h*.015,.87],[...axis(.91),h*.003,1]],11);
     for(let j=0;j<5;j++){
-      const a=1.257*j+index, dx=Math.cos(a), dz=Math.sin(a),r=h*(.07+.026*Math.sin(a*2.5));
+      const a=1.257*j+index, dx=Math.cos(a), dz=Math.sin(a);
+      const r=Math.min(well?well*.74:Infinity,h*(.07+.026*Math.sin(a*2.5)));
       timber.limb([[dx*.06,.54,dz*.06,.11,.87],[dx*.24,base+.12,dz*.24,.086,.81],
         [dx*r,base-.035,dz*r,.032,.55]],5);
     }
@@ -193,15 +196,19 @@ export function addAutumnCampus(kit, occupy) {
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(tints,3)); geo.setIndex(indices);
     const crown=new THREE.Mesh(geo,materials[maple]); crown.castShadow=crown.receiveShadow=true;tree.add(crown);
-    // Leaves on the verge stop before the raised asphalt and paved forecourt.
+    // Keep the roadway clear and leave just a few leaves on the paving.
     const litter=[],colors=[],color=new THREE.Color();
+    if(well)appendWell(litter,colors,well,base);
     for(let n=0;n<80;n++) {
       const a=rand()*Math.PI*2, r=Math.sqrt(rand())*h*.70;
       const lx=Math.cos(a)*r,lz=Math.sin(a)*r;
       if(!kit.isLand(x+lx,z+lz)||kit.roadDistance(x+lx,z+lz)<3.0) continue;
       const radius=.045+rand()*.079, angle=rand()*6.28;
       color.set(maple?(n%2?'#b6582b':'#d98042'):(n%2?'#ba8436':'#d9ad51'));
-      const y=.019+rand()*.008, dx=radius*Math.cos(angle), dz=radius*Math.sin(angle);
+      const rise=rand()*.008, dx=radius*Math.cos(angle), dz=radius*Math.sin(angle);
+      const surface=kit.ground?.heightAt(x+lx,z+lz)??0;
+      if(surface>.055 && (n%5 || surface>.11))continue;
+      const y=Math.max(.019,surface+.006)+(r<well?.013:0)+rise;
       const vertex=(u,v,rise,shade)=>{
         litter.push(lx+u*dx-v*dz,y+rise*radius,lz+u*dz+v*dx);
         colors.push(color.r*shade,color.g*shade,color.b*shade);

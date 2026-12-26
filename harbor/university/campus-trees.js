@@ -1,4 +1,4 @@
-// Four opaque tree crowns share a small painted atlas and one material. Group
+// Four tree crowns share a small painted atlas and one material. Group
 // the indexed geometry by map cell so the street camera can cull distant groves.
 import * as THREE from 'three';
 
@@ -12,6 +12,40 @@ const styles={
 
 function grain(seed) {
   return () => ((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+}
+
+function paintNeedles(g,tile){
+  const rnd=grain(5417);
+  g.save();g.translate(tile,0);
+  g.beginPath();g.rect(0,0,tile,tile);g.clip();g.clearRect(0,0,tile,tile);
+  g.translate(18,18);g.scale(.716,.716);
+  const pen=(x,y,u,v,width,value)=>{
+    const dx=u-x,dy=v-y,d=Math.hypot(dx,dy)||1;
+    const a=dy/d*width,b=-dx/d*width;
+    g.fillStyle='rgb('+value+','+value+','+value+')';
+    g.beginPath();g.moveTo(x-a,y-b);
+    g.quadraticCurveTo(x+.61*dx-a*1.4,y+.49*dy-b*1.4,u,v);
+    g.quadraticCurveTo(x+.54*dx+a,y+.56*dy+b,x+a,y+b);g.fill();
+  };
+  // A young shoot rises from each fork, with shorter pairs below it.
+  for(let branch=0;branch<11;branch++){
+    const f=branch/5-1;
+    const ex=63+f*49,ey=14+31*f*f+13*rnd();
+    const ox=64+f*11,oy=123-10*rnd();
+    pen(ox,oy,ex,ey,4,141);
+    for(let j=0;j<16;j++){
+      const t=j/16;
+      const x=ox+(ex-ox)*t,y=oy+(ey-oy)*t;
+      for(const side of [-1,1]){
+        const reach=(.7+rnd()*.43)*(1.23-.52*t);
+        const fan=(9+rnd()*9)*reach;
+        const p=Math.round(157+62*t+rnd()*36);
+        pen(x,y,x+(side*fan+5*f)*.74,y-5-rnd()*12,2.7*reach,p);
+        pen(x,y,x+(side*fan+3*f)*.84,y-7-rnd()*13,1.1*reach,Math.min(255,p+20));
+      }
+    }
+  }
+  g.restore();
 }
 
 function treeAtlas() {
@@ -30,6 +64,7 @@ function treeAtlas() {
       const width=tileNo===3?1+rnd()*2:3+rnd()*6.5;
       const length=tileNo===3?7+rnd()*22:tileNo===2?5+rnd()*9:3+rnd()*5;
       const dx=tileNo===0?width*.75:tileNo===1?-width*.5:width*.36;
+      if(tileNo===1)continue; // preserve the painting sequence on the other tiles
       g.fillStyle=dark?'rgba(102,102,102,.26)':'rgba(255,255,255,.58)';
       const across=x+width*2>tile?[x,x-tile]:[x];
       const down=y+length>tile?[y,y-tile]:[y];
@@ -41,19 +76,22 @@ function treeAtlas() {
     }
     g.restore();
   }
+  paintNeedles(g,tile);
   const map=new THREE.CanvasTexture(ctx);
-  map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=2;
+  map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=4;
   return map;
 }
 
 function makeTree(kind,seed,distant) {
+  const sprays=grain(seed+501), plumeNormals=[];
   const rnd=grain(seed), pos=[], uv=[], cols=[], idx=[], seams=[];
   const style=styles[kind], low=new THREE.Color(style.low), mid=new THREE.Color(style.mid), tip=new THREE.Color(style.tip);
   const bark=new THREE.Color(kind==='sycamore'?0x937b64:0x765e4c), woodLight=new THREE.Color(0xc3af86);
   const color=new THREE.Color();
   function vertex(x,y,z,c,u,v,tile) {
     pos.push(x,y,z); cols.push(c.r,c.g,c.b);
-    uv.push(((tile%2)+.012+.976*u)*.5,1-((tile>>1)+.012+.976*v)*.5);
+    const margin=tile===1?.114:.022,span=1-2*margin;
+    uv.push(((tile%2)+margin+span*u)*.5,1-((tile>>1)+margin+span*v)*.5);
   }
   function connect(start,sides,levels) {
     for(let i=0;i<levels;i++) {
@@ -68,10 +106,23 @@ function makeTree(kind,seed,distant) {
   function branch(points) {
     const n=distant?3:5,start=pos.length/3, yaw=rnd()*TAU;
     if(distant && points[0][1]>.38) return;
-    for(const [k,[x,y,z,r]] of points.entries()) for(let j=0;j<=n;j++) {
-      const a=yaw+j/n*TAU;
-      color.copy(bark).lerp(woodLight,.17+.12*Math.sin(a)+.13*k/(points.length-1));
-      vertex(x+Math.cos(a)*r,y,z+Math.sin(a)*r,color,j/n,1-k/(points.length-1),3);
+    const up=new THREE.Vector3(0,1,0),axis=new THREE.Vector3(),rim=new THREE.Vector3();
+    const rotation=new THREE.Quaternion();
+    for(const [k,[x,y,z,r]] of points.entries()){
+      // Cut each ring perpendicular to the branch. A horizontal ring
+      // becomes a hairline on the low, almost horizontal lower whorls.
+      const prev=points[Math.max(0,k-1)],next=points[Math.min(k+1,points.length-1)];
+      axis.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]).normalize();
+      rotation.setFromUnitVectors(up,axis);
+      for(let j=0;j<=n;j++){
+        const a=yaw+j/n*TAU;
+        const radius=r*(1+.08*Math.sin(3*a+k*.4));
+        rim.set(Math.cos(a)*radius,0,Math.sin(a)*radius);
+        if(points[0][1]>0 || k)rim.applyQuaternion(rotation);
+        color.copy(bark).lerp(woodLight,.17+.12*Math.sin(a)+.13*k/(points.length-1));
+        if(y===0)color.multiplyScalar(.69);
+        vertex(x+rim.x,y+rim.y,z+rim.z,color,j/n,1-k/(points.length-1),3);
+      }
     }
     connect(start,n,points.length);
   }
@@ -82,12 +133,15 @@ function makeTree(kind,seed,distant) {
     const start=pos.length/3, phase=rnd()*TAU;
     const radii=Array.from({length:sides},()=>.75+.45*rnd());
     const lobes=Array.from({length:sides},()=>rnd());
-    const shade=.91+.13*rnd(), tile=shape==='willow'?2:shape==='needles'?1:0;
+    const shade=.91+.13*rnd(), tile=shape==='willow'?2:0;
     const variationCount=sides;
     if(distant) {
       if(rx<.09) return;
       sides=5;
       levels=[levels[0],levels[2],levels.at(-1)];
+    }else if(shape==='needles'){
+      sides=5;
+      levels=[[.055,.13],[.54,.42],[.05,.74]];
     }
     for(let k=0;k<levels.length;k++) for(let j=0;j<=sides;j++) {
       const i=Math.floor((j%sides)*variationCount/sides), [r,t]=levels[k], a=phase+TAU*(j%sides)/sides+.09*k;
@@ -103,6 +157,26 @@ function makeTree(kind,seed,distant) {
         z+rz*(Math.sin(a)*radius+drift*Math.cos(phase)),color,j/sides,1-t,tile);
     }
     connect(start,sides,levels.length);
+    if(shape!=='needles'||distant)return;
+    // A solid, shaded centre protects the silhouette from a bird's-eye view.
+    // Nine overlapping sprays use the same triangle count as the old rings.
+    // Each has an explicit canopy normal so the reverse face stays lit too.
+    for(let j=0;j<9;j++){
+      const a=phase+2.4*j,dx=Math.cos(a),dz=Math.sin(a);
+      const reach=j<5?.93+.26*sprays():.44+.37*sprays();
+      const rim=j<5?.41+.29*sprays():.88+.28*sprays();
+      const span=.76+sprays()*.34,bend=(sprays()-.5)*.47;
+      const base=pos.length/3;
+      for(const [u,v] of [[0,0],[1,0],[0,1],[1,1]]){
+        const across=span*(2*u-1)*(.52+.48*v),out=.02+v*reach;
+        const yv=(j<5?.08:.19)+v*(rim+across*bend);
+        const light=shade*(.86+v*(.20+sprays()*.18));
+        color.copy(low).lerp(mid,.22+v*.65).lerp(tip,v*(j<5?.15:.39)).multiplyScalar(light);
+        vertex(x+rx*(out*dx-across*dz),y+h*yv,z+rz*(out*dz+across*dx),color,u,1-v,1);
+        plumeNormals.push([base+2*v+u,dx*(.64+.33*v)-dz*across*.67,.38+v*.61,dz*(.64+.33*v)+dx*across*.67]);
+      }
+      idx.push(base,base+2,base+1,base+1,base+2,base+3,base,base+1,base+2,base+1,base+3,base+2);
+    }
   }
   const lean=(rnd()-.5)*.075, drift=(rnd()-.5)*.06;
   branch([[0,0,0,.058],[lean*.3,.16,0,.036],[lean,.44,drift,.030],[lean*1.4,.75,drift*.8,.009]]);
@@ -118,7 +192,7 @@ function makeTree(kind,seed,distant) {
     for(let j=0;j<5;j++) {
       const a=yaw+j*2.4, y=.32+j*.094, reach=.177-j*.014;
       const dx=Math.cos(a)*reach, dz=Math.sin(a)*reach;
-      branch([[lean*.8,y,drift*.8,.019],[dx*.65,y+.034,dz*.65,.012],[dx,y+.088,dz,.006]]);
+      branch([[lean*.8,y,drift*.8,.016],[dx*.65,y+.034,dz*.65,.012],[dx,y+.088,dz,.006]]);
       const w=.219-j*.013;
       crown(dx,y+.011,dz,w*1.24,.236-j*.012,w,'needles',needles,7);
     }
@@ -160,6 +234,10 @@ function makeTree(kind,seed,distant) {
   // UV seams duplicate the first vertex of each ring. Weld their normals,
   // retaining separate UVs for a clean silhouette under grazing light.
   const ns=geo.attributes.normal, n=new THREE.Vector3();
+  for(const [i,x,y,z] of plumeNormals){
+    n.set(x,y,z).normalize();
+    ns.setXYZ(i,n.x,n.y,n.z);
+  }
   for(const [first,last] of seams) {
     n.set(ns.getX(first)+ns.getX(last),ns.getY(first)+ns.getY(last),ns.getZ(first)+ns.getZ(last)).normalize();
     ns.setXYZ(first,n.x,n.y,n.z); ns.setXYZ(last,n.x,n.y,n.z);
@@ -169,7 +247,7 @@ function makeTree(kind,seed,distant) {
 }
 
 export function createCampusTrees(scene) {
-  const material=new THREE.MeshStandardMaterial({map:treeAtlas(),vertexColors:true,roughness:.95});
+  const material=new THREE.MeshStandardMaterial({map:treeAtlas(),vertexColors:true,roughness:.98,alphaTest:.5});
   const samples=new Map(), cells=new Map();
   function add(x,y,z,h,kind,angle=0) {
     const species=kind==='maple'?'sycamore':kind;

@@ -16,10 +16,15 @@ const browser=await chromium.launch(process.env.ISLAND_CHROME?{channel:'chrome'}
 const digest=source=>createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex');
 const log=msg=>{result.visits.push(msg);console.log(msg);};
 try{
-  const api=await browser.newContext();
+  // Verify the bytes through the same browser network path as the user.
+  // A separate Node HTTP client may not inherit the system's browser proxy.
+  const api=await browser.newContext({javaScriptEnabled:false});
+  const probe=await api.newPage();
+  await probe.route('**/*',route=>route.request().isNavigationRequest()?route.continue():route.abort());
+  const fetchPublic=relative=>probe.goto(new URL(relative,root).href,{waitUntil:'domcontentloaded',timeout:45000});
   let revision='';
   for(const entry of ['./','zh/']){
-    const res=await api.request.get(new URL(entry,root).href);
+    const res=await fetchPublic(entry);
     assert.equal(res.status(),200);
     const html=await res.text(),match=html.match(/data-asset-revision="(\?v=[a-f0-9]{12})"/);
     assert.ok(match,'No revision on '+entry);
@@ -30,7 +35,7 @@ try{
   result.revision=revision;
   for(const name of ['university.js','illustrated.js','campus-boot.js','campus.css']){
     const file='assets/harbor/'+name;
-    const res=await api.request.get(new URL(file+revision,root).href);
+    const res=await fetchPublic(file+revision);
     assert.equal(res.status(),200);
     const expected=digest(await readFile(path.join(dist,file),'utf8'));
     const received=digest(await res.text());

@@ -77,6 +77,28 @@ function dressedBlock(w,h,d,tint){
   return g;
 }
 
+// The waterline is surveyed in bridge-local coordinates. Keep that datum
+// independent from the time-of-day lighting, including beneath the arch.
+export function abutment(geometry,tint){
+  const {position:p,normal:n,uv}=geometry.attributes;
+  const colors=new Float32Array(p.count*3),base=new THREE.Color(tint);
+  const moss=new THREE.Color('#697260'),c=new THREE.Color();
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const wet=1-THREE.MathUtils.smoothstep(y+.044*Math.sin(13*x)+.028*Math.sin(29*x),.08,.55);
+    const covered=Math.max(0,-n.getY(i));
+    const face=Math.abs(n.getZ(i))>.57;
+    const side=Math.abs(n.getX(i))>.57;
+    uv.setXY(i,(side?z:x)/1.94,(face||side?y:z)/1.94);
+    c.copy(base).lerp(moss,wet*(.46+.13*Math.sin(x*4)))
+      .multiplyScalar((1-.18*wet)*(1-.27*covered)).toArray(colors,i*3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const part=new THREE.Mesh(geometry,stoneSurface());
+  part.castShadow=part.receiveShadow=true;
+  return part;
+}
+
 // Only the requested blocks are changed. In particular, no ground collision
 // surface, glass or metal is reclassified by its apparent screen colour.
 export function stoneTrim(box,colors){

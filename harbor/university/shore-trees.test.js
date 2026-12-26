@@ -5,6 +5,7 @@ import {addAutumnCampus} from './autumn-campus.js';
 import {addLakeWillows} from './lake-willows.js';
 import {createCampusTrees} from './campus-trees.js';
 import {batchStatic} from '../batch.js';
+import {appendWell,wellRadius} from './tree-well.js';
 
 function garden(t){
   const previous=globalThis.document;
@@ -66,6 +67,23 @@ test('Roadside planting keeps its sites, batches into shared materials and limit
     if(m.material.alphaTest)assert.ok(m.material.emissiveIntensity<.1);
   }
   assert.ok(triangles<2100*sites.length);
+});
+
+test('Tree grates fit level courts, never a grass verge, crossing ramp or narrow kerb',()=>{
+  const court=(edge,fall=0)=>({heightAt:(x,z)=>x>edge?0:.079+fall*z});
+  assert.equal(wellRadius(court(10),0,0,0,.36),0);
+  assert.equal(wellRadius(court(10),0,0,.13,.36),0);
+  assert.equal(wellRadius(court(.40),0,0,.079,.36),0);
+  assert.equal(wellRadius(court(10,.04),0,0,.079,.36),0);
+  assert.equal(wellRadius(court(.515),0,0,.079,.36),.495);
+  const r=wellRadius(court(10),0,0,.079,.36);
+  const p=[],c=[];appendWell(p,c,r,.079);
+  assert.equal(p.length,c.length);
+  assert.ok(p.length<=9*360);
+  for(let i=0;i<p.length;i+=3){
+    assert.ok(Math.hypot(p[i],p[i+2])<=r+.00001);
+    assert.ok(p[i+1]>.079 && p[i+1]<=.0941);
+  }
 });
 
 test('Grove detail follows the existing zoom hysteresis with finite normals at both levels',t=>{

@@ -4,8 +4,8 @@ import {Color,Vector3} from 'three';
 import {createGroundSurfaces} from './ground-surfaces.js';
 import {createShingle} from './rock-strata.js';
 
-function extractWash(routes){
-  const material=createGroundSurfaces(routes).lawn;
+function extractWash(routes,fields=createGroundSurfaces(routes)){
+  const material=fields.lawn;
   const shader={uniforms:{},fragmentShader:'#include <map_pars_fragment>\n#include <map_fragment>'};
   material.onBeforeCompile(shader);
   const {meadowMap,meadowScale}=shader.uniforms;
@@ -46,4 +46,20 @@ test('Water-worn shore slabs share a matte finish and a finite, outward-facing g
     assert.ok(peak.g>foot.g);
   }
   assert.equal(forms.size,6);
+});
+
+test('Grove colours feather into turf without replacing its texture or staining the opposite bank',()=>{
+  const fields=createGroundSurfaces([]),read=extractWash([],fields);
+  const original=read(44,-72),opposite=read(44,72),edge=read(63,-72);
+  const originalRed=read(-36,67)[0],texture=fields.lawn.map;
+  fields.grove(44,-72,13,9,'pine');
+  fields.grove(-36,67,13,11,'sycamore');
+  assert.equal(fields.lawn.map,texture);
+  assert.deepEqual(read(44,72),opposite);
+  assert.deepEqual(read(63,-72),edge);
+  assert.ok(read(44,-72)[1]<original[1]);
+  assert.ok(read(-36,67)[0]>originalRed);
+  const values=new Set();
+  for(let i=-6;i<7;i++)values.add(read(44+i,-72)[1]);
+  assert.ok(values.size>4,'The brushwork under a canopy still varies locally');
 });

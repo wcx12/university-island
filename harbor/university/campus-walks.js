@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {batchStatic} from '../batch.js';
 import {buildFootways,quadPaths} from './campus-footways.js';
+import {listeningRail} from './listening-rail.js';
 
 // A pedestrian cut through the quad, connecting the two existing forecourts.
 // Reserving the verge prevents the seeded buildings from closing the shortcut.
@@ -98,15 +99,7 @@ export function buildWalkProps(scene,t,groundAt) {
   const dial=docDial(t);
   const dialMat=new THREE.MeshBasicMaterial({map:dial});const dialGeo=new THREE.CircleGeometry(.62,42);owned.push(dial,dialMat,dialGeo);
   const sign=mesh(gate,dialGeo,dialMat,-.22,1.36,.17);sign.rotation.order='YXZ';sign.rotation.y=-1.04;sign.rotation.x=-.29;
-  cube(lake,0,.23,0,1.45,.46,.45,'#ab9c7c');
-  for(const x of [-.61,.61]) cube(lake,x,1.40,0,.09,1.90,.09,'#705337');
-  cube(lake,0,2.37,0,1.49,.13,.16,'#906f49');
-  const swings=[];
-  for(const [i,len] of [.64,.49,.56].entries()) {
-    const g=new THREE.Group();g.position.set((i-1)*.34,2.28,0);lake.add(g);
-    tube(g,0,-.12,0,.012,.24,'#524f42');tube(g,0,-.24-len/2,0,.062,len,['#a98d56','#bc985e','#8d8864'][i]);
-    tube(g,0,-.25-len,0,.055,.016,'#45493e');swings.push(g);
-  }
+  const swings=listeningRail(lake,owned);
   return {gate,lake,wheel,swings,dispose(){items.forEach(g=>g.removeFromParent());for(const a of [...geo.values(),...materials.values(),...owned])a.dispose();}};
 }
 function docDial(t){

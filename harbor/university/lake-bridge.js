@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {coatedSurface} from './building-finishes.js';
-import {stoneTrim} from './cut-stone.js';
+import {stoneTrim,abutment} from './cut-stone.js';
 
 export function addLakeBridge({ group, box:baseBox, groundBox, beam, cylinder, obstacles }) {
   const box=stoneTrim(baseBox,['#e6e1cc','#f8eed4']);
@@ -20,8 +20,12 @@ export function addLakeBridge({ group, box:baseBox, groundBox, beam, cylinder, o
   }
   function profile(points, depth, z, color) {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-    const solid = mesh(bridge, new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), color);
-    solid.position.z = z;
+    const wedge=depth<.1;
+    const solid=abutment(new THREE.ExtrudeGeometry(shape,wedge?
+      {depth:depth-.012,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelOffset:-.006,bevelSegments:1}:
+      {depth,bevelEnabled:false}),color);
+    solid.position.z=z+(wedge?.006:0);
+    bridge.add(solid);
   }
 
   // Both elevations and the underside are open under the arch.
