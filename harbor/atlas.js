@@ -1169,11 +1169,14 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (driving) {
         drawPosition();
         const position = car.root.position;
-        if(campus && !lakeHintSeen && geography.nearNorthLake?.(position.x,position.z,9)) {
+        // Wait for the route controls to clear before offering the lake
+        // sound. On a narrow phone its old position covered the Stop button.
+        const routing=activities?.movingToPoint || activities?.routeVisible;
+        if(campus && !routing && !lakeHintSeen && geography.nearNorthLake?.(position.x,position.z,9)) {
           lakeHintSeen=true;
           if(!sound) { listen.hidden=false; setTimeout(()=>{listen.hidden=true;},9000); }
         }
-        if(sound) listen.hidden=true;
+        if(sound || routing || (!listen.hidden && !geography.nearNorthLake?.(position.x,position.z,9))) listen.hidden=true;
         const nearby = scenicStops.find(s => Math.hypot(position.x-s.x,position.z-s.z)<(s.radius || 11));
         let placeName = nearby?.[lang];
         if (campus && !placeName) {

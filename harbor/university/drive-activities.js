@@ -271,6 +271,7 @@ export function createDriveActivities({
     },
     walkTo:(point,label) => car.mode === 'walk' && !hunt.hasModal() && moveTo(point,false,label),
     get movingToPoint(){return mouse.active;},
+    get routeVisible(){return Boolean(destination);},
     get followingRoute(){return mouse.active && followingDestination;},
     get trip() { return trip; },
     reachSite(id) { if (trip && trip.id===id) arrive(); },
