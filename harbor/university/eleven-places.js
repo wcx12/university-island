@@ -223,7 +223,7 @@ export function createElevenPlaces(scene,lang) {
     tray.rotation.y=.09-.16*progress;
   }
   updateMeal(0);
-  return {hoop,tray,lunchTray,lunchSeat,updateMeal,dispose(){
+  return {hoop,yard,tray,lunchTray,lunchSeat,updateMeal,dispose(){
     for (const g of [yard,dining,lunchTray]) {
       g.traverse(node=>{if(node.isMesh){node.geometry.dispose();node.material.dispose();}});
       g.removeFromParent();

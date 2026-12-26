@@ -15,6 +15,7 @@ import { renderCampusFrame } from './contact-light.js';
 import { architecturalOcclusion } from './architectural-occlusion.js';
 import { addAcademics } from './academics.js';
 import {clearCampusSightline} from './campus-sightline.js';
+import {createSoleShade} from './sole-shade.js';
 import {createClassChange} from './class-change.js';
 import { createWolfModel } from './wolf-model.js';
 import { createWolfBehavior } from './wolf-behavior.js';
@@ -54,7 +55,10 @@ function buildWorld(scene) {
   const setSightline = clearCampusSightline(scene);
   const model = createWolfModel(scene, wolfAppearance);
   companion = createWolfBehavior({model, appearance:wolfAppearance, stops, geography, obstacles:world.obstacles, heightAt:ground.heightAt});
-  return {...world, companion, setSightline, updateClassChange:createClassChange(scene,{obstacles:world.obstacles,heightAt:ground.heightAt}), heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
+  const updateClassChange=createClassChange(scene,{obstacles:world.obstacles,heightAt:ground.heightAt});
+  const updateSoleShade=createSoleShade(scene,ground.heightAt,updateClassChange.walkers);
+  return {...world, companion, setSightline, updateClassChange,updateSoleShade,
+    heightAt:ground.heightAt, setEyeLevelSky:createObserverSky(scene)};
 }
 
 export function start(canvas) {

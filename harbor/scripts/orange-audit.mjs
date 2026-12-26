@@ -40,6 +40,18 @@ for(const engine of (process.env.ENGINES||'chromium').split(',')){
         const over=await page.locator('#panel[open],#evening-dialog[open],.field-card:visible,[data-roll-editor]:visible,.roll-negatives:visible,.roll-actions:visible,[data-peel]:visible,[data-orange-book]:visible,.evening-walk-actions:visible').evaluateAll(nodes=>
           nodes.filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>[n.id||n.className,n.clientWidth,n.scrollWidth]));
         assert.deepEqual(over,[],'No horizontal clipping');
+        if(world){
+          const collisions=await page.evaluate(()=>{
+            const b=document.querySelector('.field-card[data-field-ui="orange"]:not([hidden])')?.getBoundingClientRect();
+            if(!b||document.querySelector('dialog[open]'))return [];
+            return [...document.querySelectorAll('.touch button,.uni-route-card[data-arrived]')].filter(el=>{
+              const r=el.getBoundingClientRect();
+              return r.width>0&&r.height>0&&(el.matches('[data-arrived]')||
+                r.bottom>b.top&&b.bottom>r.top&&r.left<b.right&&b.left<r.right);
+            }).map(el=>el.className);
+          });
+          assert.deepEqual(collisions,[],'Arrival and movement controls leave room for the conversation');
+        }
       };
       const info={engine,name,width,height,lang,world,mode,how,stop,way,period,jog:process.env.JOG==='1'};
       try{

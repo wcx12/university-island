@@ -194,7 +194,7 @@ function student(index) {
       }
     }
   }
-  return {mesh,pose,freeElbow:limbs.find(limb=>limb.s<0).elbow};
+  return {mesh,pose,freeElbow:limbs.find(limb=>limb.s<0).elbow,ankles:limbs.map(l=>l.ankle)};
 }
 
 // Straight sections of the paved walks. Trim each end to the widest
@@ -315,6 +315,7 @@ function pair(scene,world,path,index) {
     }
   }
   update.meet=meet;
+  update.walkers=friends;
   return update;
 }
 
@@ -338,5 +339,6 @@ export function createClassChange(scene,world) {
   }
   update(0,0,null,false);
   update.meet=(stop,walker)=>byStop[stop]?.meet(walker);
+  update.walkers=groups.flatMap(group=>group.walkers);
   return update;
 }

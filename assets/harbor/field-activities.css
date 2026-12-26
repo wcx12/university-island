@@ -67,12 +67,24 @@
 }
 .field-title { margin: 0; font: 700 16px/1.3 var(--serif) }
 .university .field-card[data-field-ui="orange"] {border-left-color:#ac4c21}
+.university .stage:has(.field-card[data-field-ui="orange"]:not([hidden])) .uni-route-card[data-arrived]{display:none}
 .university .field-card[data-field-ui="orange"] .field-meta {margin:3px 0;font:650 13px/1.4 var(--sans);color:#834021}
 .university .field-card[data-field-ui="orange"] .field-hint {margin-top:4px;font-size:14px;text-wrap:pretty}
 .university .field-card[data-field-ui="orange"] .field-actions button {min-height:44px;font-size:13px;line-height:1.3;white-space:normal;max-width:100%}
 @media(max-height:520px) and (min-width:565px){
   .university .field-card[data-field-ui="orange"] .field-hint {font-size:13px}
   .university .field-card[data-field-ui="orange"] .field-actions button {min-height:38px}
+  .university .stage.driving.has-field .field-dock:has(.field-card[data-field-ui="orange"]){
+    bottom:calc(69px + env(safe-area-inset-bottom));
+    max-height:calc(100% - 121px - env(safe-area-inset-bottom));
+    grid-template-rows:minmax(0,1fr);
+  }
+  .university .stage.driving.has-field .field-card[data-field-ui="orange"] {
+    max-height:calc(100dvh - 121px - env(safe-area-inset-bottom));
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
 }
 .field-card[data-field-ui="bookshop"] .field-meta { margin:3px 0; font:600 13px/1.4 var(--sans);color:#715333 }
 @media (max-width: 700px), (max-height: 520px) {

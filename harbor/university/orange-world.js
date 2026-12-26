@@ -58,7 +58,7 @@ export function createOrangeWalk({oranges,scene,world,traveler,lang,activities,g
     leave();visit=next;here=target;
     // Look across the path from the far kerb. The hall itself can stand
     // between the ordinary aerial view and the two friends at its entrance.
-    if(here==='court'&&Math.abs(next.x-next.cx)<Math.abs(next.z-next.cz))offset.set(-1,.72,-.22);
+    if(here==='court'&&Math.abs(next.x-next.cx)<Math.abs(next.z-next.cz))offset.set(-1,.47,-.22);
     else offset.set(.21,.40,-1);
     offset.setLength(235);
     return site();

@@ -6,7 +6,7 @@ import {Material,Vector4} from 'three';
 export function clearCampusSightline(scene) {
   const centre=new Vector4(0,0,0,0);
   const seen=new Set();
-  scene.traverse(node=>{
+  function prepare(node){
     if(!node.isMesh || node.isSkinnedMesh || node.isInstancedMesh) return;
     const mat=node.material;
     if(!mat || !(mat.isMeshStandardMaterial || mat.isMeshBasicMaterial) ||
@@ -26,6 +26,10 @@ export function clearCampusSightline(scene) {
         campusRay=vec4(mvPosition.xy-refPoint.xy*t,mvPosition.z-refPoint.z,t);`);
       shader.fragmentShader=prefix+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
+        // A street conversation occupies both sides of a narrow footpath.
+        // Trim foreground railings as a whole across the three-shot, but
+        // keep the pavement (including the outer kerb) beneath the lens.
+        if (campusFocus.w<0. && campusRise>-.78 && campusRay.z>1.38) discard;
         if (campusFocus.w>0. && campusRise>-.72 && campusRay.z>.035 && campusRay.w>.0) {
           // When the lens itself is passing through a beam or a canopy,
           // clear the full near field, then feather back to a body-sized
@@ -38,11 +42,18 @@ export function clearCampusSightline(scene) {
           if (stipple>=visibility) discard;
         }`);
     };
-  });
-  return player=>{
+  }
+  scene.traverse(prepare);
+  function focus(player,meeting){
+    if(meeting?.streetMeeting){
+      centre.set(meeting.x,meeting.y,meeting.z,-1);
+      return;
+    }
     if(!player) { centre.w=0;return; }
     const {x,y,z}=player.root.position;
     const car=player.mode==='car';
     centre.set(x,y+(car ? .86 : 1.17),z,car ? 1.75 : player.mode==='bike'?1.36:.87);
-  };
+  }
+  focus.include=group=>group.traverse(prepare);
+  return focus;
 }

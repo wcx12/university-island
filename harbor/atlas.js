@@ -1264,10 +1264,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (!reduced.matches) world.animate(elapsed,dt);
       car.updateDetail?.(activeCamera,h);
       const freeView=currentView==='follow' || (currentView==='third' && !onsiteView);
-      world.setSightline?.(driving && freeView && !car.isSeated ? car : null);
+      world.setSightline?.(driving && freeView && !car.isSeated ? car : null,currentView==='third'?onsiteView:null);
       updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time,evening?.get().active);
       const showTraveler=car.root.visible;
       if(onsiteView?.nearDepth && !onsiteView.showPlayer && activeCamera===camera) car.root.visible=false;
+      world.updateSoleShade?.(car,driving&&car.root.visible);
       try { renderScene(); } finally { car.root.visible=showTraveler; }
       if(paused)activities?.holdFrame?.(renderer.domElement);
       frozenBackdrop = paused;

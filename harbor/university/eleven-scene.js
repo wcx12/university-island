@@ -50,6 +50,8 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
   const t=(en,zh)=>lang==='zh'?zh:en;
   const titles=Object.fromEntries(elevenMeetingPlaces.map(place=>[place.id,place[lang]]));
   const art=createElevenPlaces(scene,lang);
+  // The fence is built after the static campus and has its own batch.
+  world.setSightline?.include?.(art.yard);
   const board=createElevenPendulum({lang});
   board.root.position.set(center.pin.x,world.heightAt?.(center.pin.x,center.pin.z)??-.013,center.pin.z);
   scene.add(board.root);
