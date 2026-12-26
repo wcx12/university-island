@@ -224,7 +224,7 @@ export function addCampusBlocks(kit,inscription) {
       const f=face(g,0,s*d/2,s===1?0:Math.PI);
       for(let j=-3;j<=3;j++){
         const x=j*2.07;
-        opening(f,x,4.55,1.68,1.92,Math.abs(2*j+3));
+        opening(f,x,4.55,1.68,1.92,[2,3,1,5,6,0,4][j+3]);
         if(s===-1) {opening(f,x,1.53,1.68,1.97,Math.abs(j)); continue;}
         if(Math.abs(j)===1 || !j)continue;
         box(f,x,1.43,.089,2,2.65,.21,shadow);

@@ -38,8 +38,23 @@ export function campusGlazing() {
     }
     if(i===1||i===3||i===6){
       ctx.fillStyle='#f6e5be';ctx.fillRect(149,108,63,85);
-      ctx.fillStyle=i===3?'#326359':'#a44b3c';ctx.fillRect(155,114,51,43);
-      ctx.fillStyle='#ffc365';ctx.beginPath();ctx.arc(181,132,10,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=i===3?'#326359':i===6?'#3b4971':'#a44b3c';
+      ctx.fillRect(155,114,51,43);
+      ctx.fillStyle='#ffc365';
+      // One small print per room: a ginkgo fan, a campus tree, an orbit.
+      if(i===1){
+        ctx.beginPath();ctx.moveTo(181,149);ctx.arc(181,146,23,-2.58,-.56);ctx.fill();
+        ctx.fillRect(180,145,2,9);
+      }else if(i===3){
+        ctx.fillRect(179,133,4,20);
+        for(const [x,y] of [[172,134],[190,134],[181,126]]){
+          ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();
+        }
+      }else{
+        ctx.beginPath();ctx.arc(181,134,9,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.ellipse(181,134,21,6,-.52,0,Math.PI*2);
+        ctx.strokeStyle='#f3d6b5';ctx.lineWidth=2;ctx.stroke();
+      }
       ctx.fillStyle='#795643';for(let line=0;line<3;line++)ctx.fillRect(156,164+line*7,42-line*6,3);
     }
     ctx.fillStyle='rgba(189,228,229,.13)';
@@ -50,7 +65,7 @@ export function campusGlazing() {
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const glass=new THREE.MeshStandardMaterial({map,color:'#d6e1db',metalness:.14,roughness:.25,emissive:'#17221d'});
   const lit=glass.clone();
-  lit.emissive.setHex(0xffb45d);lit.emissiveIntensity=0;lit.userData.lamplight=.67;
+  lit.emissiveMap=map;lit.emissive.setHex(0xffce8b);lit.emissiveIntensity=0;lit.userData.lamplight=1.1;
   const panels=Array.from({length:8},(_,i)=>{
     const geometry=new THREE.PlaneGeometry();
     const uv=geometry.attributes.uv;
