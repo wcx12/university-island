@@ -6,6 +6,22 @@ const meals = new Map();
 const sessionStamps = new Set();
 const unsavedStamps = new Set();
 const spiceLevels = ['mild', 'medium', 'hot'];
+export const marinades=[['cumin','Cumin','孜然'],['honey','Honey','蜂蜜']];
+export function grillResult(meal,t) {
+  const side=meal.firstPiece??0;
+  const honey=meal.marinade==='honey';
+  const ideal=side===(honey?1:2);
+  return (honey?t('Honey · ','蜂蜜 · '):t('Cumin · ','孜然 · '))+
+    (ideal?t('The first piece came off at its best.','先翻的那块火候刚好。'):
+      honey?t('Caramel edges on the middle piece.','中间那块烤出了焦糖脆边。'):t('Extra toasted spices on the right.','右边的孜然烤得格外香。'));
+}
+export function grillTip(meal,t){
+  return meal.marinade==='honey'?t('Honey browns first in the middle.','蜂蜜容易上色，中间火旺，先翻中间更嫩。'):t('The cumin on the right is already sizzling.','右边的孜然已经滋滋响了，先翻右边更嫩。');
+}
+export function fishReaction(spice,t){
+  return spice==='hot'?t('Your lips tingle. A glass of plum juice arrives.','辣得直吸气，店员递来一杯酸梅汤。'):
+    spice==='medium'?t('The heat builds. Pass the rice!','辣味慢慢上来，正好拌一碗米饭。'):t('A little heat, then the sweetness of the fish.','微微发麻，能尝到鱼肉的鲜甜。');
+}
 const stages = {
   grill: ['door', 'queue', 'seated', 'grilling', 'served', 'finished'],
   fish: ['order', 'served', 'finished'],
@@ -21,6 +37,8 @@ function storedMeal(venue) {
   }
   const meal = {
     stage: saved.stage,
+    marinade:saved.marinade==='honey'?'honey':'cumin',
+    firstPiece:[0,1,2].includes(saved.firstPiece)?saved.firstPiece:null,
     readyAt: Number.isFinite(saved.readyAt) ? saved.readyAt : 0,
     flipped: Number.isInteger(saved.flipped) ? saved.flipped & 7 : 0,
     spice: spiceLevels.includes(saved.spice) ? saved.spice : 'mild',
@@ -59,9 +77,10 @@ function grillStep(meal, action, now) {
     const index = Number(action.at(-1));
     if (meal.flipped & (1 << index)) return {sharedPiece:index};
   }
+  if (['queue','seated'].includes(meal.stage) && marinades.some(([id])=>action==='marinade-'+id)) return {marinade:action.slice(9)};
   switch (meal.stage) {
     case 'door':
-      if (action === 'ticket') return {stage: 'queue', readyAt: now + 2 * tableTurn, flipped: 0, sharedPiece:-1};
+      if (action === 'ticket') return {stage: 'queue', firstPiece:null, readyAt: now + 2 * tableTurn, flipped: 0, sharedPiece:-1};
       break;
     case 'queue':
       if (action === 'sit' && now >= meal.readyAt) return {stage: 'seated'};
@@ -72,7 +91,7 @@ function grillStep(meal, action, now) {
     case 'grilling':
       if (/^flip-[012]$/.test(action)) {
         const flipped = meal.flipped | (1 << Number(action.at(-1)));
-        if (flipped !== meal.flipped) return {flipped, stage: flipped === 7 ? 'served' : 'grilling'};
+        if (flipped !== meal.flipped) return {flipped, firstPiece:meal.firstPiece??Number(action.at(-1)), stage: flipped === 7 ? 'served' : 'grilling'};
       }
       break;
     case 'served':

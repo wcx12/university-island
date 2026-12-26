@@ -1,3 +1,4 @@
+import {graphRoutes} from './graph-walk.js';
 import * as THREE from 'three';
 
 const enamel='#345e59', frame='#334943', ivory='#f4e7cb', brass='#e9b765';
@@ -168,7 +169,7 @@ function drawSlip(g,kind,zh,turn,path) {
   for(const [a,b] of lines) {
     g.beginPath();g.moveTo(...pts[a]);g.lineTo(...pts[b]);g.stroke();
   }
-  const annotated=kind==='graph' && (path==='DCAB' || path==='DCBA');
+  const annotated=kind==='graph' && graphRoutes.includes(path);
   if (annotated) {
     g.lineWidth=6;g.strokeStyle='#b6653e';
     g.beginPath();

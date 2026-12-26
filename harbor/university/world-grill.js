@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { getMeal, advanceMeal, tableTurn } from './dining-state.js';
+import { marinades, grillTip, grillResult, getMeal, advanceMeal, tableTurn } from './dining-state.js';
 import { createGrillPatio } from './grill-patio.js';
 
 export function createWorldGrill({scene, lang, stops, activities, world}) {
@@ -68,7 +68,7 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
         !['grilling','served'].includes(current.stage) || !(current.flipped & (1 << index))) return;
     if (companion.serveAtTable() && order('share-'+index)) {
       window.dispatchEvent(new Event('wolfsuppermemory'));
-      return t('Lang Erxia takes the bite. “That piece was just right.”', '狼二夏接过你夹的烤肉。「这块烤得刚好。」');
+      return index===current.firstPiece?t('Lang Erxia smiles. “You saved me the first one!”','狼二夏笑了：“第一块就留给我啦！”'):t('“I’ll cook the next round,” says Lang Erxia.','狼二夏接过肉：“下一轮我来烤吧。”');
     }
   }
   function tableAction(label, act, hint, choices = []) {
@@ -98,6 +98,7 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
     }
     return descriptor;
   }
+  const seasoning=()=>marinades.map(([id,en,zh])=>({id:'marinade-'+id,label:t(en,zh),selected:meal.marinade===id,act:doAtGrill('marinade-'+id)}));
   function interactions() {
     readMeal(Date.now());
     switch (meal.stage) {
@@ -107,9 +108,9 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
       case 'queue': {
         if (meal.waiting) {
           const queue = t(meal.waiting === 2 ? '2 tables ahead' : '1 table ahead', '前面还有 ' + meal.waiting + ' 桌');
-          return [{...host, title:meal.ticket+' · '+queue, label:queue,
-            hint:t('Your number is '+meal.ticket+'. You can watch the line or come back later.',
-              '你拿到的是 '+meal.ticket+' 号。可以看队伍往前走，也可以去别处逛逛。')}];
+          return [{...host, title:meal.ticket+' · '+queue, label:'', choices:seasoning(),
+            hint:t('Your number is '+meal.ticket+'. Choose a marinade while you wait.',
+              '你拿到的是 '+meal.ticket+' 号。等位的时候，先选个腌料吧。')}];
         }
         const call = t('They called '+meal.ticket+'. Walk past the door to the grill under the flame sign.',
           '叫到 '+meal.ticket+' 了。沿着门面走到火苗招牌旁的烤桌。');
@@ -124,18 +125,18 @@ export function createWorldGrill({scene, lang, stops, activities, world}) {
       }
       case 'seated':
         return [tableAction(t('Lay the meat on the grate','把肉铺上烤炉'),doAtGrill('lay-meat'),
-          t('The coals are glowing. The tongs are on the table.', '炭火亮了。烤夹就在手边。'))];
+          t('The coals are glowing. The tongs are on the table.', '炭火亮了。烤夹就在手边。'),seasoning())];
       case 'grilling': {
         const choices = locations.flatMap((name,i) => meal.flipped & (1 << i) ? [] : [{
           id:'grill-flip-'+i, label:t('Flip '+name, '翻'+name+'这块'), act:doAtGrill('flip-'+i), mesh:patio.meats[i],
         }]);
         return [tableAction(t('Turn the next piece','翻一块肉'),choices[0]?.act,
-          t('Tap a piece on the grate to turn it. '+(3-choices.length)+' / 3 turned.',
+          grillTip(meal,t)+' '+t('Tap a piece on the grate to turn it. '+(3-choices.length)+' / 3 turned.',
             '点烤网上的肉翻面，已翻 '+(3-choices.length)+' / 3 块。'), choices)];
       }
       case 'served':
         return [tableAction(t('Taste the grilled meat','夹起烤肉开吃'),doAtGrill('eat-meat'),
-          t('All three pieces have browned.', '三块肉都烤出了焦纹。'))];
+          grillResult(meal,t))];
       case 'finished':
         return [
           {...tableAction(t('Meal complete','用餐结束'),null,

@@ -21,10 +21,12 @@ function turnAngle(from, to) {
 }
 
 export function createCampusTraveler(scene, obstacles, onLand, start, heightAt = () => .13) {
-  const car = createCar(scene, obstacles, onLand, start, createHeroCockpit);
+  const vehicleScale=1.27;
+  const car = createCar(scene, obstacles, onLand, start, createHeroCockpit,vehicleScale);
   const root = car.root;
   const bodywork = new Group();
   bodywork.add(...root.children.slice());
+  bodywork.scale.setScalar(vehicleScale);
   root.add(bodywork);
   const parkedCar = new Group();
   parkedCar.name = 'Parked rally car';
@@ -85,8 +87,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
     for (const offset of footprint.offsets) {
       const dx = x + Math.cos(yaw)*offset - parkedCar.position.x;
       const dz = z - Math.sin(yaw)*offset - parkedCar.position.z;
-      const end = Math.max(0, Math.abs(dx*c-dz*s)-1.23);
-      const side = Math.max(0, Math.abs(dx*s+dz*c)-.68);
+      const end = Math.max(0, Math.abs(dx*c-dz*s)-1.23*vehicleScale);
+      const side = Math.max(0, Math.abs(dx*s+dz*c)-.68*vehicleScale);
       if (Math.hypot(end,side) < footprint.radius) return true;
     }
     return false;
@@ -196,8 +198,8 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   function besideCar(x,z,yaw,footprint) {
     for (const side of [-1,1]) {
       for (const along of [0,-.65,.65]) {
-        const dx = side*1.48*Math.sin(yaw) + along*Math.cos(yaw);
-        const dz = side*1.48*Math.cos(yaw) - along*Math.sin(yaw);
+        const dx = side*1.78*Math.sin(yaw) + along*Math.cos(yaw);
+        const dz = side*1.78*Math.cos(yaw) - along*Math.sin(yaw);
         if ([.33,.67,1].every(t => !car.blocked(x+dx*t,z+dz*t,yaw,footprint))) {
           return [x+dx,z+dz];
         }

@@ -175,13 +175,13 @@ const places = [
     arrival:{x:residenceSite.x-9.6,z:residenceSite.z+8.15,lookX:residenceSite.x-2.6,lookZ:residenceSite.z+2.4},
     parkedView: { x: residenceSite.x+1.7, y: 3.65, z: residenceSite.z-15, minWidth: 63, height: 37 },
     zh: {
-      name: '校外的家 · Hillside', short: '校外的家', category: '校外生活',
+      name: '校外的家 · 想象改建 Hillside', short: '小窝（想象改建）', category: '校外生活',
       artifact: '山麓私宅 · 泳池露台与三层起居空间',
       intro: '读北理时我在校外租房，大学几年基本都是一个人住。岛上的家照着洛杉矶的 Hillside 住宅重建。客厅和餐厅沿着树庭展开，穿过落地玻璃就是泳池露台。',
       items: [],
     },
     en: {
-      name: 'Home off campus · Hillside', short: 'Home', category: 'Off-campus life',
+      name: 'Home reimagined · Hillside', short: 'Imagined home', category: 'Off-campus life',
       artifact: 'A pool terrace and three floors of living space',
       intro: 'I rented a place off campus at BIT and lived alone for most of my degree. For my home on the island, I chose Hillside in Los Angeles. The living and dining rooms look onto a planted courtyard and open out to the pool terrace.',
       items: [],

@@ -1,4 +1,4 @@
-import { requestResidentReply, wolfApiEndpoint } from './wolf-ai.js';
+import { requestResidentReply, wolfApiEndpoint, chatNotice } from './wolf-ai.js';
 
 const openings = {
   canteen: ['这儿还能坐。看见那盘串了吗？我有时候先认出晨旭的夜宵，才认出他。', 'There’s a seat here. See that plate of skewers? Sometimes I spot Chenxu’s supper before I spot him.'],
@@ -122,7 +122,7 @@ export function createElevenChat({lang, getLocation=()=>null}) {
   send.type='submit'; send.dataset.elevenSend='';
   const status=el('p','wolf-status');
   status.setAttribute('role','status');
-  form.append(input,send); section.append(log,form,status);
+  form.append(input,send); section.append(log,chatNotice(lang),form,status);
   const opening=openings[knownPlace(getLocation())][zh ? 0 : 1];
   let history=[{role:'assistant',content:opening}], pending;
   function line(role,content) {

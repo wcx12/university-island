@@ -65,6 +65,7 @@ export function createFieldActivities(ctx) {
   const localLimit = 22;
 
   function showingField(site) {
+    if (activities.movingToPoint) return false;
     if (!activities.trip) return true;
     return Boolean(site && stopover?.trip===activities.trip && traveler.mode==='walk' &&
       distance(stopover)<=localLimit && Math.hypot(site.x-stopover.x,site.z-stopover.z)<13);
@@ -112,7 +113,7 @@ export function createFieldActivities(ctx) {
       refresh(); return true;
     }
     if (!inReach(site)) {
-      if (!activities.walkTo([site.x,site.z])) announce(t('Try approaching from the path.','从旁边的小路再靠近一点。'));
+      if (!activities.walkTo([site.x,site.z],site.title||site.label)) announce(t('Try approaching from the path.','从旁边的小路再靠近一点。'));
       refresh(); return true;
     }
     const choice = site.choices?.find(c=>c.id===choiceId && !c.disabled);
@@ -140,6 +141,7 @@ export function createFieldActivities(ctx) {
   function press(id, choiceId, hitPoint) {
     if (!active || stage.ownerDocument.querySelector('dialog[open]')) return false;
     readSites();
+    if (!id && !showingField(nearby)) return false;
     const site = id ? sites.find(s=>s.id===id && distance(s)<=localLimit) : nearby;
     return trigger(site,choiceId,hitPoint);
   }
@@ -236,7 +238,9 @@ export function createFieldActivities(ctx) {
       if(site.site==='home' && stage.dataset.cameraView==='first' && !house.homePinVisible(camera.position,site)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
       const x=(projected.x+1)*w/2, y=(1-projected.y)*h/2;
-      if (x<18||x>w-18||y<28||y>h-20||Math.abs(projected.z)>1) continue;
+      if (x<18||x>w-18||y<76||y>h-20||Math.abs(projected.z)>1) continue;
+      if ((x>w-240 && y<195) || (x<225 && y<124)) continue;
+      if (nearby?.site==='home' && inReach(nearby) && site.id!==nearby.id && stage.dataset.cameraView==='first') continue;
       let pin=pins.get(site.id);
       if (!pin) {
         pin=element('button','field-pin',layer);
@@ -301,10 +305,10 @@ export function createFieldActivities(ctx) {
     get elevenPosition(){return eleven.position;},
     walkToEleven:eleven.rendezvous,
     getElevenPlace:eleven.getPlace,
-    walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z]),
+    walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z],t('Nine Gates · sun123zxy','九莲牌桌 · sun123zxy')),
     walkToSunLab:() => {
       const target=sunTablePlot.stand;
-      if (traveler.mode==='walk' && (distance(target)<=1.25 || activities.walkTo([target.x,target.z]))) sunTable.requestLab();
+      if (traveler.mode==='walk' && (distance(target)<=1.25 || activities.walkTo([target.x,target.z],t('Nine Gates lab','九莲实验桌')))) sunTable.requestLab();
     },
     update(elapsed,dt,options) {
       const p=traveler.root.position;

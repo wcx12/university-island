@@ -60,6 +60,7 @@ export function createWorldChalk({scene, lang, stops}) {
   const choices = seats.map(([label],i) => ({
     id:'seat-'+label, label, mesh:hits[i],
     get pressed() { return puzzle.selected.includes(label); },
+    get disabled() { return puzzle.selected.length===3 && !puzzle.selected.includes(label); },
     act() { puzzle.pick(label); paint(); },
   }));
   choices.push({id:'next', label:t('New seating','换一桌'), act() { puzzle.next(); paint(); }});
@@ -69,7 +70,7 @@ export function createWorldChalk({scene, lang, stops}) {
     switch (puzzle.result) {
       case 'friends': return t(selected + ' all know each other.',selected + ' 两两认识，找到了！');
       case 'strangers': return t(selected + ' are mutual strangers.',selected + ' 两两都不认识，找到了！');
-      case 'mixed': return t(selected + ' has both line styles. Try changing a seat.',selected + ' 有两种线，换个座位试试。');
+      case 'mixed': return t(selected + ' has both line styles. Tap a selected seat to remove it first.',selected + ' 有两种线，先点已选座位取消，再选新人。');
     }
     if (puzzle.selected.length === 2) {
       return puzzle.know(...puzzle.selected)

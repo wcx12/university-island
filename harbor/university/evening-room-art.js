@@ -13,7 +13,15 @@ function group(parent,name,x=0,y=0,z=0) {
 
 function makeDeskItem(kit,parent,name) {
   const {box,loop}=kit;
-  if(name==='ticket') {
+  if(['wolf','sun','eleven','routeSlip','graphCopy'].includes(name)) {
+    const ink={wolf:'#254f54',sun:'#aa4530',eleven:'#b26337',routeSlip:'#527562',graphCopy:'#31566a'}[name];
+    box(parent,0,0,0,.38,.012,.30,'#f7ebc8');
+    box(parent,0,.01,-.10,.34,.007,.036,ink);
+    if(name==='eleven') {
+      box(parent,0,.01,.02,.31,.005,.17,'#659795');
+      for(const x of [-.07,.07]){box(parent,x,.017,.04,.083,.008,.087,ink);box(parent,x,.017,-.026,.053,.008,.051,'#deb189');}
+    } else for(let i=0;i<3;i++) box(parent,-.02,.011,-.034+i*.052,.27-i*.042,.006,.013,ink);
+  } else if(name==='ticket') {
     box(parent,0,0,0,.27,.016,.44,'#ecb36f');
     box(parent,0,.01,-.14,.27,.004,.067,'#9a513d');
     for(const z of [-.04,0,.04]) box(parent,0,.01,z,.18,.003,.009,edge);
@@ -88,7 +96,7 @@ export function createEveningRoomArt(scene,home,lang='zh') {
   furnishStudy(kit,furniture,seat,lamp,deskX,deskZ);
   makeTravelCase(kit,luggage,lid);
   const props={};
-  for(const name of ['ticket','leaf','key']) {
+  for(const name of ['ticket','leaf','key','wolf','sun','eleven','routeSlip','graphCopy']) {
     props[name]=group(study,name,deskX-.04,1.103,deskZ);
     props[name].rotation.y=-.19;makeDeskItem(kit,props[name],name);
   }

@@ -51,9 +51,9 @@ export function visiblePhotoDetails({stop, camera, scene, traveler, width, heigh
   return sizeable ? points : [];
 }
 
-export function detailInCell(points, cell) {
-  const col = cell % 3, row = Math.floor(cell/3);
+export function detailInCell(points, cell, size=3) {
+  const col = cell % size, row = Math.floor(cell/size);
   // Shared boundaries are deliberately forgiving, especially on touch screens.
-  return points.some(({u,v}) => u >= col/3-.012 && u <= (col+1)/3+.012 &&
-    v >= row/3-.012 && v <= (row+1)/3+.012);
+  return points.some(({u,v}) => u >= col/size-.012 && u <= (col+1)/size+.012 &&
+    v >= row/size-.012 && v <= (row+1)/size+.012);
 }

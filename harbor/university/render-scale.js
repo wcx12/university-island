@@ -45,12 +45,13 @@ export function createCampusRenderScale(renderer, deviceRatio = () => window.dev
     const pixels = width * height;
     const ceiling = limit(width, height, mode === 'high' ? Math.max(1.25, native) : native);
     const baseline = Math.min(ceiling, 2, Math.sqrt(initialPixels / pixels));
-    const floor = Math.min(ceiling, 1, Math.sqrt(minimumBudget / pixels));
+    const floor = Math.min(ceiling, .75, Math.sqrt(minimumBudget / pixels));
     let target = mode === 'high' ? ceiling : Math.min(ceiling, Math.max(floor, baseline * gain));
 
     // Home map, reading dialogs and background tabs deliberately skip frames.
     // Only uninterrupted game frames measure what the device can sustain.
-    if (!playing || resized || mode === 'high') resetSamples();
+    if(mode==='low') target=Math.min(ceiling,.75,Math.sqrt(960*540/pixels));
+    if (!playing || resized || mode !== 'auto') resetSamples();
     if (playing && mode === 'auto') {
       const gap = previousTime === null ? 0 : now - previousTime;
       if (gap > 0 && (gap <= 250 || lastGapLong)) {
@@ -91,10 +92,11 @@ export function createCampusRenderScale(renderer, deviceRatio = () => window.dev
   }
 
   update.setMode = value => {
-    const next = value === 'high' ? 'high' : 'auto';
+    const next = ['low','high'].includes(value) ? value : 'auto';
     if (next !== mode) {
       mode = next;
-      if (mode === 'high') limitLight(false);
+      limitLight(mode==='low');
+      gain=1;
       resetSamples();
     }
   };

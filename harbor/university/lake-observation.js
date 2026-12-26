@@ -136,6 +136,18 @@ export function lakeObservation(lang) {
   save.type = 'button';
   section.append(header, view, actions, strip, save);
   let subject = null;
+  const reveal=node('button','lake-control',t('Show hints','显示取景提示'));
+  reveal.type='button'; reveal.setAttribute('aria-pressed','false');
+  marks.classList.add('searching');
+  reveal.onclick=()=>{
+    const hidden=marks.classList.toggle('searching');
+    reveal.setAttribute('aria-pressed',String(!hidden));
+    reveal.textContent=hidden?t('Show hints','显示取景提示'):t('Hide hints','隐藏取景提示');
+  };
+  frame.addEventListener('click',e=>{
+    if(!subject && !e.target.closest('button')) help.textContent=t('Look by the bridge and the shelter, or show hints.','再看看桥边和小屋旁，也可以打开取景提示。');
+  });
+  header.append(reveal);
 
   function updateAlbum() {
     const total = sights.filter(s => hasLakePhoto(s.id)).length;
@@ -166,12 +178,12 @@ export function lakeObservation(lang) {
   function setView(sight, caption) {
     subject = sight;
     focusImage(photo, sight);
-    marks.hidden = !!sight;
+    marks.hidden = !!sight; reveal.hidden=!!sight;
     finder.hidden = !sight;
     actions.hidden = !sight;
     shutter.hidden = !sight || hasLakePhoto(sight.id);
     help.textContent = caption || (sight ? t(sight.en, sight.zh) :
-      t('Pick a subject in the viewfinder.', '点湖景中的取景框，选一处拍照。'));
+      t('Find and tap the ducks, koi or alpaca.', '找找鸭群、游鱼或羊驼，点它们拍照。'));
     if (sight) {
       shutter.textContent = t('Photograph ' + sight.en.toLowerCase(), '拍下' + sight.zh);
       (shutter.hidden ? back : shutter).focus({preventScroll:true});

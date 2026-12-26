@@ -237,7 +237,14 @@ export function studentCenter(kit,g) {
   slab(kit,body,.12,7.21,-1.84,11.81,4.98,pine);
   box(body,.10,7.74,-1.98,6.92,.68,2.14,zinc);
   windowBank(kit,body,.10,7.77,-.884,6.78,.412,9);
-  box(body,.1,8.18,-1.98,7.22,.16,2.39,pine).rotation.x=.041;
+  box(body,.1,8.18,-1.98,7.22,.16,2.39,'#b57042').rotation.x=.041;
+  // The room's wire octahedron repeats at skyline scale above the club.
+  const beacon=frame(body,.1,9.66,-1.98,.39);
+  const ring=[[1.65,0,0],[0,0,1.65],[-1.65,0,0],[0,0,-1.65]];
+  ring.forEach((point,i)=>{
+    beam(beacon,point,ring[(i+1)%4],.082,brass);
+    for(const side of [-1,1]) beam(beacon,[0,side*1.49,0],point,.09,'#dda044');
+  });
   // Glass handrail, timber slat canopy and an exposed steel edge over the
   // shelf wing. Leave an open-air notch above the active diagram and seats.
   const ledge=frame(body,3.03,4.23,1.89);

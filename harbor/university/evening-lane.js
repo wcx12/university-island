@@ -61,7 +61,7 @@ export function createEveningLane({scene,world,lang,activities,evening}) {
   function collect() {
     if (!sheet || progress<1) return;
     startEvening();
-    evening.set({souvenir:'ticket'});
+    evening.set(sheet==='graph'?{souvenir:'graphCopy',copyPath:copiedPath}:{souvenir:'routeSlip',routeMark:evening.get().turn});
     const result=sheet==='graph'
       ? t('You pocket the copy. The original stays with you.','复印件收好了，原稿也还在包里。')
       : t('You pocket the route slip. It can go on your desk at home.','路条收好了，回小窝可以把它放在书桌上。');

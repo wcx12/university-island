@@ -34,6 +34,8 @@ test('aim uses the actual crop and cell boundaries accept either neighbour', () 
   assert.equal(detailInCell([{u:.335,v:.5}],3),true);
   assert.equal(detailInCell([{u:.335,v:.5}],4),true);
   assert.equal(detailInCell([{u:.8,v:.15}],3),false);
+  assert.equal(detailInCell([{u:.8,v:.15}],3,4),true);
+  assert.equal(detailInCell([{u:.9,v:.9}],15,4),true);
   const camera=new OrthographicCamera(-10,10,2,-2,.1,100);
   camera.position.set(0,3.4,10);
   camera.lookAt(0,3.4,0);

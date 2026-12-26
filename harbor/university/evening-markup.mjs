@@ -4,7 +4,7 @@ const eveningSymbol = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidd
 const bookSymbol = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h13a1 1 0 0 1 1 1V21H6a2.5 2.5 0 0 1-2.5-2.5V5A1.5 1.5 0 0 1 5 3.5Zm-1.5 15A2.5 2.5 0 0 1 6 16h13M8 4v12"/></svg>';
 
 export function eveningStart(t) {
-  return `<a class="evening-start" data-evening-start href="#after-class">${eveningSymbol}<span>${t('After class','下课以后')}</span></a>`;
+  return `<a class="evening-start" data-evening-start href="#after-class">${eveningSymbol}<span>${t('After class','下课以后')}</span><small data-story-caption>${t('Sketch to keepsake · saved','带草稿回家 · 自动存档')}</small></a>`;
 }
 
 export function eveningPocketButton(t) {
@@ -15,7 +15,7 @@ export const eveningDestinations = [
   {group:['教室和实验桌','Classrooms & study'], sites:[
     ['teaching','教学楼','Teaching building','拿张图论草稿','Pick up a graph sketch'],
     ['center','学创中心','Innovation Center','在黑板前接着想','Continue the discussion'],
-    ['library','图书馆','Library','替读者挑两篇论文','Try a paper recommendation'],
+    ['library','图书馆','Library','可选 · 为读者挑论文','Optional · recommend a paper'],
   ]},
   {group:['回家路上','Along the way'], sites:[
     ['gate','校门路口','Campus gate','选接下来走的路','Choose your next turn'],
@@ -36,6 +36,8 @@ export const eveningDestinations = [
 
 export const eveningItems = {
   sketch:['图论草稿','Graph sketch'], annotated:['写过反例的草稿','Annotated sketch'],
+  routeSlip:['放学路条','Route slip'],graphCopy:['草稿复印件','Sketch copy'],
+  wolf:['狼二夏的散步留言','Lang Erxia’s walking note'],sun:['sun123zxy 的牌桌签名','Signed tile from sun123zxy'],eleven:['十一号的合影','Snapshot with Eleven'],
   ticket:['纸票','Paper slip'], leaf:['湖边的落叶','Leaf from the lake'], key:['小窝的钥匙','House key'],
 };
 
@@ -48,15 +50,17 @@ export function eveningDialog({lang,base,revision}) {
     <header class="evening-cover">
       <img src="${base}assets/harbor/north-lake.webp${revision}" loading="lazy" alt="" width="1404" height="738">
       <div><h2 id="evening-title">${t('放学手记','After-class journal')}</h2>
-        <p>${t('下课以后，把今晚走过的路留在这里。','Keep a little of the way home after class.')}</p></div>
+        <p>${t('今晚的路线、留下的物件，以及毕业时带走的一件。','Tonight’s route, the desk collection and one graduation keepsake.')}</p></div>
       <button type="button" data-evening-close aria-label="${t('合上手记','Close journal')}">${icon('close')}</button>
     </header>
+    <div class="save-warning" role="status" hidden data-save-warning></div>
     <nav class="evening-tabs" role="tablist" aria-label="${t('翻页','Journal pages')}">
       <button type="button" role="tab" id="evening-route-tab" aria-controls="evening-route-page" aria-selected="true" data-evening-tab="route">${t('今晚去哪儿','Where to go')}</button>
       <button type="button" role="tab" id="evening-shelf-tab" aria-controls="evening-shelf-page" tabindex="-1" aria-selected="false" data-evening-tab="shelf">${t('物件与手记','Keepsakes & notes')}</button>
       <button type="button" role="tab" id="evening-album-tab" aria-controls="evening-album-page" tabindex="-1" aria-selected="false" data-evening-tab="album">${t('离岛手册','Island book')}</button>
     </nav>
     <section id="evening-route-page" role="tabpanel" aria-labelledby="evening-route-tab">
+      <p class="journal-progress" data-progress></p>
       <div data-evening-picker>
         <div class="evening-lede"><p data-evening-route-hint></p><button type="button" class="evening-ink" data-evening-begin>${t('从教学楼出发','Start from class')} ↗</button></div>
         <section class="book-walks"><h3>${t('今天想怎么逛？','Choose a walk')}</h3><div data-interest-buttons></div><p data-interest-stops></p></section>
@@ -68,6 +72,7 @@ export function eveningDialog({lang,base,revision}) {
       </div>
     </section>
     <section id="evening-shelf-page" role="tabpanel" aria-labelledby="evening-shelf-tab" hidden>
+      <p class="evening-note-hint">${t('本浏览器保留手记、照片和印章。订单只在此标签页保留，聊天刷新后重开。','This browser keeps notes, photos and stamps. Orders last in this tab. Chats reset on reload.')}</p>
       <h3>${t('桌上留下的东西','Left on the desk')}</h3><p data-evening-empty></p><ul class="evening-shelf" data-evening-shelf></ul>
       <p><a href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>
       <h3>${t('我的校园片段','My own campus memories')}</h3>

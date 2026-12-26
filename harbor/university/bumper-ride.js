@@ -95,6 +95,7 @@ export function createBumperRide({stage,lang,geography,world,scene,field,travele
     }});
   function endPractice() {
     if (!lane) return;
+    controller.reset(); sparkles.clear();
     wolf.cancelBumperGame();
     lane=null; bounced=false; card.hidden=true;
     if (location.hash==='#bumper-ride') history.replaceState(history.state,'',location.pathname+location.search);
@@ -128,7 +129,7 @@ export function createBumperRide({stage,lang,geography,world,scene,field,travele
       return {x:car.x+ahead('x'),y:1.0,z:car.z+ahead('z'),width:14.6,height:10};
     },
     update(dt,options) {
-      controller.update(dt,traveler,options);
+      if(lane) controller.update(dt,traveler,options);
       if (!options.paused) sparkles.update(dt);
       if (lane && (!options.active || traveler.mode!=='car' || Math.hypot(traveler.root.position.x-lane.x,traveler.root.position.z-lane.z)>(bounced?22:18))) endPractice();
     },

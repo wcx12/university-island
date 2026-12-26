@@ -98,11 +98,11 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     action.id = 'drive-to-stop';
     const icon = make('span', 'uni-route-flag');
     icon.setAttribute('aria-hidden', 'true');
-    action.append(icon, document.createTextNode(t('Set as destination','设为目的地')));
+    action.append(icon, document.createTextNode(t('Follow a route','沿路前往')));
     action.addEventListener('click', () => onSelect(stop));
     jump.before(action);
     const arrival = {home:'家门前', grill:'店前', fish:'店前', 'north-lake':'湖边'};
-    jump.textContent = t('Jump to ' + stop.en.short, '立即到' + (arrival[stop.id] ?? '楼前'));
+    jump.textContent = t('Jump to ' + stop.en.short, '直接到达 · ' + (arrival[stop.id] ?? '楼前'));
     jump.classList.add('uni-instant-park');
   }
 
@@ -150,9 +150,10 @@ export function createGuidanceUI({ stage, lang, onSelect, onFollow, onCancel, on
     if (distance.textContent !== nextDistance) distance.textContent = nextDistance;
   }
 
-  function setMouseState(status) {
-    const text = mouseMessages[status];
-    if (mouseState === status && (status !== 'invalid' || !mouse.hidden)) return;
+  function setMouseState(status,label) {
+    const text = label && (status==='driving'||status==='arrived')
+      ? (status==='driving'?t('Going to ','正前往 · '):t('Arrived at ','已到达 · '))+label : mouseMessages[status];
+    if (mouseState === status && mouseText.textContent===text && (status !== 'invalid' || !mouse.hidden)) return;
     mouseState = status;
     clearTimeout(toastTimer);
     mouse.hidden = !text;

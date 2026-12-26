@@ -26,7 +26,7 @@ export function createDriveActivities({
   const goalFor = stop => stop.field && car.mode==='walk' ? [stop.x,stop.z] : parking(stop);
   const routePlanner = stop => stop.field && car.mode==='walk' ? footpaths : roads;
   const gap = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
-  let destination = null, route = null, mousePoint = null;
+  let destination = null, route = null, mousePoint = null, walkLabel = '';
   let followingDestination = false;
   let trip = null, arrivalTime = 0;
   let lastUpdate = 0, nextPlan = 0, routeIndex = 0, lastMouseStatus = 'idle';
@@ -106,11 +106,11 @@ export function createDriveActivities({
     if (lastMode !== car.mode) {
       lastMode = car.mode;
       if (trip?.field) { route=null; nextPlan=0; }
-      if (mouse.active && mousePoint) moveTo(followingDestination && trip ? goalFor(destination) : mousePoint,followingDestination);
+      if (mouse.active && mousePoint) moveTo(followingDestination && trip ? goalFor(destination) : mousePoint,followingDestination,walkLabel);
     }
     if (lastMouseStatus !== mouse.status) {
       lastMouseStatus = mouse.status;
-      guide.setMouseState(mouse.status);
+      guide.setMouseState(mouse.status,walkLabel);
       if (!mouse.active) {
         marker.visible = false;
         mousePoint = null;
@@ -206,7 +206,8 @@ export function createDriveActivities({
       onMini ? miniAt(event) : groundAt(event);
     moveTo(point);
   }
-  function moveTo(point, followTrip = false) {
+  function moveTo(point, followTrip = false, label = '') {
+    walkLabel=followTrip ? destination?.[lang]?.name : label;
     // A seated visitor's hips are inside the solid cushion. Start a new
     // walking route from their unobstructed aisle, as keyboard movement does.
     if (point && car.isSeated && !car.standUp()) return false;
@@ -230,7 +231,7 @@ export function createDriveActivities({
     marker.position.set(point[0],(car.walkingStoreyHeight ?? .075)+.055,point[1]);
     marker.visible = true;
     lastMouseStatus = mouse.status;
-    guide.setMouseState(mouse.status);
+    guide.setMouseState(mouse.status,walkLabel);
     return true;
   }
   stage.addEventListener('contextmenu',clickRoad);
@@ -255,11 +256,12 @@ export function createDriveActivities({
   }
   const ticket = createPocketTicket({stage, lang, activities:{openHash}});
   return {
-    guideToStation(site) {
+    guideToStation(site,follow=false) {
       const road = roads.nearestRoad([site.x,site.z]);
       if (!road) return false;
       select({id:site.id,field:site.id,x:site.x,z:site.z,radius:site.radius,
         parkX:road[0],parkZ:road[1],[lang]:{name:site.title||site.label}});
+      if(follow && car.mode==='walk') moveTo(goalFor(destination),true);
       return true;
     },
     planFootpath:footpaths.plan,
@@ -267,7 +269,8 @@ export function createDriveActivities({
       guide.addPanelAction(stop,body);
       if (stop.id === 'home') hunt.addHomeShortcut(body);
     },
-    walkTo:point => car.mode === 'walk' && !hunt.hasModal() && moveTo(point),
+    walkTo:(point,label) => car.mode === 'walk' && !hunt.hasModal() && moveTo(point,false,label),
+    get movingToPoint(){return mouse.active;},
     get trip() { return trip; },
     reachSite(id) { if (trip && trip.id===id) arrive(); },
     hideRouteArrow:arrow.hide,

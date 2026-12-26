@@ -11,6 +11,7 @@ const words={
 export const samplePapers=[
   {id:'proof',title:['Proving a graph is connected','怎样证明图连通'],subjects:['graph','path','connectivity'],format:['proof','bounds']},
   {id:'walk',title:['Sketch a route by hand','动手画一条路线'],subjects:['graph','path'],format:['diagram','example']},
+  {id:'visual-code',title:['Draw a graph in code','用代码绘制图'],subjects:['graph','connectivity'],format:['diagram','implementation','proof']},
   {id:'code',title:['Build a graph from data','从数据建一张图'],subjects:['graph'],format:['implementation','data']},
 ];
 
@@ -34,4 +35,12 @@ export function rankSamplePapers(reader,rule) {
     return {paper,topic,interest,score:rule==='interest'?interest:topic};
   });
   return ranked.sort((a,b)=>b.score-a.score || b.topic-a.topic);
+}
+
+export function explainRank(reader,id,t) {
+  const rank=rule=>rankSamplePapers(reader,rule).findIndex(r=>r.paper.id===id)+1;
+  const row=rankSamplePapers(reader,'interest').find(r=>r.paper.id===id);
+  const missing=reader.wants.filter(k=>!row.paper.format.includes(k));
+  return t('Subject → preference: ','主题榜 → 偏好榜：')+rank('topic')+' → '+rank('interest')+
+    (missing.length?t('. Still missing: ','。还缺')+libraryWords(missing,t):t('. Both needs met.','。两项需求都满足了。'));
 }

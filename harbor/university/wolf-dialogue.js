@@ -1,4 +1,4 @@
-import { wolfApiEndpoint, requestWolfReply } from './wolf-ai.js';
+import { wolfApiEndpoint, requestWolfReply, chatNotice } from './wolf-ai.js';
 import { createWolfInspection } from './wolf-inspection.js';
 
 const topics = {
@@ -125,7 +125,7 @@ export function createWolfDialogue(lang, currentPlace, hasSharedGrill) {
   const header = element('header', 'wolf-profile');
   const portrait = element('div', 'wolf-portrait');
   const img = element('img');
-  img.src = document.body.dataset.base + 'assets/harbor/lang-er-xia.jpg';
+  img.src = document.querySelector('#wolf-encounter')?.dataset.turntable || document.body.dataset.base+'assets/harbor/wolf-turntable.webp';
   img.alt = t('黑发、方框墨镜的狼二夏', 'Lang Erxia with black hair and square sunglasses');
   portrait.append(img);
   const identity = element('div', 'wolf-identity');
@@ -155,7 +155,7 @@ export function createWolfDialogue(lang, currentPlace, hasSharedGrill) {
 
   const status = element('p', 'wolf-status');
   status.setAttribute('role', 'status');
-  section.append(header, log, choices, form, status);
+  section.append(header, log, choices, chatNotice(lang), form, status);
 
   const endpoint = wolfApiEndpoint();
   const greeting = localize(opening.text);

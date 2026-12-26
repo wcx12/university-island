@@ -284,9 +284,20 @@ function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {
     box(person,side*.13,.56,.19,.16,.65,.18,pants);
     box(person,side*.13,.26,.27,.20,.13,.33,'#50443c');
   }
-  cyl(person,0,1.05,0,.30,.26,.72,coat,7);
-  leaf(kit,person,0,1.62,.045,.245,.274,.239,skin);
-  leaf(kit,person,-.012,1.76,.005,.254,.17,.244,hair);
+  cyl(person,0,1.05,0,.30,.26,.72,coat,12);
+  cyl(person,0,1.405,0,.144,.15,.115,skin,12);
+  cyl(person,0,1.367,0,.224,.26,.064,'#eee1c4',12);
+  box(person,0,1.032,.273,.024,.56,.026,'#e9c690');
+  box(person,.135,1.205,.241,.105,.09,.032,'#f2e4c7');
+  leaf(kit,person,0,1.632,.045,.209,.247,.213,skin);
+  for(const side of [-1,1]) {
+    leaf(kit,person,side*.208,1.61,.032,.038,.056,.036,skin);
+    box(person,side*.077,1.625,.243,.032,.035,.022,'#392d29');
+    box(person,side*.077,1.674,.237,.061,.012,.018,hair);
+    leaf(kit,person,side*.173,1.715,.012,.055,.122,.123,hair);
+  }
+  box(person,0,1.541,.231,.057,.009,.022,'#975c48');
+  leaf(kit,person,-.012,1.79,.005,.224,.145,.235,hair);
   beam(person,[-.18,1.22,0],[-.36,1.02,.32],.087,coat);
   beam(person,[.20,1.20,0],[.35,gesture?1.46:1.02,.36],.09,coat);
   leaf(kit,person,.35,gesture?1.49:1.02,.41,.104,.10,.095,skin);

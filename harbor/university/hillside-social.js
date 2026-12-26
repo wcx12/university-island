@@ -234,7 +234,13 @@ function livingRoom(k,root,f) {
   for (const x of [-1.12,1.12]) for (const z of [-.57,.57]) k.box(p,x,.18,z,.05,.36,.05,bronze);
   const ottoman=softOttoman(k,root,px(391),pz(315),f.linen);
   volume(k,p,-.74,.426,-.27,.40,.29,bone,-.06);volume(k,p,-.69,.488,-.28,.33,.24,slate,.07);
-  volume(k,p,.02,.426,.26,.40,.31,'#b49866',.07);
+  // A copy of the lecture sketch and a pencil on the coffee table.
+  const paper=group(p,-.15,.24,.14);
+  k.box(paper,0,.432,0,.55,.009,.36,'#fff1c8');
+  const points=[[-.18,.01],[-.07,-.09],[.025,.075],[.185,.01]];
+  for(const [x,z] of points) k.cylinder(paper,x,.441,z,.016,.016,.007,'#254a46',12);
+  for(const [a,b] of [[0,1],[1,2],[2,0],[2,3]]) k.strut(paper,[points[a][0],.44,points[a][1]],[points[b][0],.44,points[b][1]],.006,'#2a4e48');
+  k.box(paper,.31,.442,.02,.018,.018,.33,'#eca238');
   k.turned(p,.53,.425,-.13,[[.055,0],[.075,.01],[.082,.11],[.045,.24],[.04,.25]],charcoal);
   k.turned(p,.63,.426,.28,[[.10,0],[.14,.024],[.12,.08],[.10,.084],[.07,.04],[0,.025]],'#d0c5ab');
   k.box(ottoman,-.4,.425,-.01,.62,.036,.78,'#a08a67');

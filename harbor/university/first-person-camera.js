@@ -61,7 +61,7 @@ export function createFirstPersonCamera(traveler) {
     corner=reset || reducedMotion ? 0 : MathUtils.damp(corner,rollIn,9,dt);
     previousMode=pose;previousYaw=heading;
     let yaw=heading+look.yaw+corner*(1-MathUtils.smoothstep(Math.abs(look.yaw),0,.3));
-    let pitch=MathUtils.clamp(look.pitch+MathUtils.degToRad(optics.pitch),-1.42,1.42);
+    let pitch=MathUtils.clamp(look.pitch+MathUtils.degToRad(pose==="car" && look.road ? -9 : optics.pitch),-1.42,1.42);
     const clip=pose==='walk' && !reducedMotion ? traveler.firstPersonHead?.userData.manualGesture : null;
     const gaze=observe(clip,look,dt);
     let framing=optics.fov;

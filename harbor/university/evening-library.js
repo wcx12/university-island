@@ -1,6 +1,6 @@
 import {comparison} from './memory-book-data.js';
 import {createRecommendationDesk} from './evening-library-art.js';
-import {libraryQuery,libraryWords,rankSamplePapers,sampleReaders} from './recommendation-study.js';
+import {explainRank,libraryQuery,libraryWords,rankSamplePapers,sampleReaders} from './recommendation-study.js';
 
 export function recommendationObstacle(stops) {
   const library=stops.find(stop=>stop.id==='library');
@@ -27,13 +27,13 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
     let options;
     if (phase==='idle') {
       options={label:t('Draw a reader card','抽一张读者卡'),
-        hint:t('Three sample papers, one search. Which would you give the reader?','三篇示例论文，同一次检索，你会把哪篇递给读者？'),
+        hint:t('Four sample papers, one search. Which would you give the reader?','四篇示例论文，同一次检索，你会把哪篇递给读者？'),
         act:pickReader,choices:[{id:'library-project',label:t('Chenxu’s lab project','晨旭的实验室项目'),act:showMemory}]};
     } else if (phase==='memory') {
       options={label:t('Try the example','试一把示例'),hint:library[lang].intro,act:pickReader,
         meta:t('Chenxu’s recollection','晨旭自述'),choices:[{id:'library-open-book',label:t('Open my island book','翻开我的离岛手册'),act(){location.hash='island-album';}}]};
     } else if (phase==='reader') {
-      options={label:t('Deal by subject','按主题排出三篇'),act:deal,
+      options={label:t('Deal by subject','按主题排出四篇'),act:deal,
         meta:t('Fictional reader and papers','模拟读者与篇目'),
         hint:t(...reader.request)+' '+t('Searching for ','检索词为')+libraryQuery(t)+t('.','。'),
         choices:sampleReaders.map(item=>({id:'reader-'+item.id,label:t(...item.name),selected:item===reader,
@@ -50,11 +50,11 @@ export function createEveningLibrary({scene,stops,world,lang,evening}) {
     } else {
       const row=rows.find(({paper})=>paper.id===selected);
       const formats=libraryWords(row.paper.format,t);
-      const response=row.interest?t('That’s the format I wanted.','这正好是我想读的形式。'):
+      const response=row.interest===2?t('That’s the format I wanted.','这正好是我想读的形式。'):
         t('The subject fits, but I was hoping for ','主题相关，我这次更想看')+libraryWords(reader.wants,t)+t('.','。');
       options={label:compared?t('File this experiment','收好实验记录'):t('Compare the other ranking','看看另一种排序'),
         act:compared?finish:swapRule,meta:t(...row.paper.title)+' · '+t('subject ','主题 ')+row.topic+'/3 · '+t('interest ','偏好 ')+row.interest+'/2',
-        hint:libraryWords(row.paper.subjects,t)+' · '+formats+t('. The reader says “','。读者说：“')+response+'”',
+        hint:compared?explainRank(reader,selected,t):libraryWords(row.paper.subjects,t)+' · '+formats+t('. The reader says “','。读者说：“')+response+'”',
         choices:[{id:'pick-again',label:t('Try another paper','换篇试试'),act:()=>{phase='board';selected='';refresh();}}]};
     }
     sites=[{...spot,...options,view:phase==='idle'?undefined:view}];

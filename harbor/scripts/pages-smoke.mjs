@@ -1,3 +1,5 @@
+import {checkEvening} from './check-evening.mjs';
+import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -9,7 +11,7 @@ const index = Number(process.env.SMOKE_INDEX ?? 0);
 const total = Number(process.env.SMOKE_TOTAL ?? 1);
 assert.ok(Number.isInteger(index) && Number.isInteger(total) && index >= 0 && index < total, 'Invalid smoke shard');
 let journey = 0;
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch(process.env.ISLAND_CHROME ? {channel:'chrome'} : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 
 async function check(name, test) {
   if (journey++ % total !== index) return;
@@ -78,6 +80,11 @@ try {
     await page.reload();
     await openQualityMenu();
     assert.equal(await quality.inputValue(), 'high');
+    await quality.selectOption('low');
+    await page.waitForFunction(() => {
+      const canvas=document.querySelector('#scene canvas');
+      return canvas?.width>0 && canvas.width<=canvas.clientWidth*.75+1 && canvas.width*canvas.height<=960*540;
+    });
     await quality.selectOption('auto');
     await page.waitForFunction(() => {
       const canvas = document.querySelector('#scene canvas');
@@ -345,6 +352,8 @@ try {
     await stories.first().locator('summary').click();
     await stories.first().locator('p').first().waitFor();
   });
+  await check('Visible graph and direct canvas picking in three viewports',page=>checkPaper(page,campus));
+  await check('Recover an unsaved walk and pack a reverse graph route',page=>checkEvening(page,campus));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

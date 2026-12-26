@@ -1,0 +1,56 @@
+/* Keep the first walk legible even while the map is loading. */
+.university .island-actions > :is(button,a):not([hidden]) {
+  display:grid; grid-template-columns:auto; justify-items:center; align-content:center;
+  gap:4px; padding:11px 15px; line-height:1.3; border-radius:5px;
+}
+.island-actions small { display:block; font:500 11px/1.35 var(--sans); opacity:.93 }
+.university .island-actions svg { display:none }
+.university .island-actions .evening-start { color:#fffaf0; background:#a74124; border-color:#933820 }
+.university .island-actions .evening-start:hover { background:#82351f }
+.university #drive { color:#204535; background:#f2eddc; border:1px solid #99a58e }
+.university #drive:hover { background:#e2ebd8 }
+.meet-friend { border:1px solid #8c9b86; padding:8px; color:#214939; background:#faf7e9; border-radius:4px; font-size:13px }
+.university .stage.driving.resting :is(.scene-tools,.drive-guide,.touch,.drive-hud,.ticket-rail,.field-shortcuts,.field-pins,.uni-driving-rail) { display:none }
+.university .stage.driving.road-view .drive-guide { display:none }
+.university .drive-guide .eye-keys, .university .stage[data-camera-view=first][data-travel-mode=walk] .normal-keys { display:none }
+.university .stage[data-camera-view=first][data-travel-mode=walk] .eye-keys { display:inline }
+.university .stage.driving #mini-map { cursor:zoom-in }
+.university .stage.driving .ticket-rail #mini-map[aria-pressed=true] {
+  width:min(380px,84vw,88vh); max-width:none; height:auto; cursor:zoom-out; box-shadow:0 4px 24px #172d2838;
+}
+.university .stage.driving .ticket-rail:has(#mini-map[aria-pressed=true]) { z-index:22 }
+.university .uni-route-start, .university #park-here.uni-instant-park { min-height:42px; border-radius:5px; vertical-align:middle; margin:5px 9px 5px 0 }
+@media(max-width:700px){
+  .university .island-actions > :is(button,a):not([hidden]) { padding:9px 3px; flex:1 1 0; white-space:normal; text-align:center }
+  .island-actions small { font-size:10px }
+  .university .stage.compact-pins .pin .pin-text { display:none!important }
+  .university .stage.compact-pins .pin .pin-number { display:block!important; font-size:12px }
+  .university .stage.compact-pins .pin { min-width:32px; min-height:32px; border-radius:50%; padding:0; justify-content:center }
+  .university .stage.compact-pins .pin:before { display:none }
+  .university .drive-hud .evening-pocket span { display:inline }
+  .university .drive-hud .evening-pocket svg { display:none }
+  .university .stage.driving .field-actions button { min-width:42px; min-height:42px }
+  .university .stage.driving .field-pin { min-height:34px }
+  .university .drive-hud .student-menu #student-actions span { display:inline; font-size:11px }
+  .university .drive-hud .student-menu #student-actions { width:auto; padding:4px }
+}
+@media(max-width:380px){.university .drive-hud #student-actions img{display:none}}
+
+.lake-marks.searching .lake-marker:not(:focus-visible){opacity:0}
+.lake-observation-head{flex-wrap:wrap}
+.hunt-crop{overflow:hidden;position:relative}
+.hunt-crop img{transform:scale(1.75)}
+.chat-mode{font:12px/1.55 var(--sans);color:#465746;margin:8px 0}
+
+.save-warning:not([hidden]), .lake-listen:not([hidden]) {background:#fff0ce;color:#66351d;border:1px solid #a75e36;border-radius:6px;padding:9px;font:600 13px/1.45 var(--sans)}
+.save-warning button {color:inherit;background:none;border:none;text-decoration:underline;cursor:pointer}
+body>.save-warning,.lake-listen {position:fixed;z-index:999;top:14%;left:50%;transform:translateX(-50%);width:max-content;max-width:88vw}
+.lake-listen {top:26%;cursor:pointer}
+.stage:not(.driving) .lake-listen,.stage.resting .lake-listen {display:none}
+
+.university .stage:not([data-camera-view=first][data-travel-mode=car]) [data-road-view]{display:none}
+@media(max-width:700px){.university [data-road-view]{position:absolute;top:84px;left:0}}
+
+.wolf-portrait {background:#e9e2c9;border:1px solid #a7a58a;border-radius:8px}
+.wolf-portrait img {top:0;left:0;max-width:none;width:760%;height:auto;transform:translateX(-5.9%);image-rendering:auto}
+.journal-progress {font:600 12px/1.6 var(--sans);color:#365448;padding-bottom:10px;border-bottom:1px solid #cbc6b2}

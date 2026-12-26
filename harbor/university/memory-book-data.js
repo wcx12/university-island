@@ -1,3 +1,4 @@
+import {graphRoutes} from './graph-walk.js';
 import {profileEditions} from './content.js';
 import {samplePapers,sampleReaders,rankSamplePapers} from './recommendation-study.js';
 
@@ -19,13 +20,13 @@ export function cleanAlbum(value) {
   for(const reader of sampleReaders) {
     const raw=value?.experiments?.[reader.id];
     if(!raw || !samplePapers.some(p=>p.id===raw.paper)) continue;
-    const valid=rows=>Array.isArray(rows) && rows.length===samplePapers.length &&
+    const valid=rows=>Array.isArray(rows) && (rows.length===samplePapers.length || (rows.length===3 && !rows.some(r=>r?.id==="visual-code"))) &&
       new Set(rows.map(r=>r?.id)).size===rows.length &&
       rows.every(r=>samplePapers.some(p=>p.id===r?.id) && Number.isInteger(r.score) && r.score>=0 && r.score<=3);
-    if(valid(raw.topic) && valid(raw.interest)) experiments[reader.id]={paper:raw.paper,
+    if(valid(raw.topic) && valid(raw.interest) && raw.topic.length===raw.interest.length && raw.topic.some(r=>r.id===raw.paper)) experiments[reader.id]={paper:raw.paper,
       topic:raw.topic.map(({id,score})=>({id,score})),interest:raw.interest.map(({id,score})=>({id,score}))};
   }
-  const graphPath=['DCAB','DCBA'].includes(value?.graphPath)?value.graphPath:'';
+  const graphPath=graphRoutes.includes(value?.graphPath)?value.graphPath:'';
   return {found,selected:Object.freeze(selected),experiments,graphPath};
 }
 
@@ -35,7 +36,7 @@ export function updateAlbum(album,id,action,record) {
   found.add(id);
   if(action==='keep') selected.add(id);
   if(action==='remove') selected.delete(id);
-  const graphPath=id==='graph' && ['DCAB','DCBA'].includes(record)?record:album.graphPath;
+  const graphPath=id==='graph' && graphRoutes.includes(record)?record:album.graphPath;
   return {...album, found:[...found],selected:[...selected],graphPath,experiments:record && id.startsWith('lab-')?
     {...album.experiments,[id.slice(4)]:record}:album.experiments};
 }

@@ -1,4 +1,4 @@
-import { requestResidentReply, wolfApiEndpoint } from './wolf-ai.js';
+import { requestResidentReply, wolfApiEndpoint, chatNotice } from './wolf-ai.js';
 
 export function createSunChat({lang, getBoard = () => null}) {
   const t = (zh, en) => lang === 'zh' ? zh : en;
@@ -28,7 +28,8 @@ export function createSunChat({lang, getBoard = () => null}) {
   const status = element('p', 'wolf-status');
   status.setAttribute('role', 'status');
   form.append(input, send);
-  section.append(log, form, status);
+  section.append(log, chatNotice(lang,false), form, status);
+  if(!wolfApiEndpoint()) input.disabled=send.disabled=true;
 
   const greeting = t('坐。桌上有一副万子牌。想试一张，还是先聊聊你在想的问题？',
     'Take a seat. I’ve laid out a single suit. Want to try a tile, or talk about a question you’ve been thinking about?');

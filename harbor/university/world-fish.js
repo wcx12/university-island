@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
-import { advanceMeal, getMeal } from './dining-state.js';
+import { fishReaction, advanceMeal, getMeal } from './dining-state.js';
 import { createSteam } from './dining-steam.js';
 
 // These offsets match the street-facing order window and the pan under the awning.
@@ -237,14 +237,14 @@ export function createFishWalk({scene, lang, stops}) {
         act() {
           if (!order('eat-fish')) return;
           mealModel.eat(meal.bites);
-          return [t('The grilled skin gives way to a tender flake.', '拨开微焦的鱼皮，里面的鱼肉一夹就散。'),
+          return [fishReaction(meal.spice,t),
             t('The broth clings to the fish. One last bite is left.', '鱼肉裹上了汤汁，鱼头旁还剩最后一口。'),
             t('All done. Your postcard carries the fish stamp.', '吃完这一锅了。小鱼章已经盖上了明信片。')][meal.bites];
         },
       }];
     } else {
       active = [{...besideTable,label:t('Meal complete','用餐结束'),title:t('Fish stamp collected','已盖小鱼章'),
-        hint:t('The fish stamp is on your island postcard.', '小鱼章已经盖在你的大学岛明信片上。')},
+        hint:fishReaction(meal.spice,t)+' '+t('The fish stamp is on your island postcard.', '小鱼章已经盖在你的大学岛明信片上。')},
         {...byWindow,label:t('Order another pan','再点一锅'),act() {
         order('again');
         return t('Choose the heat for your next pan.', '新的一锅，选个辣度吧。');

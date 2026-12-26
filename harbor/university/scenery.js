@@ -439,6 +439,26 @@ export function addScenery(kit) {
   waymark(98,-34,106,-34,'研究工作室','RESEARCH STUDIO',colors.roof);
   waymark(23,-39,25,-45,'北湖','NORTH LAKE',colors.ink);
 
+  // Coastal lookouts are visible from the road in both directions.
+  // Keep the central opening walkable, with a bench facing the shoreline.
+  for(const [cx,cz,angle,color] of [[78,78,0,'#bb5532'],[139,24,Math.PI/2,'#287a7c']]) {
+    let found=false;
+    for(let d=0;d<=20&&!found;d+=2) for(let i=0;i<16;i++){
+      const x=cx+d*Math.cos(i*Math.PI/8),z=cz+d*Math.sin(i*Math.PI/8);
+      if(!isLand(x,z)||!vacant(x,z,3.4)||roadDistance(x,z)>12) continue;
+      const g=group();g.position.set(x,0,z);g.rotation.y=angle;
+      for(const side of [-1,1]){
+        box(g,side*2.5,2.33,0,.31,4.66,.36,color);
+        block(x+side*2.5*Math.cos(angle),z-side*2.5*Math.sin(angle),.38,.38);
+        box(g,side*2.5,4.36,0,.42,.45,.43,'#ffdf88');
+      }
+      box(g,0,4.78,0,5.34,.38,.39,color);
+      box(g,0,5.02,0,5.73,.13,.68,colors.chalk);
+      bench(x-1.68*Math.sin(angle),z-1.68*Math.cos(angle),angle);
+      occupy(x,z,3.4);found=true;break;
+    }
+  }
+
   // Sparse outcrops mark the water's edge. Every sample is kept on the
   // outside of the shore and away from bridge decks crossing the inlet.
   for(const contour of landContours) {

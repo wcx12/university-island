@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const colors = { proof:'#497569', walk:'#a65c44', code:'#526a81' };
+const colors = { proof:'#497569', walk:'#a65c44', code:'#526a81', 'visual-code':'#875e84' };
 const font = '"Microsoft YaHei","PingFang SC",Arial,sans-serif';
 const tilt = -.68;
 
@@ -97,7 +97,7 @@ export function createRecommendationDesk(scene,x,z,groundY,t) {
   const heading=labelPlane(2.21,.237,704,78);
   heading.face.position.set(0,1.686,-.315);
   group.add(heading.face);
-  const papers=Object.fromEntries(Object.keys(colors).map(id=>[id,labelPlane(.677,.68,256,256)]));
+  const papers=Object.fromEntries(Object.keys(colors).map(id=>[id,labelPlane(.523,.65,256,256)]));
   const cards={};
   for (const [id,{face}] of Object.entries(papers)) {
     face.rotation.x=tilt; face.name='Paper · '+id;
@@ -130,7 +130,7 @@ export function createRecommendationDesk(scene,x,z,groundY,t) {
     rows.forEach((row,i)=>{
       const chosen=row.id===selected, paper=papers[row.id];
       paper.face.visible=!memory;
-      const goal=new THREE.Vector3((i-1)*.733,chosen ? 1.339 : 1.258,chosen ? .023 : -.044);
+      const goal=new THREE.Vector3((i-1.5)*.552,chosen ? 1.339 : 1.258,chosen ? .023 : -.044);
       if(!motions.has(row.id)) paper.face.position.copy(goal);
       const old=motions.get(row.id);
       if(!old || !old.goal.equals(goal)) motions.set(row.id,{from:paper.face.position.clone(),goal,time:0,order:i});

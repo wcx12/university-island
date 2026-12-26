@@ -21,11 +21,18 @@ export function createSixPuzzle() {
     get selected() { return selected; },
     pick(label) {
       if (!seats.some(([id]) => id === label)) return;
-      selected = selected.includes(label) ? selected.filter(id => id !== label) : [...selected.slice(0, 2), label];
+      if(selected.includes(label)) selected=selected.filter(id=>id!==label);
+      else if(selected.length<3) selected=[...selected,label];
     },
     next() {
       round = (round + 1) % tables.length;
-      known = new Set(tables[round].split(' '));
+      const order=seats.map(([id])=>id);
+      for(let i=order.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      const remap=v=>order[v.charCodeAt(0)-65];
+      known = new Set(tables[round].split(' ').map(pair=>[...pair].map(remap).sort().join('')));
       selected = [];
     },
     get result() {

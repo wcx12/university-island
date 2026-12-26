@@ -1,5 +1,5 @@
 import { drawDining } from './dining-art.js';
-import { advanceMeal, getMeal, tableTurn } from './dining-state.js';
+import { marinades, grillTip, grillResult, fishReaction, advanceMeal, getMeal, tableTurn } from './dining-state.js';
 
 const spices = [['mild','Mild','微辣'], ['medium','Medium','中辣'], ['hot','Hot','重辣']];
 
@@ -45,6 +45,9 @@ export function createDining(venue, t) {
     return button(controls, action, label, 'ex-option dining-primary');
   }
   function grillControls(waiting) {
+    if (waiting || state.stage==='seated') {
+      for(const [id,en,zh] of marinades) button(controls,'marinade-'+id,t(en,zh)).setAttribute('aria-pressed',String(state.marinade===id));
+    }
     switch (state.stage) {
       case 'door':
         main('ticket', t('Take a number','领一张等位号'));
@@ -56,8 +59,8 @@ export function createDining(venue, t) {
           // Only two table changes need painting. Returning to the restaurant reads the clock again.
           const nextCall = state.readyAt - (waiting - 1) * tableTurn;
           queueTimer = setTimeout(() => { if (section.isConnected) render(); }, Math.max(0, nextCall - Date.now()) + 20);
-          return t('Ticket ' + ticket + ' · ' + (waiting === 1 ? '1 table' : '2 tables') + ' ahead. Your place is held while you explore.',
-            '你的号码 ' + ticket + '，前面还有 ' + waiting + ' 桌。出去逛逛，回来时号还在。');
+          return t('Ticket ' + ticket + ' · ' + (waiting === 1 ? '1 table' : '2 tables') + ' ahead. Choose your marinade.',
+            '你的号码 ' + ticket + '，前面还有 ' + waiting + ' 桌。先选个腌料吧。');
         }
         main('sit', t('Take your seat','入座'));
         return t('Ticket ' + ticket + ', your table is ready.', '叫到 ' + ticket + ' 了，桌子给你留着。');
@@ -79,11 +82,11 @@ export function createDining(venue, t) {
             t('Flip the ' + names[i].toLowerCase() + ' piece', '给' + names[i] + '的肉翻面'));
           node.disabled = done;
         }
-        return t('Use the tongs to turn each piece. ' + cooked + ' of 3 turned.', '拿起夹子，点炉上的肉翻面。已翻 ' + cooked + ' / 3 块。');
+        return grillTip(state,t)+' '+t('Use the tongs to turn each piece. ' + cooked + ' of 3 turned.', '拿起夹子，点炉上的肉翻面。已翻 ' + cooked + ' / 3 块。');
       }
       case 'served':
         main('eat-meat', t('Taste the grilled meat','夹起烤肉，开吃'));
-        return t('Both sides are browned. Eat while the edges are crisp.', '两面都烤出了焦纹，趁边缘还脆，夹一块尝尝。');
+        return grillResult(state,t);
       default:
         main('again', t('Come for another meal','再来吃一顿'));
         return t('That was the last bite. Find the flame stamp on your postcard below.', '最后一口吃完了，火苗章在下方的明信片上。');
@@ -109,11 +112,11 @@ export function createDining(venue, t) {
       if (state.bites) button(controls,'finish-fish',t('Finish the meal','吃好了'));
       return [t('Your ' + spice[1].toLowerCase() + ' grilled fish is ready. Try a piece from the middle.',
         '你点的' + spice[2] + '烤鱼上桌了，先夹块鱼肚尝尝。'),
-        t('The fish flakes apart. There is still sizzling broth in the pan.', '筷子一拨，鱼肉就散开了。锅底的汤汁还咕嘟着。'),
+        fishReaction(state.spice,t),
         t('The broth clings to the fish. A final bite is waiting by the tail.', '汤汁裹住了鱼肉，鱼尾旁还剩最后一口。')][state.bites];
     }
     main('again', t('Order another pan','再点一锅'));
-    return t('Chopsticks down. The fish stamp is on your postcard below.', '放下筷子，小鱼章已经盖在下方的明信片上。');
+    return fishReaction(state.spice,t)+' '+t('Chopsticks down. The fish stamp is on your postcard below.', '放下筷子，小鱼章已经盖在下方的明信片上。');
   }
   function render() {
     clearTimeout(queueTimer);

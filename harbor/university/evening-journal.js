@@ -19,7 +19,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const textWalk=createTextWalk({host:walkHost,lang,evening,onChange(id){textPlace=lastPlace=id;}});
 
   const walks=[
-    [t('顺着一道题','Follow a question'),['teaching','library','center']],
+    [t('顺着一道题','Follow a question'),['teaching','center','home']],
     [t('去找朋友','Meet friends'),['canteen','eleven','sun']],
     [t('散步回家','Take the long way home'),['north-lake','grill','home']],
   ];
@@ -46,7 +46,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   }
   function routeHint(id,state,original) {
     if(id==='teaching' && state.draft!=='none') return t('草稿已放进口袋','Sketch in your pocket');
-    if(id==='center' && state.draft==='annotated') return t('草稿已添上反例','Counterexample added');
+    if(id==='center' && state.draft==='annotated') return t('已批注 · ','Annotated · ')+(state.draftPath||'DCAB').split('').join(' → ');
     if(id==='canteen' && state.mealEaten) return t('今晚在这里吃过饭','You ate here this evening');
     if(id==='north-lake' && state.pause==='lake') return t('在湖边歇过脚','You rested here');
     if(id==='library' && state.experiment) return t('试过一次推荐','One recommendation tried');
@@ -55,6 +55,10 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     return original;
   }
   function render(){
+    const caption=document.querySelector('[data-story-caption]');
+    const {deskItem,active}=evening.get();
+    if(caption) caption.textContent=active?t('继续今晚的故事','Resume tonight'):deskItem && eveningItems[deskItem]
+      ? t('桌上 · ','On desk · ')+t(...eveningItems[deskItem]) : t('带草稿回家 · 自动存档','Sketch to keepsake · saved');
     if(!dialog.open) return;
     if (!archive.hidden) notes.refresh();
     if(!albumPage.hidden) book.render();
@@ -71,9 +75,20 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
       const line=button.querySelector('[data-route-hint]');
       if(line.textContent!==label) line.textContent=label;
     }
+    const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
+    $('[data-progress]').textContent=[
+      state.active?t('今晚进行中','In progress'):state.deskItem?t('今晚已收尾','Evening complete'):t('今晚未出发','Ready for a walk'),
+      t('桌上收藏 ','Desk collection ')+state.shelf.length,
+      t('毕业带走 · ','Graduation · ')+packed
+    ].join('  /  ');
     const collected=(state.shelf||[]).filter(id=>eveningItems[id]);
     shelf.replaceChildren(...collected.map(id=>{
-      const li=document.createElement('li'); li.textContent=t(...eveningItems[id]); return li;
+      const li=document.createElement('li'); li.textContent=t(...eveningItems[id]);
+      const turn={home:t('回家','Home'),lake:t('北湖','Lake'),food:t('烤鱼','Fish'),center:t('学创中心','Innovation Center')};
+      const detail={graphCopy:state.copyPath?.split('').join(' → ')||'△ABC + CD',routeSlip:turn[state.routeMark]||t('校门 → 打印亭','Gate → kiosk'),
+        wolf:t('“下次还走这条路吧。”','“Same path next time?”'),sun:'1 ↔ 9 · 2 ↔ 8 · 3 ↔ 7',eleven:t('半场边的击掌','A courtside high five')};
+      if(detail[id]) li.append(' · '+detail[id]);
+      return li;
     }));
     const empty=$('[data-evening-empty]');
     empty.hidden=collected.length>0;
@@ -114,7 +129,22 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     if(canPlay()) { close(); goTo(id); }
     else chooseText(id);
   }
+  const banner=document.createElement('div');
+  banner.className='save-warning'; banner.setAttribute('role','status');
+  document.body.append(banner);
+  const stopSaving=evening.watchSaving(pending=>{
+    for(const box of [banner,$('[data-save-warning]')]) {
+      box.hidden=!pending;
+      if(pending){
+        const retry=document.createElement('button');retry.type='button';
+        retry.textContent=t('重试保存','Retry saving');
+        retry.onclick=()=>{if(!evening.retry()) retry.textContent=t('仍未保存，再试一次','Still unsaved · retry');};
+        box.replaceChildren(t('进度仅本次有效，刷新会丢失。','Progress is temporary. Reloading will lose it. '),retry);
+      }
+    }
+  });
   const unsubscribe=evening.subscribe(render);
+  render();
   const events=['storage','lakephotochange','islanddiningchange'];
   for(const type of events) window.addEventListener(type,render);
   for(const trigger of document.querySelectorAll('[data-evening-open]')){
@@ -160,5 +190,5 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+1)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,isOpen:()=>dialog.open,dispose(){for(const type of events) window.removeEventListener(type,render);unsubscribe?.();textWalk.dispose?.();close();}};
+  return {open,close,isOpen:()=>dialog.open,dispose(){for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();textWalk.dispose?.();close();}};
 }

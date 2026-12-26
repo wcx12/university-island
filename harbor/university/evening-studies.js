@@ -1,4 +1,6 @@
-import {firstYearMemory} from './content.js';
+import {nextVertices,graphPrompt} from './graph-walk.js';
+import {Vector3} from 'three';
+import {firstYearMemory,profileEditions,worksById} from './content.js';
 import {createStudyArt} from './evening-studies-art.js';
 
 // The paper desk and the slate fit on the level, upper tiers of the two existing
@@ -17,8 +19,6 @@ export function eveningStudyObstacles(stops) {
     {x:center.x-1.08,z:center.z+.39,halfX:.22,halfZ:.19}];
 }
 
-const neighbors={A:['B','C'],B:['A','C'],C:['A','B','D'],D:['C']};
-
 export function createEveningStudies({scene,lang,stops,world,evening,traveler,guideToFieldStation}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
   const places=studyPlaces(stops);
@@ -34,13 +34,18 @@ export function createEveningStudies({scene,lang,stops,world,evening,traveler,gu
     pinX:center.x,pinY:center.y+2.08,pinZ:center.z,mesh:art.center.mesh,
     title:t('Host a maths discussion','主持一场数学讨论'),
   };
-  const deskView={x:teaching.x,y:teaching.y+1.03,z:teaching.z,width:3.55,height:3.15,table:true};
-  const boardView={x:center.x,y:center.y+1.14,z:center.z,width:4.75,height:3.8,table:true};
+  const deskView={x:teaching.x,y:teaching.y+1.10,z:teaching.z+.09,width:1.94,height:1.46,table:true,nearDepth:.14,cameraOffset:new Vector3(0,Math.sin(1.06),Math.cos(1.06)).multiplyScalar(235)};
+  const boardView={x:center.x,y:center.y+1.14,z:center.z,width:3.15,height:2.45,table:true,nearDepth:.48,cameraOffset:new Vector3(0,.11,1).normalize().multiplyScalar(235)};
   let deskPhase='',boardPhase='',path=[];
 
+  const years=[
+    [t('Year 1 · Pencil','大一 · 铅笔'), firstYearMemory[lang]+t(' Look for the yellow pencil clipped to the right of the page.',' 看看纸页右侧夹着的黄铅笔。')],
+    [t('Year 2 · Two moons','大二 · 双月'),worksById.spectral[lang].intro],
+    ...profileEditions.map(edition=>[edition[lang].term+' · '+edition[lang].title,edition[lang].note]),
+  ];
   function openStudy(){
     traveler.sitAt(teaching.x,teaching.z+.94,Math.PI/2,.47,{exit:{x:desk.x,z:desk.z}});
-    deskPhase='memory';evening.remember('study');
+    deskPhase='memory';evening.remember('study');evening.set({memoryYear:'1'});
   }
   function leaveSeat(){if(traveler.isSeated) traveler.standUp();}
   function beginEvening() {
@@ -52,9 +57,10 @@ export function createEveningStudies({scene,lang,stops,world,evening,traveler,gu
   }
   function deskSite(state) {
     const carried=state.active && state.draft!=='none', annotated=state.draft==='annotated' && carried;
-    const storedRoute=state.draftPath==='DCBA'?['D','C','B','A']:['D','C','A','B'];
+    const storedRoute=(state.draftPath||'DCAB').split('');
     const shown=deskPhase==='memory'?'first-year':deskPhase==='linked'?'sketch':deskPhase==='open'?'blank':annotated?'annotated':carried?'sketch':'blank';
-    art.teaching.paint(shown,storedRoute);
+    art.teaching.focus(Boolean(deskPhase));
+    art.teaching.paint(shown,deskPhase==='memory'?[state.memoryYear||'1']:storedRoute);
     if (!deskPhase) return {...desk,
       label:carried?t('Unfold your paper','摊开随身草稿'):t('Unfold the graph paper','展开图论草稿'),
       hint:carried?t('Read the sheet you are carrying.','课上画的那一页还夹在书里。'):
@@ -62,14 +68,15 @@ export function createEveningStudies({scene,lang,stops,world,evening,traveler,gu
       act(){ deskPhase=carried?'read':'open'; },
       choices:[{id:'study-first-year',label:t('Chenxu’s first year','晨旭的大一'),act:openStudy}]};
     if (deskPhase==='memory') return {...desk,view:deskView,
-      title:t('Chenxu remembers his first year','晨旭回忆大一'),hint:firstYearMemory[lang],
-      label:t('Turn to combinatorics','翻到组合数学那一页'),act(){leaveSeat();deskPhase='open';},
-      choices:[{id:'study-rise',label:t('Leave the seat','起身'),act(){leaveSeat();deskPhase='';}}]};
+      title:t('Chenxu’s desk · ','晨旭的课桌 · ')+years[Number(state.memoryYear||1)-1][0],hint:years[Number(state.memoryYear||1)-1][1],
+      label:t('Turn to combinatorics','翻到组合数学那一页'),act(){leaveSeat();deskPhase=carried?'read':'open';},
+      choices:[...years.map(([label],i)=>({id:'year-'+(i+1),label,selected:Number(state.memoryYear)===i+1,
+        act(){evening.set({memoryYear:String(i+1)});if(i>=2)evening.remember('profile-'+profileEditions[i-2].date);}})),{id:'study-rise',label:t('Leave the seat','起身'),act(){leaveSeat();deskPhase='';}}]};
     if (deskPhase==='open') {
       const link=()=>{deskPhase='linked';};
       return {...desk,label:t('Connect C to D','给 C 和 D 连一条边'),act:link,view:deskView,
         hint:t('A, B and C form a triangle. Tap the loose point D to join it to C.','A、B、C 已连成三角形。点纸上单独的 D，把它和 C 连起来。'),
-        choices:[{id:'study-link-D',label:t('Draw C–D','画 C—D'),mesh:art.teaching.hits.D,act:link}]};
+        mesh:art.teaching.hits.D,choices:[]};
     }
     const putAway=()=>{carryDraft();evening.remember('graph'); deskPhase=''; return t('Paper in your book. Take it to the club or leave it at home.','草稿夹进书里了。可以带去学创中心，也可以带回小窝。');};
     return {...desk,view:deskView,label:t('Put the sheet in your book','夹好草稿，带走'),act:putAway,
@@ -80,42 +87,37 @@ export function createEveningStudies({scene,lang,stops,world,evening,traveler,gu
   function openDiscussion() {
     // A spare sheet makes the club independently visitable. Once marked, it
     // becomes exactly the same carried item as the sheet from the lecture hall.
-    carryDraft(); boardPhase='candidate'; path=[];
+    carryDraft(); boardPhase='trace'; path=[];
   }
   function boardSite(state) {
     const annotated=state.active && state.draft==='annotated';
-    const storedRoute=state.draftPath==='DCBA'?['D','C','B','A']:['D','C','A','B'];
+    const storedRoute=(state.draftPath||'DCAB').split('');
     const phase=boardPhase || (annotated?'read':'idle');
+    art.center.focus(Boolean(boardPhase));
     art.center.paint(phase==='read' || phase==='complete'?'annotated':phase==='idle'?'sketch':phase,
       phase==='read'?storedRoute:path);
     const view=boardPhase?boardView:undefined;
     if(!boardPhase) return {...board,
-      label:annotated?t('Read your annotation','看草稿上的批注'):t('Open the discussion','请大家一起看题'),
+      label:annotated?t('Read your annotation','看草稿上的批注'):state.draft==='none'?t('Borrow a sheet and begin','借张草稿开始讨论'):t('Open the discussion','请大家一起看题'),
       hint:t('Chenxu headed a department at this center. This evening the group is yours to chair. The graph is an example for the island.',
         '晨旭在这里当过部长。这次你来主持；黑板上是为大学岛设计的例题。'),
       act:annotated?()=>{boardPhase='read';}:openDiscussion};
-    if(phase==='candidate') return {...board,view,
-      label:t('Invite someone to try C','请同桌从 C 起笔'),
-      hint:t('You circle C. “If one route exists, can we start at any point? Who wants to try?”',
-        '你圈出 C，向同桌抛出问题：“既然存在一条路，第一笔可以随便选吗？”'),
-      act(){boardPhase='counterexample';}};
     if(phase==='counterexample') return {...board,view,
       label:t('Take the chalk and try D','接过粉笔，试试从 D 出发'),
       hint:t('A classmate draws C → A → B. “D is stranded. If we erase C, the triangle loses its only link to D.”',
         '同桌画了 C → A → B：“D 被落下了。擦掉 C，D 就和 A、B 分开，从 C 起笔两边不能都走完。”'),
-      act(){path=[]; boardPhase='trace';}};
+      act(){path=['D']; boardPhase='trace';}};
     if(phase==='trace') {
-      const next=path.length?neighbors[path.at(-1)].filter(v=>!path.includes(v)):['D'];
+      const next=nextVertices(path);
       const extend=v=>{
         path.push(v);
         if(path.length===4) boardPhase='complete';
       };
       const choices=next.map(v=>({id:'study-node-'+v,label:v,mesh:art.center.hits[v],act:()=>extend(v)}));
       if(path.length) choices.push({id:'study-erase',label:t('Erase one line','擦掉一步'),act:()=>{path.pop();}});
-      const trace=path.join(' → ');
-      return {...board,view,label:t('Draw to ','点亮 ')+next[0],act:choices[0].act,choices,
-        hint:trace?t(trace+' · Pick an adjacent point you have not visited.',trace+' · 选一个相邻而且还没走过的点。'):
-          t('D has only one neighbour. Tap D first, then draw your own route.','D 只有一个邻点。先点 D，然后自己把剩下三点连起来。')};
+      if(path.length) choices.push({id:'study-reset',label:t('New start','重选起点'),act:()=>{path=[];}});
+      choices.push({id:'study-tip',label:t('Ask for a hint','请同桌示范'),act:()=>{boardPhase='counterexample';}});
+      return {...board,view,mesh:null,choices,hint:graphPrompt(path,t)};
     }
     if(phase==='complete') return {...board,view,label:t('Save the marked sheet','收起批注，带回家'),hint:
       t(path.join(' → ')+' visits every point once. Which endpoint you choose matters.',path.join(' → ')+'，四个点各过一次。能走完这张图，起点却不能任意选。'),
@@ -132,8 +134,11 @@ export function createEveningStudies({scene,lang,stops,world,evening,traveler,gu
     interactions(){
       const state=evening.get();
       const paper=deskSite(state), slate=boardSite(state);
-      if(!deskPhase && state.album.found.includes('graph')) paper.choices.push({id:'study-to-library',
-        label:t('Take this question to the library','带着图的问题去图书馆'),act:()=>guideToFieldStation('library-recommend')});
+      const home={id:'study-to-home',label:t('Take it home','带回小窝'),act:()=>guideToFieldStation('home-evening-door',true)};
+      if(!deskPhase && state.active && state.draft!=='none') paper.choices.push(
+        {id:'study-to-center',label:t('Discuss at the center','去学创中心讨论'),act:()=>guideToFieldStation('center-evening-discussion',true)},
+        home,{id:'study-to-library',label:t('Detour to the library','顺路去图书馆'),act:()=>guideToFieldStation('library-recommend',true)});
+      if(!boardPhase && state.active && state.draft==='annotated') slate.choices=[home];
       // Close-ups leave room for the mobile controls and expose an exit at
       // every step, including before a visitor has put a pen to the page.
       if(deskPhase==='open') paper.choices.push({id:'study-leave-desk',label:t('Step away','离开讲桌'),act(){deskPhase='';}});

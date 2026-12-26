@@ -40,7 +40,7 @@ function shell(rings, closeTop = true) {
   return faces;
 }
 
-export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit) {
+export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit, vehicleScale=1) {
   const root = new THREE.Group();
   root.name = 'Drivable rally car';
   scene.add(root);
@@ -194,12 +194,13 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
   // Collision checks only need the obstacles in the cell containing each axle.
   const cellSize = 14;
   const cells = new Map();
+  const radius=.47*vehicleScale;
   const cellKey = (column, row) => column + ',' + row;
   for (const rect of obstacles) {
-    const left = Math.floor((rect.x-rect.halfX-.47)/cellSize);
-    const right = Math.floor((rect.x+rect.halfX+.47)/cellSize);
-    const back = Math.floor((rect.z-rect.halfZ-.47)/cellSize);
-    const front = Math.floor((rect.z+rect.halfZ+.47)/cellSize);
+    const left = Math.floor((rect.x-rect.halfX-radius)/cellSize);
+    const right = Math.floor((rect.x+rect.halfX+radius)/cellSize);
+    const back = Math.floor((rect.z-rect.halfZ-radius)/cellSize);
+    const front = Math.floor((rect.z+rect.halfZ+radius)/cellSize);
     for (let column=left; column<=right; column++) {
       for (let row=back; row<=front; row++) {
         const key=cellKey(column,row);
@@ -208,7 +209,7 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
       }
     }
   }
-  const carFootprint = { offsets:[-0.65, 0.65], radius:.47 };
+  const carFootprint = { offsets:[-.65*vehicleScale,.65*vehicleScale], radius };
   function blocked(x, z, yaw, footprint = carFootprint) {
     for (const offset of footprint.offsets) {
       const px = x + Math.cos(yaw) * offset;
@@ -267,7 +268,7 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     }
     tilt = THREE.MathUtils.damp(tilt, -steering * speed * 0.009, 6.8, dt);
     pitch = THREE.MathUtils.damp(pitch, THREE.MathUtils.clamp((speed - previousSpeed) / dt * 0.0035, -0.056, 0.029), 7.4, dt);
-    wheelAngle -= speed * dt / WHEEL_RADIUS;
+    wheelAngle -= speed * dt / (vehicleScale*WHEEL_RADIUS);
   }
   function update(dt, controls = {}) {
     let remaining = THREE.MathUtils.clamp(dt, 0, 0.15);
@@ -300,18 +301,18 @@ export function createCar(scene, obstacles, canDriveOnLand, start, createCockpit
     let height=0;
     for (let i=0;i<wheels.length;i++) {
       const p=wheels[i].steer.position;
-      heights[i]=heightAt(x+c*p.x+s*p.z,z-s*p.x+c*p.z);
+      heights[i]=heightAt(x+vehicleScale*(c*p.x+s*p.z),z+vehicleScale*(-s*p.x+c*p.z));
       height+=heights[i]/4;
     }
     // Pitch and roll about the mean of the four contact patches. A single
     // tire on a paving lip takes up the remaining height in its suspension.
-    const grade=THREE.MathUtils.clamp((heights[2]+heights[3]-heights[0]-heights[1])/(4*axleOffset),-.32,.32);
-    const camber=THREE.MathUtils.clamp((heights[1]+heights[3]-heights[0]-heights[2])/(4*HALF_TRACK),-.28,.28);
+    const grade=THREE.MathUtils.clamp((heights[2]+heights[3]-heights[0]-heights[1])/(4*axleOffset*vehicleScale),-.32,.32);
+    const camber=THREE.MathUtils.clamp((heights[1]+heights[3]-heights[0]-heights[2])/(4*HALF_TRACK*vehicleScale),-.28,.28);
     assembly.quaternion.setFromUnitVectors(up,roadNormal.set(-grade,1,-camber).normalize());
     assembly.position.y=height-root.position.y;
     for (let i=0;i<wheels.length;i++) {
       const p=wheels[i].steer.position;
-      const travel=heights[i]-(height+grade*p.x+camber*p.z);
+      const travel=(heights[i]-height)/vehicleScale-grade*p.x-camber*p.z;
       p.y=WHEEL_RADIUS+THREE.MathUtils.clamp(travel,-.082,.082);
     }
   }

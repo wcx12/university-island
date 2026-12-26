@@ -48,3 +48,14 @@ export async function requestResidentReply({endpoint, payload, signal}) {
     signal.removeEventListener('abort', cancel);
   }
 }
+
+export function chatNotice(lang,offlineAvailable=true) {
+  const notice=document.createElement('p');
+  notice.className='chat-mode';
+  const zh=lang==='zh';
+  const mode=wolfApiEndpoint() ? (zh?'联网 AI · 消息、近期对话和现场信息会发给聊天服务及 MiniMax。':'Online AI · Your message, recent chat and scene context go to the chat service and MiniMax.'):
+    offlineAvailable?(zh?'本地预写台词 · 消息不联网。':'Local scripted replies · Messages stay here.'):
+      (zh?'当前未连接聊天服务，无法发送。':'Chat is offline. Sending is unavailable.');
+  notice.textContent=(zh?'模拟角色 · ':'Simulated character · ')+mode+(zh?' 刷新后本页对话重开。':' This chat resets on refresh.');
+  return notice;
+}

@@ -108,7 +108,7 @@ export function createElevenScene({scene,lang,traveler,world,activities,openElev
   }
   function rendezvous(key) {
     if (!locations[key]) return false;
-    if (!activities.walkTo(point(locations[key].stand))) return false;
+    if (!activities.walkTo(point(locations[key].stand),titles[key]+t(' · Eleven',' · 找十一号'))) return false;
     return invite(key);
   }
   function walk(dt) {

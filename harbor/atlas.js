@@ -194,6 +194,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (field.visitHillsideRoom(id)) {
       field.chooseStation(id);
       selectCamera('first',true);
+      if(id==='hillside-sofa') firstLook.turn(0,-.65);
     }
   }
   function startBumperRide() {
@@ -239,11 +240,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     guideToFieldStation(target);
     stage.scrollIntoView({block:'nearest',behavior:'instant'});
   }
-  function guideToFieldStation(id) {
+  function guideToFieldStation(id,follow=false) {
     const site=field?.station(id);
     if (!site) return;
     field.chooseStation(site.id);
-    activities.guideToStation(site);
+    activities.guideToStation(site,follow);
   }
   function startAtSunTable(mode='play') {
     if (panel.open) panel.close();
@@ -511,6 +512,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       setDriving(false);
       selectDistrict(button.dataset.district);
       requestedView = button.dataset.district;
+      if(district==='eleven') stage.scrollIntoView({block:'center'});
       button.focus({preventScroll:true});
     });
   }
@@ -544,7 +546,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     // Keep the stage in view when the driver starts from a scrolled mobile screen.
     if (value && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'nearest'});
   }
-  $('#drive').onclick = () => setDriving(true);
+  $('#drive').onclick = () => {
+    if (campus && activities && !activities.trip && car && Math.hypot(car.root.position.x-stops[0].parkX,car.root.position.z-stops[0].parkZ)<1) {
+      activities.openHash('#to-teaching');
+    } else setDriving(true);
+  };
   $('#overview').onclick = () => setDriving(false, campus);
   const transport = stage.querySelector('.travel-selector');
   let noticeTimer;
@@ -703,7 +709,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const quality = $('#render-quality');
     if (quality && updateScale) {
       const key = 'university-island.render-quality';
-      try { quality.value = localStorage.getItem(key) === 'high' ? 'high' : 'auto'; } catch {}
+      try { const stored=localStorage.getItem(key); quality.value = ['low','high'].includes(stored)?stored:'auto'; } catch {}
       updateScale.setMode(quality.value);
       quality.hidden = false;
       quality.onchange = () => {
@@ -740,7 +746,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     car = createTraveler(scene,world.obstacles,canDriveOnLand,stops[0]);
     if (transport) { transport.hidden = false; stage.dataset.travelMode = car.mode; }
     const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,700);
-    let activeCamera=camera;
+    let activeCamera=camera, wasSeated=false;
     const getCamera=()=>activeCamera;
     observer=world.companion;
     if (viewButtons.second && createSecondPersonCamera && observer?.getEyePosition) {
@@ -778,10 +784,17 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const wideView = new THREE.Vector3(14,34,46).normalize().multiplyScalar(235);
     const portraitView = new THREE.Vector3(41,51,32).normalize().multiplyScalar(235);
     const offset = wideView.clone();
+    const courtyardView=new THREE.Vector3(3,56,21).normalize().multiplyScalar(235);
+    const travelView=new THREE.Vector3();
     const center = new THREE.Vector3(0,0,0);
     const look = new THREE.Vector3();
     const projected = new THREE.Vector3();
     let width = 0, height = 0, viewW = 0;
+    let lakeHintSeen=false;
+    const listen=el('button','lake-listen',t('Hear the lake','听听湖边的声音'));
+    listen.type='button'; listen.hidden=true;
+    listen.onclick=()=>{listen.hidden=true; $('#audio').click();};
+    if(campus) stage.append(listen);
     let speedText = '', oldNear = null, elapsed = 0;
     const pins = stops.map(s => {
       const button = el('button','pin');
@@ -792,7 +805,18 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       button.onclick = () => visitStop(s, undefined, '[data-stop-id="' + s.id + '"]'); $('#pins').append(button);
       return {button, stop:s, position:new THREE.Vector3(s.x,s.y,s.z)};
     });
+    const roadView=stage.querySelector('[data-road-view]');
+    if(roadView) roadView.onclick=()=>{
+      firstLook.reset();
+      firstLook.angles.road=!firstLook.angles.road;
+      roadView.setAttribute('aria-pressed',String(firstLook.angles.road));
+      roadView.textContent=firstLook.angles.road?t('Cockpit','看仪表'):t('Raise view','抬高视线');
+    };
     const radar = $('#mini-map');
+    if (campus) {
+      radar.onclick=()=>radar.setAttribute('aria-pressed',String(radar.getAttribute('aria-pressed')!=='true'));
+      radar.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();radar.click();}};
+    }
     const map = radar.getContext('2d');
     const mapScale = Math.min(radar.width/(bounds.right-bounds.left),radar.height/(bounds.bottom-bounds.top));
     const xs = x => radar.width/2 + (x-(bounds.left+bounds.right)/2)*mapScale;
@@ -845,6 +869,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       }
       map.save();
       map.translate(xs(car.root.position.x),zs(car.root.position.z)); map.rotate(-car.root.rotation.y);
+      if(campus) map.scale(1.75,1.75);
       map.beginPath(); map.moveTo(6,0); map.lineTo(-4,3.7); map.lineTo(-2,0); map.lineTo(-4,-3.7); map.closePath();
       map.fillStyle='#e15529'; map.strokeStyle='#faf8ef'; map.lineWidth=1.1; map.fill(); map.stroke(); map.restore();
     }
@@ -965,6 +990,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         }
       }
       const overviewWidth = extent/explorer.view.zoom;
+      if(campus) stage.classList.toggle('compact-pins',!driving && w<700 && explorer.view.zoom<=1.16);
       const parked = driving && car.mode!=='walk' && nearStop && !activities?.trip && Math.abs(car.speed) < 2;
       const parkedView = parked ? nearStop.parkedView : null;
       // Gradually reveal the teaching facade as a walker approaches the forecourt.
@@ -1040,7 +1066,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         }
       }
       center.lerp(look,blend);
-      offset.lerp(driving ? (onsiteView?.cameraOffset ?? wideView) : atlasAngle,blend);
+      travelView.copy(wideView).lerp(courtyardView,teachingFrame).setLength(235);
+      offset.lerp(driving ? (onsiteView?.cameraOffset ?? travelView) : atlasAngle,blend);
+      // In a dedicated orthographic close-up clip intervening buildings, retaining
+      // the whole lectern. Use the actual animated lens distance during the blend.
+      camera.near=onsiteView?.nearDepth ? Math.max(.1,offset.length()-onsiteView.nearDepth) : .1;
       camera.position.copy(center).add(offset); camera.lookAt(center);
       const viewH = viewW/ratio;
       tableShiftX=THREE.MathUtils.lerp(tableShiftX,panelX/(2*w),blend);
@@ -1054,6 +1084,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         if (cameraPreference==='first') currentView='first';
         if (cameraPreference==='second' && observer.watching) currentView='second';
       }
+      if (car.isSeated && !wasSeated) firstLook?.reset();
+      wasSeated=Boolean(car.isSeated);
       if (currentView==='first') activeCamera=firstView.update(car,ratio,dt,reduced.matches,firstLook.angles);
       else if (currentView==='follow') activeCamera=followView.update(car,ratio,dt,reduced.matches,firstLook.angles,h);
       else if (currentView==='second') activeCamera=eyeView.update(car,ratio,dt,reduced.matches);
@@ -1064,6 +1096,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         activeCamera=camera;
       }
       if ((eyeView || firstView) && stage.dataset.cameraView!==currentView) stage.dataset.cameraView=currentView;
+      stage.classList.toggle('resting',Boolean(driving && car.isSeated && !atTable));
+      stage.classList.toggle('road-view',driving && currentView==='first' && car.mode==='car' && Math.abs(car.speed)>1);
       student?.update(driving && !atTable);
       field?.project(activeCamera,w,h);
       if (!paused) world.updateClassChange?.(elapsed,dt,car,reduced.matches);
@@ -1072,7 +1106,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       const freeView=currentView==='follow' || (currentView==='third' && !onsiteView);
       world.setSightline?.(driving && freeView && !car.isSeated ? car : null);
       updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time,evening?.get().active);
-      renderScene();
+      const showTraveler=car.root.visible;
+      if(onsiteView?.nearDepth && activeCamera===camera) car.root.visible=false;
+      try { renderScene(); } finally { car.root.visible=showTraveler; }
       frozenBackdrop = paused;
       for (const pin of pins) {
         projected.copy(pin.position).project(activeCamera);
@@ -1092,6 +1128,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (driving) {
         drawPosition();
         const position = car.root.position;
+        if(campus && !lakeHintSeen && geography.nearNorthLake?.(position.x,position.z,9)) {
+          lakeHintSeen=true;
+          if(!sound) { listen.hidden=false; setTimeout(()=>{listen.hidden=true;},9000); }
+        }
+        if(sound) listen.hidden=true;
         const nearby = scenicStops.find(s => Math.hypot(position.x-s.x,position.z-s.z)<(s.radius || 11));
         let placeName = nearby?.[lang];
         if (campus && !placeName) {
@@ -1113,7 +1154,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         const action = $('#enter-stop');
         resident?.setNearby(position);
         action.hidden = !nearStop;
-        if (nearStop && oldNear !== nearStop) action.replaceChildren(el('kbd','','E'), ' ' + t('Visit ','参观') + nearStop[lang].name);
+        if (nearStop && oldNear !== nearStop) action.replaceChildren(el('kbd','','E'), ' ' + (nearStop.id==='home'?t('Open the house gallery','打开住宅图集'):t('Read about ','查看介绍 · ')+nearStop[lang].name));
         oldNear = nearStop;
         const value = Math.round(Math.abs(car.speed)*3.6) + ' km/h';
         if (value !== speedText) { $('#speed').textContent = value; speedText = value; }

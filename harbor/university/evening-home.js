@@ -9,6 +9,8 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   const t=(en,zh)=>lang==='zh'?zh:en;
   const home=stops.find(stop=>stop.id==='home');
   const names={
+    routeSlip:t('route slip','放学路条'),graphCopy:t('sketch copy','草稿复印件'),
+    wolf:t('walking note from Lang Erxia','狼二夏的散步留言'),sun:t('signed tile from sun123zxy','sun123zxy 的牌桌签名'),eleven:t('snapshot with Eleven','十一号的合影'),
     sketch:t('graph sketch','图论草稿'),annotated:t('annotated sketch','带批注的草稿'),
     ticket:t('paper slip','票根'),leaf:t('fallen leaf','落叶'),key:t('house key','小窝钥匙'),
   };
@@ -109,7 +111,7 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   function pack(id) {
     if (!packingOpen || !packingMementos(evening.get()).includes(id)) return;
     packingOpen=false;
-    evening.set({packed:id});
+    evening.set({packed:id,keyReturned:false});
     return t('You close the case with the '+names[id]+' inside.',
       '把'+names[id]+'放进行李，合上箱盖。');
   }
@@ -139,11 +141,14 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
   function caseSpot(state) {
     const options=packingOpen ? packingMementos(state).map(id=>({id:'pack-'+id,
       label:t('Pack the '+names[id],'把'+names[id]+'装箱'),act:()=>pack(id)})) : [];
+    if(packingOpen && options.length===1) options.push({id:'return-key',label:t('Return the key','把钥匙还回去'),act(){
+      packingOpen=false;evening.set({packed:'',keyReturned:true});return t('The key stays behind.','把钥匙放在门边，空着手告别。');
+    }});
     return {...luggage,view:roomView,choices:options,
       label:packingOpen?t('Put the case away','放回箱子'):t('Choose a graduation keepsake','挑一件毕业行李'),
-      hint:packingOpen?t('Imagine moving out on graduation day. Which one thing would you take?',
+      hint:packingOpen && state.packed?t('Only one item. Replace '+names[state.packed]+'?','只能带一件。要替换箱里的'+names[state.packed]+'吗？'):packingOpen?t('Imagine moving out on graduation day. Which one thing would you take?',
         '想象毕业搬走的那天。钥匙和你在这里留下的东西，你会带走哪一件？'):
-        state.packed?t('In your case: '+names[state.packed]+'.','你选进毕业行李的是'+names[state.packed]+'。'):
+        state.keyReturned?t('The key was returned.','钥匙已交还。'):state.packed?t('In your case: '+names[state.packed]+'.','你选进毕业行李的是'+names[state.packed]+'。'):
         t('There is a travel case on the bench by the wall.','靠墙的矮凳上放着一只行李箱。'),
       act(){packingOpen=!packingOpen;}};
   }

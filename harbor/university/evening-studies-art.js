@@ -9,6 +9,22 @@ export function drawSheet(ctx,t,stage,blackboard,letters) {
   const background=blackboard?'#294a46':'#fff0cc';
   ctx.fillStyle=background; ctx.fillRect(0,0,pageWidth,pageHeight);
   ctx.lineCap='round'; ctx.lineJoin='round'; ctx.textAlign='left'; ctx.textBaseline='middle';
+  if(stage==='first-year' && Number(letters[0])>1){
+    const year=Number(letters[0]);
+    ctx.fillStyle='#fbefd3';ctx.fillRect(0,0,pageWidth,pageHeight);
+    ctx.fillStyle='#20463e';ctx.font='600 32px sans-serif';
+    ctx.fillText(['','',t('Spectral clustering','谱聚类 · 双月'),t('Fields of interest','时空数据与推荐'),t('Point registration','点集配准与异常检测')][year],36,52);
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/31;
+      for(let j=0;j<2;j++){
+        const x=year===2?230+j*165+(j?-1:1)*155*Math.cos(a):100+i*13+j*(year===4?32:0);
+        const y=year===2?235-j*35+(j?1:-1)*116*Math.sin(a):200+65*Math.sin(a*3)+(year===4?j*26:Math.sin(i*53+j*12)*64);
+        ctx.fillStyle=j?'#b34f32':'#23645a';ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fill();
+      }
+    }
+    ctx.fillStyle='#704432';ctx.font='22px sans-serif';ctx.fillText(['','','2024.07.02','2024.10.05','2025.12.26'][year]+'   /   '+t('Chenxu · notebook','晨旭 · 课桌手记'),36,367);
+    return;
+  }
   if(stage==='first-year'){
     ctx.fillStyle='#1e4044';ctx.fillRect(0,0,pageWidth,pageHeight);
     ctx.fillStyle='#e7bf7a';ctx.font='600 24px "Microsoft YaHei",Arial';ctx.fillText(t('FIRST YEAR','大一'),44,61);
@@ -62,7 +78,7 @@ export function drawSheet(ctx,t,stage,blackboard,letters) {
       }
       ctx.fillStyle=background; ctx.strokeStyle=visited?trace:ink;
       if (blocked&&letter==='D') ctx.setLineDash([6,6]);
-      ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x,y,25,0,Math.PI*2); ctx.fill();ctx.stroke();
+      ctx.lineWidth=6; ctx.beginPath(); ctx.arc(x,y,25,0,Math.PI*2); ctx.fill();ctx.stroke();
       ctx.setLineDash([]); ctx.fillStyle=visited?trace:ink; ctx.fillText(letter,x,y+2);
     }
   }
@@ -157,7 +173,7 @@ function studyStation(scene,place,t,blackboard) {
   const sheet=new THREE.Mesh(own(new THREE.PlaneGeometry(width,height)),
     own(new THREE.MeshBasicMaterial({map:texture,toneMapped:false})));
   sheet.position.set(0,faceY,faceZ);sheet.rotation.x=tilt; root.add(sheet);
-  const hits={}, circle=own(new THREE.CircleGeometry(width*.058,12));
+  const hits={}, circle=own(new THREE.CircleGeometry(width*.075,12));
   const invisible=own(new THREE.MeshBasicMaterial({visible:false}));
   for (const [letter,[x,y]] of Object.entries(vertices)) {
     const target=new THREE.Mesh(circle,invisible);
@@ -171,7 +187,12 @@ function studyStation(scene,place,t,blackboard) {
     drawSheet(ctx,t,stage,blackboard,letters); texture.needsUpdate=true; shown=revision;
   }
   paint('blank');
-  return {mesh:root,hits,paint,dispose() {
+  return {mesh:root,hits,paint,focus(on) {
+    // Treat the page as an overlay only during its dedicated camera view.
+    root.renderOrder=on?100:0;
+    sheet.renderOrder=on?101:0;
+    sheet.material.depthFunc=on?THREE.AlwaysDepth:THREE.LessEqualDepth;
+  },dispose() {
     root.removeFromParent();
     for (const resource of forms) resource.dispose();
   }};

@@ -1,26 +1,30 @@
+import {graphRoutes} from './graph-walk.js';
 import {homeMementos} from './evening-home-items.js';
 
 import {cleanAlbum,updateAlbum} from './memory-book-data.js';
 
 const storageKey = 'university-island.after-class.v1';
 const notePrefix = storageKey + '.note.';
-const items = ['sketch', 'annotated', 'ticket', 'leaf', 'key'];
+const items = ['sketch','annotated','ticket','leaf','key','routeSlip','graphCopy','wolf','sun','eleven'];
 const words = {
   draft:['none','sketch','annotated'],
-  draftPath:['','DCAB','DCBA'],
-  deskPath:['','DCAB','DCBA'],
+  draftPath:['',...graphRoutes],
+  deskPath:['',...graphRoutes],
   turn:['','home','lake','food','center'],
   meal:['','rice','noodles','dumplings'],
   pause:['','lake'],
   friend:['','wolf','sun','eleven'],
   experiment:['','diagram','implementation','proof'],
-  souvenir:['','ticket','leaf'],
+  souvenir:['','ticket','leaf','routeSlip','graphCopy'],
+  copyPath:['',...graphRoutes],
+  routeMark:['','home','lake','food','center'],
+  memoryYear:['','1','2','3','4'],
   deskItem:['',...items],
   packed:['',...items],
   homeFloor:['main','upper','lower'],
   homeLayout:['','hillside'],
 };
-const flags = ['active','door','lamp','mealEaten'];
+const flags = ['active','door','lamp','mealEaten','keyReturned'];
 const noteFields = ['turn','meal','object','graduation'];
 
 function clean(value) {
@@ -51,7 +55,13 @@ function read(raw) {
 }
 
 export function createEveningState(host = window) {
-  let raw = null;
+  let raw = null, pending=false;
+  const statusListeners=new Set();
+  function markPending(value) {
+    if(value===pending) return;
+    pending=value;
+    for(const listener of statusListeners) listener(pending);
+  }
   let state = clean(null);
   const listeners = new Set();
   function currentStore() {
@@ -59,6 +69,12 @@ export function createEveningState(host = window) {
       const storage = host.localStorage;
       const latest = storage.getItem(storageKey);
       let current = latest === raw ? state : read(latest);
+      if(pending && latest!==raw) {
+        // Reapply only fields changed locally while the quota was exhausted.
+        const base=read(raw);
+        const edits=Object.fromEntries(Object.entries(state).filter(([k,v])=>k!=='notes' && JSON.stringify(v)!==JSON.stringify(base[k])));
+        current=clean({...current,...edits});
+      }
       raw = latest;
       // Older evenings kept notes alongside checkpoints. Once edited, each
       // topic has its own key so a simultaneous checkpoint cannot overwrite it.
@@ -81,12 +97,14 @@ export function createEveningState(host = window) {
     const {storage, current} = currentStore();
     const next = clean(make(current));
     const encoded = JSON.stringify(next);
+    let stored=false;
     if (storage) {
       try {
         if (raw !== encoded) storage.setItem(storageKey,encoded);
-        raw = encoded;
+        raw = encoded; stored=true;
       } catch { /* A later attempt can succeed once space or permission returns. */ }
     }
+    markPending(!stored);
     publish(next);
     return state;
   }
@@ -113,6 +131,9 @@ export function createEveningState(host = window) {
   host.addEventListener?.('storage',onStorage);
   return {
     get:() => state,
+    get unsaved(){return pending;},
+    retry(){if(pending) change(s=>s);return !pending;},
+    watchSaving(listener){statusListeners.add(listener);listener(pending);return ()=>statusListeners.delete(listener);},
     set:patch => {
       for (const [key,value] of Object.entries(patch?.notes??{})) saveNote(key,value);
       return change(s => ({...s,...patch,notes:{...s.notes,...patch?.notes}}));
@@ -120,12 +141,12 @@ export function createEveningState(host = window) {
     saveNote,
     remember:(id,action='find',record)=>change(s=>({...s,album:updateAlbum(s.album,id,action,record)})),
     start:() => change(s => s.active ? s : {
-      active:true, album:s.album, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed, notes:s.notes,homeLayout:s.homeLayout,
+      active:true, album:s.album, shelf:s.shelf, deskItem:s.deskItem, deskPath:s.deskPath, packed:s.packed,keyReturned:s.keyReturned, copyPath:s.copyPath,routeMark:s.routeMark,memoryYear:s.memoryYear, notes:s.notes,homeLayout:s.homeLayout,
     }),
     finish:item => change(s => !s.active || !homeMementos(s).includes(item) ? s : {
       ...s, active:false, deskItem:item, deskPath:item==='annotated' ? s.draftPath : s.deskPath, shelf:[...s.shelf,item],
     }),
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    dispose() { host.removeEventListener?.('storage',onStorage); listeners.clear(); },
+    dispose() { host.removeEventListener?.('storage',onStorage); listeners.clear();statusListeners.clear(); },
   };
 }

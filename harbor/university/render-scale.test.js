@@ -77,3 +77,13 @@ test('auto sheds contact shading only after sustained pressure at the floor and 
   scene.update.setMode('high');
   assert.deepEqual(scene.lighting,[true,false,true,false]);
 });
+
+test('lite and adaptive quality relieve DPR 1 screens and switching back restores resolution',()=>{
+  const scene=monitor(1);
+  assert.deepEqual(scene.play(1280,720,16),[1280,720]);
+  assert.deepEqual(scene.play(1280,720,72,90),[960,540]);
+  scene.update.setMode('low');
+  assert.deepEqual(scene.play(1920,1080,16,180),[960,540]);
+  scene.update.setMode('auto');
+  assert.deepEqual(scene.play(1280,720,16),[1280,720]);
+});

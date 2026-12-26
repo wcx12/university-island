@@ -12,8 +12,8 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   const revision = chatVersion ? '?v=' + encodeURIComponent(chatVersion) : '';
   const title = t('University Island', '大学岛');
   const intro = t(
-    'Four years at Beijing Institute of Technology, from my little place off campus to the library and the friends I talked maths with.',
-    '从校外的小窝，到一起讨论数学的朋友，再到图书馆里的第一个项目。这是我在北理工的四年。'
+    'Walk in Chenxu’s shoes at BIT. Follow a maths question, meet a friend or take the long way home.',
+    '扮演王晨旭，走过他在北理工的四年。解一道题，见一位朋友，或从北湖散步回家。'
   );
   const districts = [
     ['all', t('Whole island', '全岛')],
@@ -60,15 +60,15 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
 </head><body data-lang="${lang}" data-base="${base}" data-asset-revision="${revision}"${wolfApi ? ' data-wolf-api="' + wolfApi.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;') + '"' : ''} class="university">
 <a class="skip" href="#destinations">${t('Skip to places','跳到地点目录')}</a>
 <header class="mast">
-  <a class="brand" href="./index.html" aria-label="${t('wcx12 home','wcx12 主页')}"><span class="atlas-mark" aria-hidden="true">${icon('map')}</span><b>wcx12</b><span class="brand-rule" aria-hidden="true"></span><span class="wordmark">Chenxu Wang</span></a>
+  <a class="brand" href="./index.html" aria-label="${t('University Island home','大学岛首页')}"><span class="atlas-mark" aria-hidden="true">${icon('map')}</span><b>wcx12</b><span class="brand-rule" aria-hidden="true"></span><span class="wordmark">Chenxu Wang</span></a>
   <nav class="toplinks" aria-label="${t('Site navigation','网站导航')}"><a class="archive-link" href="./archipelago.html">${t('Project islands','作品群岛')}</a><a href="${portfolioUrl(zh ? 'zh/resume/' : 'resume/')}">${t('About','关于我')}</a><a class="lang" href="${base}${zh?'index.html':'zh/index.html'}" hreflang="${zh?'en':'zh-CN'}">${zh?'EN':'中文'}</a></nav>
 </header>
 <main>
   <div class="intro">
     <div class="island-intro"><div class="island-period">${t('Beijing Institute of Technology','北京理工大学')}<span aria-hidden="true"></span><time>2022–2026</time></div>
       <h1>${title} <em lang="${zh?'en':'zh-CN'}">${t('大学岛','University Island')}</em></h1><p>${intro}</p></div>
-    <div class="island-actions"><button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}</button>${eveningStart(t)}
-    <button class="primary" id="drive" type="button">${icon('map')}<span>${t('Set off from home','从小窝出发')}</span>${icon('arrow')}</button></div>
+    <div class="island-actions">${eveningStart(t)}<button hidden class="hunt-shortcut" id="photo-shortcut" type="button">${t('Photo hunt','看图找地点')}<small>${t('Match 3 views','拍下三处地标')}</small></button>
+    <button class="primary" id="drive" type="button">${icon('map')}<span>${t('Set off from home','从小窝出发')}</span><small>${t('Free roam · campus','自由逛 · 去校园')}</small></button></div>
   </div>
   <div class="campus-boot-notice">
     <span role="status"><span data-boot-message>${t('The places are ready to read.','现在可以先阅读岛上地点。')}</span><span data-read-message>${t('Illustrated tour','图文导览')}</span><span data-fail-message>${t('The game could not load. You can still read all eight places.','游戏未能加载，八处地点仍可阅读。')}</span></span>
@@ -79,7 +79,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
   <div class="atlas-sheet">
     <nav class="district-nav" aria-label="${t('Filter places on the map','筛选地图上的地点')}">
       ${districts.map(([id, label]) => `<button type="button" data-district="${id}" aria-pressed="${id==='all'}">${id==='all'?icon('map'):'<i aria-hidden="true"></i>'}<span>${label}</span></button>`).join('')}
-      <button type="button" data-district="eleven" aria-pressed="false" hidden>${t('Meet Eleven','约十一号')}</button>
+
       <span class="map-edition"><span>${t('Places from memory · ','记忆里的地点 · ')}</span>${t('Imagined routes','路线自由绘制')}</span>
     </nav>
     <section class="stage" aria-label="${t('University Island travel map','大学岛出行地图')}">
@@ -109,6 +109,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
         <span id="travel-notice" role="status"></span>
         <select id="render-quality" aria-label="${t('3D rendering quality','3D 画质')}" hidden>
           <option value="auto">${t('Quality · Auto','画质 · 自动')}</option>
+          <option value="low">${t('Quality · Lite','画质 · 流畅')}</option>
           <option value="high">${t('Quality · High','画质 · 高清')}</option>
         </select>
         <button type="button" id="audio" aria-pressed="false" aria-label="${t('Toggle travel and lake sounds','切换出行与湖畔音效')}" title="${t('Travel and lake sounds','出行与湖畔音效')}"><span class="off">${icon('mute')}</span><span class="on">${icon('sound')}</span></button>
@@ -122,9 +123,9 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
           <button type="button" data-motion="watch" aria-keyshortcuts="B"><span>${t('Check watch','看表')}</span><kbd>B</kbd></button>
           <button type="button" data-motion="stretch" aria-keyshortcuts="X"><span>${t('Stretch','伸懒腰')}</span><kbd>X</kbd></button>
         </div>
-      </div><span id="speed">0 km/h</span></div>
-      <canvas id="mini-map" width="306" height="200" aria-label="${t('Your position on the island','你在岛上的位置')}"></canvas>
-      <p class="drive-guide"><span class="first-look-tip">${t('Drag to look · C to centre','拖动环顾 · C 回正')}</span><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span>${t('or arrows to move','或方向键移动')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('visit','参观')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
+      </div><span id="speed">0 km/h</span><button type="button" data-road-view aria-pressed="false">${t('Raise view','抬高视线')}</button></div>
+      <canvas tabindex="0" role="button" aria-pressed="false" id="mini-map" width="306" height="200" aria-label="${t('Enlarge map · arrow marks your heading, diamond marks Lang Erxia','放大小地图 · 箭头是你的朝向，菱形是狼二夏')}"></canvas>
+      <p class="drive-guide"><span class="first-look-tip">${t('Drag to look · C to centre','拖动环顾 · C 回正')}</span><span class="rmb-tip">${t('Right-click a road to travel','右键点路面前往')}</span><kbd>WASD</kbd><span class="normal-keys">${t('or arrows to move','或方向键移动')}</span><span class="eye-keys">${t('A/D strafe · ←/→ look','A/D 横移 · ←/→ 转头')}</span><kbd>F</kbd><span>${t('interact','现场互动')}</span><kbd>E</kbd><span>${t('guide','介绍')}</span><kbd>${t('Space','空格')}</kbd><span>${t('stop','停下')}</span></p>
       <button type="button" class="interact" id="enter-stop" hidden></button>
       <button type="button" class="interact" id="wolf-nearby" hidden aria-haspopup="dialog"><kbd>T</kbd> ${t('Talk to Lang Erxia','和狼二夏聊聊')}</button>
       <div class="touch" hidden><div>${touchButton('left','left',t('Turn left','左转'))}${touchButton('right','right',t('Turn right','右转'))}</div><span class="first-look-tip">${t('Swipe to look','滑动画面环顾')}</span><div>${touchButton('back','down',t('Reverse','倒车'))}${touchButton('forward','up',t('Accelerate','前进'))}</div></div>
@@ -137,7 +138,7 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     <div class="text-stops">${stops.map(readingStory).join('')}</div>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">
-      <h3>${t('Island residents','岛上人物')}</h3>
+      <h3>${t('Island residents','岛上人物')} <button type="button" class="meet-friend" data-district="eleven" aria-pressed="false" hidden>${t('Meet a friend · Eleven','约朋友 · 十一号')}</button></h3>
       <a class="resident-card hero-directory-card" href="#protagonist-portrait" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-hero.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Chenxu Wang','王晨旭')}</b><small>${t('View the protagonist','近看主角')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card" href="#lang-er-xia" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-wolf.webp${revision}" alt="" loading="lazy"></span><span><b>${t('Lang Erxia','狼二夏')}</b><small data-wolf-location>${t('Neighbour and maths enthusiast','住在小窝附近的数学同好')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
       <a class="resident-card sun-directory-card" href="#sun123zxy" aria-haspopup="dialog"><span class="resident-avatar"><img src="${base}assets/harbor/thumb-sun.webp${revision}" alt="" loading="lazy"></span><span><b>sun123zxy</b><small>${t('At the Nine Gates table','学习与创新中心 · 九莲牌桌')}</small></span><span class="resident-arrow" aria-hidden="true">↗</span></a>
@@ -171,7 +172,7 @@ ${eveningDialog({lang,base,revision})}
     <a href="#follow-campus" class="hero-walk-link">${t('Try on campus','去岛上体验')} <span aria-hidden="true">↗</span></a>
   </div>
 </dialog>
-<dialog id="wolf-encounter" data-turntable="${base}assets/harbor/wolf-turntable.webp${revision}" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button><a class="wolf-stop-link" data-wolf-bumper href="#bumper-ride" hidden>${t('Try bumper cars together','一起玩碰碰车')}</a></div></dialog>
+<dialog id="wolf-encounter" data-turntable="${base}assets/harbor/wolf-turntable.webp${revision}" aria-labelledby="wolf-dialogue-title"><div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-wolf-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div><div data-wolf-content></div><div class="wolf-travel"><button type="button" class="wolf-stop-link" data-wolf-drive hidden></button><a class="wolf-stop-link" data-wolf-bumper href="#bumper-ride" hidden>${t('Play mode · cartoon bounces','玩笑模式 · 碰碰车弹跳')}</a></div></dialog>
 <dialog id="sun-dialog" aria-labelledby="sun-title">
   <div class="panel-head"><div class="eyebrow">${t('Island residents','岛上人物')}</div><button type="button" data-sun-close aria-label="${t('Close','关闭')}">${icon('close')}</button></div>
   <div class="sun-dialog-inner">

@@ -71,6 +71,17 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
   const url = clue => assetRoot + clue.id + '.webp' + (document.body.dataset.assetRevision || '');
   const description = clue => t('Island reference photograph. ', '岛上的线索照片。') + clue[lang];
   let order = rounds;
+  let closeStudy=false;
+  try { closeStudy=localStorage.getItem('island.hunt.next')==='close'; } catch {}
+  function reference(round) {
+    const figure=print(url(round),description(round),t('Reference','线索照片')+' · '+roundLabel());
+    if(closeStudy) {
+      const crop=node('div','hunt-crop');
+      const picture=figure.querySelector('img'); picture.before(crop);crop.append(picture);
+      figure.querySelector('figcaption').append(t(' · Close-up',' · 局部特写'));
+    }
+    return figure;
+  }
   let index = 0;
   let playing = false;
   let attempt = null;
@@ -120,7 +131,13 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     hud.setAttribute('aria-label', label);
     hud.classList.toggle('has-clue', playing);
     hud.replaceChildren();
-    if (playing) hud.append(photo(url(order[index]), ''));
+    if (playing) {
+      const thumbnail=photo(url(order[index]), '');
+      if(closeStudy){
+        const crop=node('div','hunt-crop');
+        crop.append(thumbnail);hud.append(crop);
+      } else hud.append(thumbnail);
+    }
     else {
       const icon = node('span', 'hunt-camera');
       icon.setAttribute('aria-hidden', 'true');
@@ -213,16 +230,18 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     const image = figure.querySelector('img');
     image.before(frame);
     frame.append(image,grid);
-    for (let cell = 0; cell < 9; cell++) {
+    const size=closeStudy?4:3;
+    if(closeStudy) grid.style.gridTemplate='repeat(4,1fr) / repeat(4,1fr)';
+    for (let cell = 0; cell < size*size; cell++) {
       const choice = button(String(cell+1), 'hunt-cell', () => {
         attempt.selected = cell;
-        attempt.correct = detailInCell(attempt.points,cell);
+        attempt.correct = detailInCell(attempt.points,cell,size);
         render();
         (attempt.correct ? dialog.querySelector('.hunt-feedback') : dialog.querySelector('[data-cell="'+cell+'"]'))?.focus();
       });
       choice.dataset.cell = String(cell);
-      const row = Math.floor(cell/3), col = cell % 3;
-      choice.setAttribute('aria-label',t(rows[row]+' '+cols[col]+' square',rows[row]+'排'+cols[col]+'格'));
+      const row = Math.floor(cell/size), col = cell % size;
+      choice.setAttribute('aria-label',closeStudy?t('Row '+(row+1)+', column '+(col+1),'第'+(row+1)+'排第'+(col+1)+'格'):t(rows[row]+' '+cols[col]+' square',rows[row]+'排'+cols[col]+'格'));
       if (attempt.selected === cell) choice.classList.add(attempt.correct ? 'matched' : 'missed');
       choice.disabled = attempt.correct;
       grid.append(choice);
@@ -242,7 +261,7 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
 
     const sheet = node('div', 'hunt-sheet');
     const images = node('div', 'hunt-prints');
-    images.append(print(url(round), description(round), t('Reference', '线索照片') + ' · ' + roundLabel()));
+    images.append(reference(round));
     if (attempt?.shot) {
       images.classList.add('hunt-pair');
       const captured = print(attempt.shot, t('Photograph at your chosen location', '在你选的位置拍下的场景'), t('Your view at the scene', '你在现场拍的照片'));
@@ -258,10 +277,11 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
     const actions = node('div', 'hunt-actions');
     if (!playing) {
       sheet.append(node('p', 'hunt-instruction', t(
-        'Visit three places. At each one, photograph the building and mark the same detail in your own view. TF-VPR studies place recognition across views; this game checks the island map and the detail you mark.',
-        '三张线索照片，三个地点。到现场后拍下建筑，在你的照片里指出线索中的同一处细节。TF-VPR 研究怎样跨视角识别地点；游戏按岛上位置和你指出的细节判定。'
+        'Find this building. Open the clue again when you get there.',
+        '找到照片里的建筑。到了现场，再打开线索。'
       )));
       actions.append(button(t('Take the photo and set off', '带着照片出发'), 'hunt-primary', drive));
+      actions.append(button(closeStudy?t('Use wide clues','改看全景'):t('Try close-up clues','挑战局部特写'),'hunt-secondary',()=>{closeStudy=!closeStudy;render();}));
     } else {
       if (attempt) {
         const detail = t(...round.detail);
@@ -280,9 +300,14 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
         sheet.append(feedback);
       }
       if (won) {
+        if(index===0) sheet.append(node('p','hunt-instruction',t('TF-VPR studies place recognition across views. This challenge checks your position and the detail you marked.','TF-VPR 研究跨视角地点识别。这次匹配依据你的位置和标出的细节。')));
         if (index === order.length-1) {
           sheet.append(node('p', 'hunt-instruction', t('You found all three places from a different angle.', '三张照片都认出来了。你从不同视角找回了同一地点。')));
-          actions.append(button(t('Finish', '完成挑战'), 'hunt-primary', cancel));
+          actions.append(button(t('Finish', '完成挑战'), 'hunt-primary', ()=>{
+            closeStudy=!closeStudy;
+            try {localStorage.setItem('island.hunt.next',closeStudy?'close':'wide');} catch {}
+            cancel();
+          }));
         } else {
           actions.append(button(t('Next photo', '拿下一张照片'), 'hunt-primary', () => {
             index++;
@@ -294,6 +319,8 @@ export function createPhotoHunt({ stage, lang, stops, startDriving, getPosition,
           }));
         }
       } else {
+        if(closeStudy && !won) sheet.append(node('p','hunt-instruction',t('Close-up challenge · pinpoint the detail on a 4 × 4 grid.','特写挑战 · 在 4 × 4 格中找出细节。')));
+        if(!attempt) sheet.append(node('p','hunt-instruction',t('Frame '+t(...round.detail)+', take a photo and mark the matching square.', '让'+t(...round.detail)+'入镜，拍照后点出对应的一格。')));
         const details = node('details', 'hunt-hint');
         details.open = hintOpen;
         details.append(node('summary', '', t('Look for a detail', '看看画面线索')), node('p', '', round[lang]));

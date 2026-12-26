@@ -110,7 +110,7 @@ function addLibrary(kit) {
   const {plot, box, cyl, beam, sign, block} = kit;
   const g = plot('library');
   const brick = '#b35f43', red = '#984e39', cream = '#f5ddb0', sand = '#c9a57d';
-  const roof = '#457968', brass = '#e6ad55', ink = '#284c50', glass = '#478084';
+  const roof = '#416b91', brass = '#e6ad55', ink = '#284c50', glass = '#478084';
   const lowerTerrace=kit.groundBox(g,-.4,.13,-.88,14.4,.26,7.15,'#bd9c78');
   kit.groundBox(g,-.4,.29,-1.13,14.1,.16,6.57,'#e8cea4');
   parkBicycle(kit,lowerTerrace,-5.50,2.42,.07,'#cc914c');
