@@ -98,7 +98,7 @@ async function walk([lang,width,height,period,visits]){
         if(result==='arrived') await page.locator('.field-card:visible').waitFor({timeout:5000});
         await capture(id);
         const onSite=await page.locator('.field-title').textContent();
-        const action=await page.locator('.field-main span').textContent();
+        const action=await page.locator('.field-main').isVisible()?await page.locator('.field-main span').textContent():null;
         const seconds=(Date.now()-t)/1000;
         await log({label,id,target,title,result,onSite,action,seconds,...audit});
         assert.equal(result,'arrived');

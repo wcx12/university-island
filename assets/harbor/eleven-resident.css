@@ -33,6 +33,9 @@
 .eleven-news { color:#465b48; font:12px/1.5 var(--sans); }
 .eleven-news summary { width:fit-content; padding:3px 0; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
 .eleven-news p { margin:2px 0 0; }
+.eleven-itinerary { margin:0 18px 6px;padding:8px 0;border-block:1px dashed #bfb596;color:#365040;font:600 12px/1.55 var(--sans);white-space:pre-wrap; }
+.eleven-travel a[aria-current=location] {text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.field-card[data-field-ui="eleven"] .field-meta {margin:4px 0;color:#6e3b1f;font:600 13px/1.4 var(--serif)}
 .eleven-tabs {
   display:flex; gap:18px; margin:0 18px;
   border-bottom:1px solid #c8cabc;

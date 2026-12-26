@@ -55,7 +55,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   });
   const tableResident = createSunResident?.({...encounterOptions, goPlay:startAtSunTable,
     getBoard:() => field?.getSunBoard() ?? null});
-  const elevenResident = createElevenResident?.({...encounterOptions, goToEleven:startAtEleven});
+  const elevenResident = createElevenResident?.({...encounterOptions, goToEleven:startAtEleven,
+    itinerary:()=>field?.elevenItinerary()});
   const heroView = createHeroView?.({...encounterOptions, getRenderer:() => car && renderer});
   const evening=createEveningState?.();
   const journal=createEveningJournal?.({lang,evening,canPlay:()=>Boolean(car && field),
@@ -430,7 +431,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     else if (location.hash === '#eleven' || location.hash === '#eleven-pendulum') {
       if (panel.open) panel.close();
       const drawing=location.hash==='#eleven-pendulum';
-      elevenResident?.open({place:drawing ? 'center' : field?.getElevenPlace() ?? 'canteen',view:drawing ? 'pendulum' : 'chat'});
+      elevenResident?.open({place:drawing ? 'center' : field?.getElevenPlace(),view:drawing ? 'pendulum' : 'chat'});
     }
     else if (meeting && elevenResident) startAtEleven(meeting[1]);
     else if (location.hash === '#nine-gates-lab' && tableResident) startAtSunTable('research');

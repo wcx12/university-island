@@ -6,8 +6,17 @@ export const periods=[
 export function localPeriod(hour){
   return periods.filter(([,start])=>hour>=start).at(-1)?.[0]??'night';
 }
+const key='university-island.campus-time';
+// Reading mode never initialises a WebGL scene. A manual choice on the map
+// still applies, and a blocked storage area simply falls back to local time.
+export function readingPeriod(host=window,hour=new Date().getHours()){
+  try{
+    const value=host.localStorage.getItem(key);
+    if(periods.some(([id])=>id===value))return value;
+  }catch{}
+  return localPeriod(hour);
+}
 export function bindCampusTime(scene,select,lang){
-  const key='university-island.campus-time';
   const label=lang==='zh'?2:3;
   for(const row of periods) select.add(new Option(row[label],row[0]));
   try{

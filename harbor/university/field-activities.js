@@ -246,7 +246,7 @@ export function createFieldActivities(ctx) {
     if (active) for (const site of sites) {
       // Do not put unrelated action pins under the route card or its Stop
       // button. Stopping anywhere immediately restores local discoveries.
-      if(activities.movingToPoint && activities.trip && site.id!==activities.trip.field) continue;
+      if(activities.followingRoute) continue;
       if (distance(site)>(site.pinRange??localLimit)) continue;
       if(site.site==='home' && stage.dataset.cameraView==='first' && !house.homePinVisible(camera.position,site)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
@@ -318,6 +318,7 @@ export function createFieldActivities(ctx) {
     getSunBoard:sunTable.getContext, inviteWolfToSun:sunTable.inviteWolf,
     get elevenPosition(){return eleven.position;},
     inviteEleven:eleven.invite,
+    elevenItinerary:eleven.itinerary,
     walkToEleven:eleven.rendezvous,
     getElevenPlace:eleven.getPlace,
     walkToSun:() => activities.walkTo([sunTablePlot.stand.x,sunTablePlot.stand.z],t('Nine Gates · sun123zxy','九莲牌桌 · sun123zxy')),

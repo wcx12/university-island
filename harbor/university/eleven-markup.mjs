@@ -22,6 +22,7 @@ export function elevenDialog({lang,base,revision}) {
         <details class="eleven-news"><summary>${t('他最近在想什么？','What’s on his mind?')}</summary><p>${t('看到 AI 也开始碰自己学的纯数学问题，他和晨旭聊起了换个方向的事。下一步去哪儿，他还在想。','Seeing AI tackle problems from his own pure maths studies has got him talking to Chenxu about changing fields. He’s still figuring out where he’d go.')}</p></details>
       </div>
     </header>
+    <p class="eleven-itinerary" data-eleven-itinerary hidden></p>
     <div class="eleven-tabs" role="tablist" aria-label="${t('和十一号一起','With Eleven')}">
       <button type="button" id="eleven-chat-tab" role="tab" data-eleven-view="chat" aria-controls="eleven-chat-panel" aria-selected="true">${t('聊天','Chat')}</button>
       <button type="button" id="eleven-pendulum-tab" role="tab" data-eleven-view="pendulum" aria-controls="eleven-pendulum-panel" aria-selected="false" tabindex="-1">${t('单摆手稿','Pendulum notebook')}</button>

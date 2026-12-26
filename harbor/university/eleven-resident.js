@@ -1,9 +1,12 @@
 import {createElevenChat} from './eleven-chat.js';
 import {createElevenPendulum} from './eleven-pendulum.js';
+import {elevenMeetingPlaces} from './content.js';
+import {readingPeriod,periods} from './campus-time.js';
+import {nextVisit} from './campus-rounds.js';
 
 const profileHashes=['#eleven','#eleven-pendulum'];
 
-export function createElevenResident({lang,onOpen,canDrive,goToEleven}) {
+export function createElevenResident({lang,onOpen,canDrive,goToEleven,itinerary}) {
   const dialog=document.querySelector('#eleven-dialog');
   const closeButton=dialog.querySelector('[data-eleven-close]');
   const travel=dialog.querySelector('.eleven-travel');
@@ -35,7 +38,21 @@ export function createElevenResident({lang,onOpen,canDrive,goToEleven}) {
   function open(options={}) {
     const portrait = dialog.querySelector('[data-eleven-full]');
     if (!portrait.hasAttribute('src')) portrait.src = portrait.dataset.src;
-    if (options.place) place=options.place;
+    const visit=itinerary?.();
+    const period=document.getElementById('campus-time')?.dataset.period || readingPeriod();
+    place=options.place || visit?.place || nextVisit(period);
+    const summary=dialog.querySelector('[data-eleven-itinerary]');
+    const name=id=>elevenMeetingPlaces.find(p=>p.id===id)?.[lang];
+    const zh=lang==='zh';
+    const current=visit?.place || place;
+    const time=periods.find(([id])=>id===period)?.[zh?2:3];
+    summary.textContent=time+' · '+(visit?.moving?(zh?'正往':'Heading to '):(zh?'现在在':'Now at '))+
+      name(current)+(zh?'　下一站 · ':'   Next · ')+name(visit?.next || nextVisit(period,current));
+    summary.hidden=false;
+    for(const link of travel.querySelectorAll('[data-eleven-travel]')){
+      if(link.dataset.elevenTravel===current && !visit?.moving)link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
     const wasOpen=dialog.open;
     if (!wasOpen) {
       onOpen();
