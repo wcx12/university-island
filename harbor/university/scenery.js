@@ -15,6 +15,7 @@ import { createCampusTrees } from './campus-trees.js';
 import { dressRock } from './rock-strata.js';
 import { campusBorders } from './perennial-borders.js';
 import { dressSchoolGate } from './school-gate.js';
+import {nearest,roadside,paveApproaches} from './street-approaches.js';
 import { addStreetBlock } from './street-blocks.js';
 import { streetFinishes } from './street-art.js';
 
@@ -194,56 +195,7 @@ export function addScenery(kit) {
       1+Math.floor(random()*3),angle,facades[i%4],roofs[i%3]);
   }
 
-  // Only the lived-in streets have curbs. Bounded strips share the actual
-  // road's tangent and stop where their outside edge would cover a junction.
-  function nearest(points, [x,z]) {
-    let best=0;
-    for(let i=1;i<points.length;i++) {
-      if((points[i][0]-x)**2+(points[i][1]-z)**2 < (points[best][0]-x)**2+(points[best][1]-z)**2) best=i;
-    }
-    return best;
-  }
-  function roadside([x,z], index, points, side) {
-    const a=points[Math.max(0,index-1)], b=points[Math.min(points.length-1,index+1)];
-    const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
-    return { x,z,tx:dx/len,tz:dz/len,nx:-dz*side/len,nz:dx*side/len };
-  }
-  function strip(samples, inner,outer, y, color) {
-    if(samples.length<2) return;
-    const a=samples.map(p=>[p.x+p.nx*inner,p.z+p.nz*inner]);
-    const b=samples.map(p=>[p.x+p.nx*outer,p.z+p.nz*outer]);
-    kit.groundPolygon(root,[...a,...b.reverse()],y,color);
-  }
-  function street(routeIndex, from, to, width, side) {
-    const {points,width:roadWidth}=routes[routeIndex];
-    const start=nearest(points,from), end=nearest(points,to);
-    let samples=[];
-    const inner=roadWidth/2+.18, outer=inner+width;
-    function finish() {
-      strip(samples,inner-.10,outer+.09,.091,'#af9e85');
-      strip(samples,inner,outer,.107,'#d9c7a8');
-      strip(samples,inner-.11,inner+.09,.128,'#f1d8b0');
-      for(let i=2;i<samples.length-1;i+=3) {
-        const p=samples[i], offset=inner+width*.5;
-        const seam=box(root,p.x+p.nx*offset,.12,p.z+p.nz*offset,width-.18,.009,.025,'#ad9e85',
-          -Math.atan2(p.nz,p.nx));
-        seam.castShadow=false;
-      }
-      samples=[];
-    }
-    for(let i=Math.min(start,end);i<=Math.max(start,end);i++) {
-      const p=roadside(points[i],i,points,side);
-      const x=p.x+p.nx*outer,z=p.z+p.nz*outer;
-      if(!isLand(x,z)||roadDistance(x,z)<inner+.06) {finish();continue;}
-      samples.push(p);
-    }
-    finish();
-  }
-  for(const [route,from,to,width] of [
-    [0,[-124,49],[-65,29],1.5],[1,[-61,24],[-49,9],1.25],
-    [13,[-136,73],[-100,89],1.52],
-    [14,[-17,84],[24,88],1.68],
-  ]) for (const side of [-1,1]) street(route,from,to,width,side);
+  paveApproaches(kit);
 
   // Tiled door paths join the front steps to the street surface. The stone
   // paths and road paint sit at distinct heights and are traversable.
@@ -261,17 +213,6 @@ export function addScenery(kit) {
   doorstep(-100,53.94,1.7,1.12);
   doorstep(-110,53.99,1.8,1.1,-.06);
   doorstep(-90,53.87,1.65,1.12,.06);
-
-  function crossing(routeIndex,at) {
-    const {points,width}=routes[routeIndex],i=nearest(points,at);
-    const p=roadside(points[i],i,points,1), angle=-Math.atan2(p.tz,p.tx);
-    for(let stripe=-3;stripe<=3;stripe++) {
-      const r=stripe*width/8;
-      const paint=kit.groundBox(root,p.x+p.nx*r,.103,p.z+p.nz*r,1.65,.011,.33,'#e9d6ad',angle);
-      paint.castShadow=false;
-    }
-  }
-  crossing(0,[-81,47]);crossing(2,[-44,-55]);crossing(13,[-126,88]);crossing(14,[18,86]);
 
   function lamp(routeIndex,at,side) {
     const {points,width}=routes[routeIndex],i=nearest(points,at);

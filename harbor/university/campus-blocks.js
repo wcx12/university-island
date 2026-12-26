@@ -5,6 +5,7 @@ import {campusGlazing} from './campus-glazing.js';
 import {plantBorder} from './perennial-borders.js';
 import {stoneTrim} from './cut-stone.js';
 import {shopShelves,bookshopAwning} from './bookshop.js';
+import {beds,paveCourts} from './campus-courts.js';
 
 const stone='#d8cdb9', cap='#f2e6cf', cement='#afa899', iron='#304749', jade='#42655d';
 const terracotta='#ad5942', shadow='#2d383c', copper='#ae7e4e';
@@ -285,24 +286,7 @@ export function addCampusBlocks(kit,inscription) {
     const span=face(root,49.5,-46.5+side*1.72,side===1?0:Math.PI);
     opening(span,0,4.59,.96,2.34,7);
   }
-  const paving=kit.surfaces.pavers('#d5ccbc');
-  function court(x,z,w,d,y=.079) {
-    kit.groundPolygon(root,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],y,paving);
-  }
-  court(16,-30.28,15.6,6.75,.085);
-  court(35,-23.94,14.8,4.7);
-  court(15,-18.95,19.5,1.65);
-  court(26,-24.48,2.02,12.81);
-  court(30.1,-24.4,6.2,2.01,.075);
-  court(24.55,-29.74,1.49,2.34,.074);
-  court(35.24,-46.2,8.05,16.43);
-  court(30.02,-46.4,2.43,2.55);
-  court(33.01,-40.04,1.98,5.0,.071);
-  court(34.19,-54.7,2.31,2.1,.074);
-  court(50.4,-39.15,18.93,3.97);
-  court(53.2,-34.62,2.23,5.13);
-  court(14,6.25,16.3,4.6);
-  court(12.52,9.88,2.9,2.74,.074);
+  paveCourts(kit);
   // Seating walls and clipped borders face the crossings, with breaks
   // on the desire lines between the street, racks and the entrances.
   function border(x,z,w,angle=0) {
@@ -313,8 +297,5 @@ export function addCampusBlocks(kit,inscription) {
     plantBorder(bed,0,0,w-.18,.67,0,'salvia',231+Math.floor(19*w),.559,true);
     obstacles.push({x,z,halfX:angle ? .49 : w*.5,halfZ:angle?w*.5:.49});
   }
-  border(10.35,-28.65,3.32);border(21.66,-28.65,3.54);
-  border(32.92,-43.45,2.94,Math.PI/2);border(32.92,-49.28,3.03,Math.PI/2);
-  border(30.5,-23.08,3.55);border(39.5,-23.08,3.55);
-  border(17.94,7.99,3.73);border(9.97,7.99,2.15);
+  for(const bed of beds)border(...bed);
 }
