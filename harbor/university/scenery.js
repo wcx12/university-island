@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {addVerge} from './verge.js';
 import {buildCampusWalks,nearQuadWalk} from './campus-walks.js';
 import {addCampusBlocks} from './campus-blocks.js';
 import {onCampusPlot} from './campus-plots.js';
@@ -113,6 +114,9 @@ export function addScenery(kit) {
   // The common coastal renderer makes the actual ridge surfaces and places
   // their timberline at the surface height. The surrounding landscape is ours.
   const trees=createCampusTrees(root.parent);
+  const lantern=new THREE.MeshStandardMaterial({color:0xf9d4a2,emissive:0xffbc6a,emissiveIntensity:0});
+  lantern.userData.lamplight=1.6;
+  const bulbs=[],groveSites=[];
   const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add, dressRock });
   const occupied = [];
   const roofGeometry = pitchedRoof();
@@ -150,6 +154,7 @@ export function addScenery(kit) {
     shadow(root,x+.23,z+.12,h*.25,h*.17);
     const angle=type==='pine' ? 0 : (random()+random())*Math.PI;
     trees.add(x,0,z,h,type,angle);
+    groveSites.push([x,z,h]);
     block(x,z,h*.095,h*.095);
   }
 
@@ -279,7 +284,8 @@ export function addScenery(kit) {
     beam(root,[x,2.64,z],[tx,2.96,tz],.067,colors.ink);
     beam(root,[x,2.39,z],[tx+p.nx*.12,2.86,tz+p.nz*.12],.032,'#61776c');
     cylinder(root,tx,2.92,tz,.08,.26,.13,colors.roof,8);
-    cylinder(root,tx,2.73,tz,.218,.136,.28,'#edcc92',8);
+    cylinder(root,tx,2.73,tz,.218,.136,.28,lantern,8);
+    bulbs.push([tx,tz]);
     box(root,tx,2.566,tz,.20,.07,.20,colors.ink);
     block(x,z,.25,.25);occupy(x,z,.44);
   }
@@ -482,8 +488,10 @@ export function addScenery(kit) {
   }
   campusBorders(kit,vacant);
   trees.finish();
+  const stir=addVerge(kit,groveSites,bulbs);
   const animateLake = addNorthLake(kit, inscription);
   return elapsed => {
+    trees.wind(elapsed);stir(elapsed);
     animateLeaves(elapsed);
     animateHills(elapsed);
     animateLake(elapsed);

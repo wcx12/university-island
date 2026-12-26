@@ -1,3 +1,4 @@
+import {inkSurface} from './ink.js';
 import * as THREE from 'three';
 import { dressRockVisitor } from './rock-wardrobe.js';
 import { batchStatic } from '../batch.js';
@@ -24,6 +25,9 @@ export function createRockVisitorArt(scene, origin, canvas, sleeveCanvas) {
     new THREE.Vector3(.108,.794,.184),new THREE.Vector3(.221,.828,.257),new THREE.Vector3(.259,.94,.325)]);
   // Batch rigid parts separately so the head, wrist and phone can still move.
   for(const group of [steps,body,head,hand,handset,tappingFoot]) batchStatic(group);
+  for(const part of [body,hand,tappingFoot])part.traverse(o=>{
+    if(o.material?.isMeshStandardMaterial)inkSurface(o.material,true);
+  });
   kit.release();
   wardrobe.attachSkin();
   const texture = new THREE.CanvasTexture(canvas);

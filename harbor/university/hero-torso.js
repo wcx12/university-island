@@ -1,3 +1,4 @@
+import {inkSurface} from './ink.js';
 import * as THREE from 'three';
 import { batchStatic } from '../batch.js';
 import { portraitSurface } from './hero-complexion.js';
@@ -334,6 +335,7 @@ function buildJacket(){
   for(const mat of mats.values())mat.dispose();
   jacket.name='Varsity jacket';
   jacket.children.forEach(fitSeatedHem);
+  for(const part of jacket.children) if(part.material?.isMeshStandardMaterial && part.material.roughness>.8) inkSurface(part.material,true);
   jacket.add(neck);
   leather.children.forEach(fitSeatedHem);
   leather.name='Campus satchel';

@@ -35,7 +35,7 @@ export const eveningDestinations = [
 ];
 
 export const eveningItems = {
-  sketch:['图论草稿','Graph sketch'], annotated:['写过反例的草稿','Annotated sketch'],
+  sketch:['图论草稿','Graph sketch'], annotated:['带批注的草稿','Annotated sketch'],
   routeSlip:['放学路条','Route slip'],graphCopy:['草稿复印件','Sketch copy'],
   wolf:['狼二夏的散步留言','Lang Erxia’s walking note'],sun:['sun123zxy 的牌桌签名','Signed tile from sun123zxy'],eleven:['十一号的合影','Snapshot with Eleven'],
   ticket:['纸票','Paper slip'], leaf:['湖边的落叶','Leaf from the lake'], key:['小窝的钥匙','House key'],
@@ -72,6 +72,7 @@ export function eveningDialog({lang,base,revision}) {
       </div>
     </section>
     <section id="evening-shelf-page" role="tabpanel" aria-labelledby="evening-shelf-tab" hidden>
+      <div data-farewell hidden></div>
       <p class="evening-note-hint">${t('本浏览器保留手记、照片和印章。订单只在此标签页保留，聊天刷新后重开。','This browser keeps notes, photos and stamps. Orders last in this tab. Chats reset on reload.')}</p>
       <h3>${t('桌上留下的东西','Left on the desk')}</h3><p data-evening-empty></p><ul class="evening-shelf" data-evening-shelf></ul>
       <p><a href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>

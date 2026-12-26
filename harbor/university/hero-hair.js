@@ -152,10 +152,10 @@ function grain() {
   const w=256,h=64,data=new Uint8Array(w*h*4);
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
     const a=tau*i/w,b=tau*j/h;
-    const value=.79+.055*Math.sin(7*a+.6*Math.cos(b))
-      +.16*Math.sin(17*a+Math.sin(a*5+b))
-      +.067*Math.cos(39*a+Math.sin(8*a-b))
-      +.09*Math.sin(73*a+1.5*Math.cos(2*a+b));
+    const value=.86+.085*Math.sin(7*a+.6*Math.cos(b))
+      +.105*Math.sin(17*a+Math.sin(a*5+b))
+      +.029*Math.cos(39*a+Math.sin(8*a-b))
+      +.016*Math.sin(73*a+1.5*Math.cos(2*a+b));
     const k=4*(i+w*j);
     data[k]=data[k+1]=data[k+2]=Math.min(255,Math.floor(value*255));
     data[k+3]=255;
@@ -209,10 +209,10 @@ function sculpt() {
         const lift=rise*taper*(top>0 ? 1-.91*Math.abs(u)**1.28:top*1.28)
           +twist*spread-spread*spread/.39;
         const pos=p.clone().addScaledVector(side,spread).addScaledVector(up,lift);
-        const shine=Math.exp(-(((t-peak+.054*u)/.091)**2));
+        const shine=Math.exp(-(((t-peak+.054*u)/.132)**2));
         const ridge=Math.max(0,top)**3*(1-.41*Math.sin(4*u+n));
         tone.copy(ink).lerp(velvet,.4+.2*fade).lerp(body,.63*ridge)
-          .lerp(glint,Math.min(.94,(.50+.30*Math.sin(n*5.2))*fade*shine*ridge));
+          .lerp(glint,Math.min(.94,(.68+.22*Math.sin(n*5.2))*fade*shine*ridge));
         const id=vertex(pos,tone,.117*n+u*width*.011,t);
         if(j) {
           const next=i===ribs-1?id+1-ribs:id+1;
@@ -335,6 +335,14 @@ let geometry,material;
 export function addHeroHair(parent) {
   geometry??=sculpt();
   material??=new THREE.MeshLambertMaterial({vertexColors:true,map:grain(),emissive:0x110f11});
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      #if NUM_DIR_LIGHTS > 0
+        float facing=abs(dot(normal,isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition)));
+        outgoingLight+=.19*directionalLights[0].color*max(0.,dot(normal,directionalLights[0].direction))*(1.-smoothstep(.05,.46,facing));
+      #endif
+      #include <opaque_fragment>`);
+  };
   const hair=new THREE.Mesh(geometry,material);
   hair.name='Hero · windswept ink hair';
   hair.castShadow=true;

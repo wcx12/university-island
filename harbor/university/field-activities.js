@@ -133,6 +133,9 @@ export function createFieldActivities(ctx) {
     else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y);
     message='';
     announce(action());
+    if(site.id==='home-evening-case' && (choiceId?.startsWith('pack-') || choiceId==='return-key')){
+      stage.dispatchEvent(new CustomEvent('islandfarewell',{bubbles:true}));
+    }
     if (ctx.evening?.get().active) {
       const {x,z}=traveler.root.position;
       ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y],homeFloor:getHomeStorey(ctx.scene)});
@@ -166,6 +169,7 @@ export function createFieldActivities(ctx) {
     const details=JSON.stringify([site.id,site.title,site.meta,site.fieldUI,primary,explanation,available.map(c=>[c.id,c.label,c.selected??c.pressed,c.disabled])]);
     if (details===signature) return;
     signature=details;
+    card.dataset.stopId=site.site||'';
     title.textContent=site.title||site.label;
     if (site.fieldUI) card.dataset.fieldUi=site.fieldUI; else delete card.dataset.fieldUi;
     meta.textContent=site.meta||''; meta.hidden=!site.meta;

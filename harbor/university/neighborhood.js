@@ -45,7 +45,7 @@ function planter(kit, parent, x, z, scale = 1) {
 function frontWindow(kit, parent, x, y, z, w, h, frame, glass) {
   const { box } = kit;
   box(parent, x, y, z, w, h, .15, frame);
-  box(parent, x, y, z+.09, w-.20, h-.20, .08, glass).material=coatedSurface(glass,'glass');
+  box(parent, x, y, z+.09, w-.20, h-.20, .08, glass).material=coatedSurface(glass,'window');
   box(parent, x, y, z+.15, .10, h-.15, .07, frame);
   box(parent, x, y-.04, z+.15, w-.15, .08, .07, frame);
   box(parent, x, y-h/2, z+.13, w+.2, .13, .28, frame);
@@ -79,7 +79,7 @@ function lampShade(kit,g,x,z,top,drop,radius) {
   const y=top-drop;
   kit.cyl(g,x,top-drop/2,z,.019,.019,drop,'#443b32',7);
   kit.cyl(g,x,y-.11,z,.065,radius,.24,'#4b554a',12);
-  kit.cyl(g,x,y-.24,z,radius*.90,radius*.93,.035,'#f4d296',12);
+  kit.cyl(g,x,y-.24,z,radius*.90,radius*.93,.035,'#f4d296',12).material=coatedSurface('#f4d296','bulb');
 }
 
 // Service elevations also face footpaths. A door, fan louvres and visible
@@ -151,7 +151,7 @@ function barbecue(kit) {
   box(g,.17,1.42,.48,1.34,2.41,.16,'#4e4240');
   box(g,.17,1.69,.58,1.04,1.61,.08,'#b68258');
   box(g,-.42,3.18,.57,7.36,.86,.28,coal);
-  sign(g,'火 炉 火',-.42,3.19,.724,4.80,.76,'#ffda91',coal);
+  sign(g,'火 炉 火',-.42,3.19,.724,4.80,.76,'#ffda91',coal).material.userData.litSign=true;
   const canopy=box(g,-.42,2.68,1.13,8.41,.15,1.36,oxblood);
   canopy.rotation.x=.14;
   for (let x=-4.24; x<=3.53; x+=.97) {
@@ -242,7 +242,7 @@ function fishHouse(kit) {
   }
   // The indigo noren hangs from the low rail below the stripes.
   box(g,-.92,3.13,.55,6.30,.57,.19,indigo);
-  sign(g,'麻 辣 渔 夫',-.92,3.13,.66,4.37,.50,foam,indigo);
+  sign(g,'麻 辣 渔 夫',-.92,3.13,.66,4.37,.50,foam,indigo).material.userData.litSign=true;
   for(const x of [-4.54,2.51]) cyl(g,x,1.49,1.56,.075,.075,2.49,timber,8);
   // The spice jars sit at the ordering window, separate from the table on the terrace.
   const counter = group(g,-1.85,.28,1.04);
@@ -279,7 +279,7 @@ function fishHouse(kit) {
 function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {
   const {box, cyl, beam}=kit;
   const person=group(parent,x,0,z,angle);
-  const pants='#43545a';
+  const pants='#37394b';
   for (const side of [-1,1]){
     box(person,side*.13,.56,.19,.16,.65,.18,pants);
     box(person,side*.13,.26,.27,.20,.13,.33,'#50443c');
@@ -289,15 +289,21 @@ function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {
   cyl(person,0,1.367,0,.224,.26,.064,'#eee1c4',12);
   box(person,0,1.032,.273,.024,.56,.026,'#e9c690');
   box(person,.135,1.205,.241,.105,.09,.032,'#f2e4c7');
-  leaf(kit,person,0,1.632,.045,.209,.247,.213,skin);
+  leaf(kit,person,0,1.632,.045,.186,.219,.19,skin);
   for(const side of [-1,1]) {
-    leaf(kit,person,side*.208,1.61,.032,.038,.056,.036,skin);
-    box(person,side*.077,1.625,.243,.032,.035,.022,'#392d29');
-    box(person,side*.077,1.674,.237,.061,.012,.018,hair);
-    leaf(kit,person,side*.173,1.715,.012,.055,.122,.123,hair);
+    leaf(kit,person,side*.182,1.61,.032,.038,.056,.036,skin);
+    box(person,side*.068,1.625,.224,.031,.023,.015,'#392d29');
+    box(person,side*.068,1.674,.219,.061,.012,.018,hair);
+    leaf(kit,person,side*.154,1.715,.012,.055,.122,.123,hair);
   }
-  box(person,0,1.541,.231,.057,.009,.022,'#975c48');
-  leaf(kit,person,-.012,1.79,.005,.224,.145,.235,hair);
+  box(person,0,1.548,.213,.057,.009,.022,'#975c48');
+  leaf(kit,person,-.012,1.79,.005,.205,.134,.217,hair);
+  for(let i=-2;i<=2;i++)leaf(kit,person,i*.059,1.752+.014*i,.193-.010*i*i,.058,.048,.034,hair);
+  for(const s of [-1,1]){
+    box(person,s*.107,1.591,.199,.032,.012,.012,'#cd886e');
+    box(person,s*.132,.326,.28,.20,.018,.29,'#eee1c4');
+    box(person,s*.135,1.102,.253,.106,.011,.015,'#dec394');
+  }
   beam(person,[-.18,1.22,0],[-.36,1.02,.32],.087,coat);
   beam(person,[.20,1.20,0],[.35,gesture?1.46:1.02,.36],.09,coat);
   leaf(kit,person,.35,gesture?1.49:1.02,.41,.104,.10,.095,skin);

@@ -1,3 +1,4 @@
+import {inkSurface} from './ink.js';
 import * as THREE from 'three';
 import { createHeroHand } from './hero-hand.js';
 import { createHeroWatch } from './hero-watch.js';
@@ -8,7 +9,7 @@ import { createHeroShoe } from './hero-shoes.js';
 const tau = 2 * Math.PI;
 const materials = new Map();
 const garments = new Map();
-const fabric = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .88});
+const fabric = inkSurface(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}),true);
 const armLengths = [.334,.293], legLengths = [.469,.465];
 export const heroLegReach = legLengths[0] + legLengths[1];
 export const HERO_HIP_SEAT_DEPTH = .073;

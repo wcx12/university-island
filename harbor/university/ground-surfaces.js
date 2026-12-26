@@ -52,7 +52,7 @@ export function createGroundSurfaces() {
         // Soft clusters of blades, with a brighter tip on their sunlit side.
         value+=(grain(u,(v+.009)%1)-grain(u,v))*16;
       } else if(name==='asphalt' || name==='gravel' || name==='cycle') {
-        if(grainValue>.963) value+=name==='gravel'?19:14;
+        if(grainValue>(name==='asphalt'?.992:.963)) value+=name==='gravel'?19:14;
         if(grainValue<.032) value-=11;
         if(name==='cycle') {
           // The white separator is part of the resin surface, so both
@@ -88,9 +88,9 @@ export function createGroundSurfaces() {
     material.name='Campus '+name;
     return material;
   }
-  const lawn=surface('lawn',[137,158,106],4.8,12,15,12);
+  const lawn=surface('lawn',[137,166,113],6.3,31,19,9);
   const sand=surface('sand',[218,196,157],3.5,8,8,11);
-  const asphalt=surface('asphalt',[111,116,114],4.1,8,8,17);
+  const asphalt=surface('asphalt',[129,132,134],6.8,10,5,6);
   asphalt.map.anisotropy=8;
   const gravel=surface('gravel',[198,161,117],3.4,12,15,18);
   const curb=surface('curb',[192,184,167],4.8,7,6,6);

@@ -40,7 +40,7 @@
 .university .scene-tools :is(.travel-selector,.camera-selector) button[aria-pressed="true"] { background:#315846; color:#fff9e8; }
 .university .scene-tools :is(.travel-selector,.camera-selector) button:hover:not([aria-pressed="true"]) { background:#e5eada; }
 .university :is(.travel-selector,.camera-selector) button:focus-visible { outline:2px solid #d98643; outline-offset:-3px; }
-.university #render-quality {
+.university :is(#render-quality,#campus-time) {
   align-self:stretch; min-height:38px; padding:0 5px; pointer-events:auto;
   border:1px solid #788e7c; border-radius:5px; color:#304b40; background:#faf8ed;
   font:600 12px/1.2 var(--sans); cursor:pointer;
@@ -85,7 +85,7 @@
     transform: translateY(2px) rotate(225deg);
   }
   .university .scene-tools.tools-open .tools-toggle::after { transform: translateY(-2px) rotate(45deg) }
-  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,#render-quality,#audio,#reset) { display: none }
+  .university .stage .scene-tools:not(.tools-open) > :is(.travel-selector,.camera-selector,:is(#render-quality,#campus-time),#audio,#reset) { display: none }
   .university .stage .scene-tools.tools-open {
     display: grid; z-index: 5; grid-template-columns: minmax(0,1fr) auto auto;
     width: min(224px,100%); gap: 5px; align-items: stretch;
@@ -104,7 +104,7 @@
   }
   .university .stage .travel-selector svg { width:15px; height:15px }
   .camera-selector svg { display:none }
-  .university .stage .scene-tools.tools-open #render-quality { width:100%; min-width:0; padding-inline:3px; font-size:11px }
+  .university .stage .scene-tools.tools-open :is(#render-quality,#campus-time) { width:100%; min-width:0; padding-inline:3px; font-size:11px }
 }
 @media (any-pointer:coarse), (max-width:700px) {
   .university .stage:not(.driving,.static-mode,.touch-panning) .scene { touch-action: pan-y pinch-zoom }
@@ -141,7 +141,7 @@
   .university .stage.driving .uni-driving-rail { width: min(200px,36vw) }
   .university .stage.driving .uni-driving-rail .scene-tools { gap:3px }
   .university .stage .scene-tools.tools-open :is(.travel-selector,.camera-selector) button { min-height:31px }
-  .university .stage .scene-tools.tools-open :is(#audio,#reset,#render-quality,.tools-toggle) { height:34px; min-height:34px }
+  .university .stage .scene-tools.tools-open :is(#audio,#reset,:is(#render-quality,#campus-time),.tools-toggle) { height:34px; min-height:34px }
 }
 /* The two neighbouring stops should remain distinguishable in the overview. */
 @media (min-width:701px) {

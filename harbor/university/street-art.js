@@ -73,6 +73,9 @@ export function streetFinishes() {
     for(let i=0;i<uv.count;i++) uv.setY(i,(low+uv.getY(i)*(high-low))/128);
     return geometry;
   }
+  const lit=glazingMaterial.clone();
+  lit.emissive.setHex(0xffaf62);lit.emissiveIntensity=0;lit.userData.lamplight=.53;
+  let windowIndex=0;
   const pane=panel(1,109), louvres=panel(112.5,127.5);
   return {
     bricks(group,x,y,z,w,h,d) {
@@ -86,7 +89,7 @@ export function streetFinishes() {
       return mesh(group,geo,masonry,x,y,z);
     },
     window(group,x,y,z,w,h,rotation=0) {
-      const part=mesh(group,pane,glazingMaterial,x,y,z);
+      const part=mesh(group,pane,(++windowIndex%5<2)?lit:glazingMaterial,x,y,z);
       part.rotation.y=rotation; part.scale.set(w,h,1); part.castShadow=false;
     },
     vent(group,y,z) {

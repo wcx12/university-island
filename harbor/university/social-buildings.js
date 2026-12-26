@@ -28,7 +28,7 @@ function windowBank({box},g,x,y,z,w,h,n,clear=false) {
     for (let i=0;i<n;i++) {
       const color=['#658786','#53777b','#608884','#73928d'][i%4];
       const left=-w/2+(i+.5)*step;
-      box(elev,left,0,0,step,h,.042,color).material=coatedSurface(color,'glass');
+      box(elev,left,0,0,step,h,.042,color).material=coatedSurface(color,i%3===1?'window':'glass');
     }
   }
   for(let j=0;j<=n;j++) box(elev,-w/2+j*step,0,.038,.060,h,.078,pine);

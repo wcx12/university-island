@@ -24,6 +24,11 @@ export async function checkEvening(page,campus) {
   await page.locator('dialog [data-save-warning] button').click();
   assert.equal((await read()).draftPath,'ABCD');
   await action('go-home','unlock','lamp','sit','keep-annotated','go-graduation','pack-annotated');
+  const album=page.locator('.farewell-strip:visible');
+  await album.waitFor();
+  assert.equal(await album.locator('figure').count(),3);
+  assert.equal(await album.locator('figcaption').nth(1).textContent(),'A → B → C → D');
+  await album.locator('img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
   await page.reload();
   const state=await read();
   assert.equal(state.deskPath,'ABCD');

@@ -95,7 +95,7 @@ export function createHillsideEveningLight(home,...roots) {
         '#include <lights_fragment_end>',`#include <lights_fragment_end>
         if(houseEveningStrength>0. || houseFireOn>0.) {
           vec3 lighting=texture(houseLightField,(houseLightPosition-houseLightOrigin)*houseLightScale).rgb;
-          vec3 glow=(lighting.r*vec3(1.,.52,.25)+lighting.g*houseDiningOn*vec3(1.,.65,.36))*houseEveningStrength;
+          vec3 glow=(lighting.r*vec3(1.,.58,.31)+lighting.g*houseDiningOn*vec3(1.,.65,.36))*houseEveningStrength;
           glow+=lighting.b*houseFireOn*vec3(.53,.16,.034);
           if(inPrimarySuite) glow*=1.-houseBedsideOff;
           reflectedLight.indirectDiffuse+=glow*material.diffuseColor;
@@ -128,7 +128,7 @@ export function createHillsideEveningLight(home,...roots) {
   });
   return {
     update(mode,pendants,hearth,aperture=1) {
-      strength.value=mode==='blue'?1.14:mode==='sunset'?.57:mode==='night'?.31:0;
+      strength.value=mode==='blue'?1.14:mode==='sunset'?.57:mode==='night'?.68:mode==='dawn'?.16:0;
       bedsideOff.value=mode==='night' || mode==='dawn'?1:0;
       sunThroughGlass.value=mode==='dawn'?1:0;
       curtainOpening.value=aperture;

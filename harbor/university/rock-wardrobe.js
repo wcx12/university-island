@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHeroHead,poseHeroHead } from './hero-head.js';
+import { createHeroHead,poseHeroHead,setHeroSmile } from './hero-head.js';
 import { createHeroHand,createPhoneHand } from './hero-hand.js';
 
 const cherry='#812f47', plum='#4d2437', ink='#262634', denim='#353647';
@@ -324,7 +324,7 @@ export function dressRockVisitor(kit,body,head,wrist,foot,steps,phone) {
     tapping.position.set(.077,-.135,.146);tapping.rotation.set(-1.02,-.08,.23);
     phone.add(phoneHand);wrist.add(tapping);borrowed.push(phoneHand,tapping);
   }
-  return {attachSkin,blink(v,gaze){poseHeroHead(face,v,0,-gaze*.04);},
+  return {attachSkin,blink(v,gaze){poseHeroHead(face,v,0,-gaze*.04);setHeroSmile(face,Math.max(0,gaze*3.7));},
     count(beat,strength){for(let i=0;i<2;i++) tapping.morphTargetInfluences[i]=i===(beat%2)?strength:0;},
     detach(){for(const piece of borrowed)piece.removeFromParent();for(const resource of owned)resource.dispose();}};
 }

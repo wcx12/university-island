@@ -72,6 +72,13 @@ try {
     }
     await openQualityMenu();
     assert.equal(await quality.inputValue(), 'auto');
+    const clock=page.locator('#campus-time');
+    assert.equal(await clock.inputValue(),'auto');
+    assert.equal(await clock.getAttribute('data-period'),await clock.getAttribute('data-clock'));
+    for(const mode of ['dawn','day','sunset','blue','night']){
+      await clock.selectOption(mode);
+      assert.equal(await clock.getAttribute('data-period'),mode);
+    }
     await quality.selectOption('high');
     await page.waitForFunction(() => {
       const canvas = document.querySelector('#scene canvas');
@@ -80,6 +87,10 @@ try {
     await page.reload();
     await openQualityMenu();
     assert.equal(await quality.inputValue(), 'high');
+    assert.equal(await clock.inputValue(),'night');
+    assert.equal(await clock.getAttribute('data-period'),'night');
+    await clock.selectOption('auto');
+    assert.equal(await clock.getAttribute('data-period'),await clock.getAttribute('data-clock'));
     await quality.selectOption('low');
     await page.waitForFunction(() => {
       const canvas=document.querySelector('#scene canvas');

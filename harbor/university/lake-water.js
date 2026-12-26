@@ -80,15 +80,22 @@ export function addLakeWater(kit,{shoreline,island}) {
   const bounds={x:Math.min(...xs),z:Math.min(...zs),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...zs)-Math.min(...zs)};
   const time={value:0};
   const detail=lakebedTile();
+  const lanterns=kit.root.parent.userData.lakeLights={value:0};
+  const sky=kit.root.parent.userData.lakeSky=new THREE.Color(0xc2f3ff);
+  const sun=kit.root.parent.userData.lakeSun=new THREE.Color(0xfff8db);
   const material=new THREE.MeshStandardMaterial({map:waterColour(shoreline,island,bounds),roughness:.39});
   material.onBeforeCompile=shader=>{
     shader.uniforms.lakeTime=time;
+    shader.uniforms.lakeLights=lanterns;
+    shader.uniforms.lakeSky={value:sky};
+    shader.uniforms.lakeSun={value:sun};
     shader.uniforms.lakeDetail={value:detail};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 lakeXZ;')
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nlakeXZ=(modelMatrix*vec4(transformed,1.)).xz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
-      uniform float lakeTime;
+      uniform float lakeTime,lakeLights;
       uniform sampler2D lakeDetail;
+      uniform vec3 lakeSun,lakeSky;
       varying vec2 lakeXZ;
       // A softened footprint at eye-ray height gives the two roofs and the
       // reed-dark willows a reflection without rendering the scene twice.
@@ -116,6 +123,9 @@ export function addLakeWater(kit,{shoreline,island}) {
         float visibility=shoal*(.32+.68*max(eye.y,0.));
         diffuseColor.rgb*=1.+gravel*.87*visibility;
         diffuseColor.rgb+=vec3(.12,.16,.10)*bedLight*visibility;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.68,.51),.23*shoal);
+        float lace=1.-smoothstep(.02,.095,abs(bankDistance-.32-.067*swell));
+        diffuseColor.rgb+=.09*lakeSky*lace*fade;
         vec2 roofSample=p-2.9*slope+broken;
         float roof=footprint(roofSample,vec2(41.8,-72.2),vec2(1.65))
                   +footprint(p-1.93*slope+broken,vec2(39.1,-80.6),vec2(1.49,.99));
@@ -124,15 +134,25 @@ export function addLakeWater(kit,{shoreline,island}) {
         vec2 crowns=p-3.9*slope+broken*2.;
         float canopy=1.-smoothstep(.82,1.36,min(min(length(crowns-vec2(23.3,-68.0)),length(crowns-vec2(48.5,-67.8))),min(length(crowns-vec2(55.5,-84.8)),length(crowns-vec2(32.8,-89.1)))));
         float sheen=pow(1.-clamp(eye.y,0.,1.),2.);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.64,.70),.07+.31*sheen);
+        diffuseColor.rgb=mix(diffuseColor.rgb,lakeSky*vec3(.68,.8,.86),.11+.42*sheen);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.22,.19),clamp(roof*.31+dock*.20+canopy*.34,0.,.52));
         float breeze=smoothstep(.09,.90,sin(p.x*1.27+p.y*.29+sin(p.y*.64))*.55+crossWave*.32+cos(p.x*.37-p.y*.57)*.26);
         float glint=smoothstep(.79,1.,swell)*breeze*fade;
         float crossing=sin(p.x*5.4+p.y*3.3+lakeTime*.67+swell*.7);
         float caustic=pow(max(0.,1.-abs(crossing+crossWave)*.92),8.)*fade;
         float shelf=clamp((diffuseColor.g-diffuseColor.b)*8.,0.,1.)*(1.-.75*shoal);
-        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+vec3(.085,.11,.097)*glint+vec3(.004,.007,.006)*swell*fade;
+        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+lakeSun*.23*glint+vec3(.004,.007,.006)*swell*fade;
       `)
+      .replace('#include <opaque_fragment>',`
+        // Reflect the four pavilion lights and the near bridge rail at the
+        // water plane. Short broken strokes follow the same waves as the sky.
+        vec2 lamp=abs(p-2.24*slope-vec2(41.8,-72.2)+broken*1.6)-1.27;
+        vec2 bridge=p-vec2(33.9,-70.)+broken*1.2;
+        float post=clamp(floor(bridge.x/2.75+.5),-2.,2.);
+        bridge-=vec2(post*2.75,0.)+slope*(2.96-.485*post*post);
+        float streak=exp(-5.*length(lamp*vec2(1.05,.45)))+exp(-6.*length(bridge*vec2(1.25,.58)));
+        outgoingLight+=vec3(1.,.52,.21)*lakeLights*streak*(.27+.65*glint+.19*fade*swell);
+        #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         // Shade the crests with the same daylight that falls on the bridge.
         // Fade sub-pixel crests in the overhead map to avoid specular crawl.

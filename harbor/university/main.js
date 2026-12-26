@@ -26,6 +26,7 @@ import { createCampusSound } from './campus-sound.js';
 import { createFollowCamera } from './follow-camera.js';
 import { createFirstPersonLook } from './first-person-look.js';
 import { createObserverSky } from './observer-sky.js';
+import {bindCampusTime} from './campus-time.js';
 import { createCampusDaylight } from './daylight.js';
 import { createCampusRenderScale } from './render-scale.js';
 import { campusTour, wolfAppearance } from './tour.js';
@@ -57,7 +58,7 @@ function buildWorld(scene) {
 export function start(canvas) {
   startAtlas({
     ...campusTour(() => companion), THREE, canvas, createExplorer, buildWorld, geography,
-    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, createCampusDaylight, createCampusRenderScale, renderCampusFrame,
+    createDriveActivities, createFieldActivities, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createFirstPersonCamera, createFirstPersonLook, createSecondPersonCamera, bindCampusTime, createCampusDaylight, createCampusRenderScale, renderCampusFrame,
     createTraveler: (scene, obstacles, onLand, start) => createCampusTraveler(scene, obstacles, onLand, start, ground.heightAt),
     landing: { x: -100, z: 47, portrait: 43, width: 63, height: 29 },
   });

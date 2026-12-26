@@ -1,3 +1,4 @@
+import {bindPhoneLight,reflectedScreen} from './ink.js';
 import * as THREE from 'three';
 
 // The portrait uses the same local coordinates as the sculpt. There is no
@@ -20,7 +21,7 @@ export function complexion(y,z,front) {
   const eye=.208+.080*(a-.073);
   const orbit=dab(eye+.004,.074,.026,.061);
   c.lerp(pigment(0x965439),.84*orbit);
-  c.lerp(pigment(0xe98068),.23*dab(.165,.111,.026,.052));
+  c.lerp(pigment(0xe98068),.34*dab(.158,.109,.031,.055));
   c.lerp(pigment(0xffd9b8),.26*dab(.177,.092,.009,.037));
   c.lerp(pigment(0xb26956),.32*dab(.187,.024,.043,.013));
   c.lerp(pigment(0xffdebb),.42*dab(.177,0,.036,.009));
@@ -37,8 +38,9 @@ export function complexion(y,z,front) {
 // Compress the indirect daylight on curved features into broad planes of
 // warm shadow, but preserve the scene's directional light and night colour.
 export function portraitSurface() {
-  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0});
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0});
   material.onBeforeCompile=shader=>{
+    bindPhoneLight(shader);
     // The drawing's hatching and cast planes live in bind space. They move
     // with the face even when only a blink or a half smile is animated.
     const varying='varying vec3 vSculpt;';
@@ -47,10 +49,11 @@ export function portraitSurface() {
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+varying)
       .replace('#include <opaque_fragment>',`
       float brightness=dot(totalDiffuse,vec3(1.0))/max(.001,dot(diffuseColor.rgb,vec3(1.0)));
-      float key=.64*smoothstep(.42,.62,brightness)+.36*smoothstep(.23,.89,brightness);
-      vec3 paint=diffuseColor.rgb*mix(vec3(.72,.59,.52),vec3(1.02,1.,1.),key);
+      float key=.64*smoothstep(.36,.69,brightness)+.36*smoothstep(.23,.89,brightness);
+      vec3 paint=diffuseColor.rgb*mix(vec3(.71,.57,.58),vec3(1.02,1.,1.),key);
       vec3 soft=totalDiffuse*.9+.10*diffuseColor.rgb;
-      outgoingLight=mix(soft,paint,.84*smoothstep(.008,.24,brightness)) + .09*totalSpecular;
+      outgoingLight=mix(soft,paint,.84*smoothstep(.008,.24,brightness)) + .034*totalSpecular;
+      ${reflectedScreen}
       float y=vSculpt.y, z=vSculpt.z, a=abs(z);
       float skin=smoothstep(.06,.11,vSculpt.x)*smoothstep(.16,.51,diffuseColor.r);
       // Taper the cast shadow from the brow down to the wing of the
@@ -67,7 +70,7 @@ export function portraitSurface() {
       outgoingLight*=mix(vec3(1.),vec3(.56,.42,.37),shade);
       // A fixed, faint tooth like coloured pencil on textured stock.
       float grain=fract(52.982*fract(dot(floor(vSculpt*1560.),vec3(.06711,.00584,.0455))))-.5;
-      outgoingLight*=1.+.080*grain*(1.-smoothstep(.0007,.0025,length(fwidth(vSculpt))));
+      outgoingLight*=1.+.048*grain*(1.-smoothstep(.0007,.0025,length(fwidth(vSculpt))));
       // A narrow contour on the turning edge of the jaw. Using the facing
       // angle instead of an expanded hull keeps the neck joint continuous.
       float facing=abs(dot(normal,isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)));

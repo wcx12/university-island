@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHeroHead, getHeroEyePosition, heroLook, poseHeroHead } from './hero-head.js';
+import { createHeroHead, getHeroEyePosition, heroLook, poseHeroHead, setHeroSmile } from './hero-head.js';
 import { createHeroTorso, updateHeroSatchel } from './hero-torso.js';
 import { gestureArms, gestureBody } from './hero-gestures.js';
 import { createHeroArm, createHeroLeg, createHeroHips, heroLegReach, HERO_HIP_SEAT_DEPTH } from './hero-limbs.js';
@@ -267,7 +267,8 @@ export function createHeroRig(mode = 'walk') {
     if(listening) {
       chest.position.set(.018,.002*breath,.013);
       chest.rotation.set(.045,.052,-.135+.006*breath);
-      head.rotation.set(-.026,.23,-.021);
+      head.rotation.set(-.026,.27+.045*glance,-.021);
+      setHeroSmile(head,.32+.12*glance);
     }
     poseHeroHead(head,blink(elapsed,quiet),quiet?0:elapsed);
     for (let i=0;i<2;i++) {

@@ -1,3 +1,4 @@
+import {screenSpill} from './ink.js';
 import { Vector3 } from 'three';
 import { createPocketAmp, eighth, soloSeconds, clipSeconds, bandSteps, accented } from './rock-music.js';
 import { createRockPhone } from './rock-phone.js';
@@ -29,6 +30,7 @@ export function createRockVisitor({scene,stage,getCamera,world,traveler,lang}) {
   };
   function setPhase(value) {
     if (phase==='watch' && value!=='watch') concert.hide();
+    screenSpill.strength.value=0;
     phase=value; beat=-1; detail=''; paint();
   }
   function leave() {
@@ -98,6 +100,9 @@ export function createRockVisitor({scene,stage,getCamera,world,traveler,lang}) {
     let nod=0, glance=false,fingerClock=elapsed*1.4;
     if (phase==='listen' || phase==='watch') {
       const seconds=amp.seconds ?? (performance.now()-began)/1000;
+      art.screen.getWorldPosition(screenSpill.position.value);
+      const pulse=player.reduced?1:.84+.16*Math.cos(seconds*4);
+      screenSpill.strength.value=pulse*Math.min(1,seconds*3,Math.max(0,((phase==='watch'?clipSeconds:soloSeconds)-seconds)*3));
       fingerClock=seconds/eighth;
       const watching=phase==='watch';
       const next=Math.min(watching?bandSteps-1:7,Math.floor(seconds/eighth));
@@ -122,5 +127,6 @@ export function createRockVisitor({scene,stage,getCamera,world,traveler,lang}) {
     art.pose(player.reduced?0:nod,phase!=='idle' && phase!=='listen',Boolean(detail),glance||phase==='rewind'||phase==='after',
       elapsed,player.reduced,Math.floor(fingerClock),lift,dt);
   },dispose(){leave(); document.removeEventListener('visibilitychange',onVisibility);
+    screenSpill.strength.value=0;
     concert.illustration.onload=null; concert.dispose(); amp.dispose(); art.dispose();}};
 }

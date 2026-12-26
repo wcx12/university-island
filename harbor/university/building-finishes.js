@@ -4,8 +4,13 @@ const coatings=new Map();
 export function coatedSurface(color,finish) {
   const key=finish+color;
   if(!coatings.has(key)) {
-    const glazing=finish==='glass';
-    coatings.set(key,new MeshStandardMaterial({color,roughness:glazing?.18:.36,metalness:glazing?.32:.68}));
+    const glazing=finish==='glass'||finish==='window';
+    const surface=new MeshStandardMaterial({color,roughness:glazing?.18:.36,metalness:glazing?.32:.68});
+    if(finish==='window'||finish==='bulb'){
+      surface.emissive.setHex(0xffb96a);surface.emissiveIntensity=0;
+      surface.userData.lamplight=finish==='window'?.5:1.45;
+    }
+    coatings.set(key,surface);
   }
   return coatings.get(key);
 }

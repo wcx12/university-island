@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {coatedSurface} from './building-finishes.js';
 
 export function addLakeBridge({ group, box, groundBox, beam, cylinder, obstacles }) {
   const bridge = group();
@@ -60,6 +61,8 @@ export function addLakeBridge({ group, box, groundBox, beam, cylinder, obstacles
       box(bridge, x, y + .49, z, .21, .97, .21, '#e6e1cc');
       box(bridge, x, y + .97, z, .27, .095, .27, '#f8eed4');
       cylinder(bridge, x, y + 1.06, z, .048, .105, .13, '#e3dbc7', 8);
+      // Small shielded lights on the inside of the parapet.
+      if(i%2===0) box(bridge,x,y+.88,z+side*.11,.16,.072,.028,'#f2d9a8').material=coatedSurface('#f2d9a8','bulb');
       if (i === 8) continue;
       const next = x + 2 * span / 8;
       for (const [h, r] of [[.78, .076], [.33, .053]]) {
@@ -72,6 +75,11 @@ export function addLakeBridge({ group, box, groundBox, beam, cylinder, obstacles
   const pavilion = group();
   pavilion.position.set(41.8, 0, -72.2);
   const timber = '#975943', roof = '#506c68';
+  for(const x of [-1.27,1.27]) for(const z of [-1.27,1.27]){
+    cylinder(pavilion,x,2.59,z,.019,.019,.33,timber,6);
+    cylinder(pavilion,x,2.31,z,.124,.111,.29,'#efd5ab',10).material=coatedSurface('#efd5ab','bulb');
+    for(const y of [2.16,2.46])cylinder(pavilion,x,y,z,.136,.136,.032,timber,10);
+  }
   for (const [y, w, h, color] of [[.12, 3.14, .24, '#c5c1a8'], [.30, 2.97, .12, '#e2d9bd']]) {
     groundBox(pavilion, 0, y, 0, w, h, w, color);
   }

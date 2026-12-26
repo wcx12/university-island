@@ -27,10 +27,10 @@ function treeAtlas() {
     g.save();g.beginPath();g.rect(ox,oy,tile,tile);g.clip();
     for(let j=0;j<340;j++) {
       const x=rnd()*tile, y=rnd()*tile, dark=rnd()<.39;
-      const width=tileNo===3?1+rnd()*2:2+rnd()*4.5;
+      const width=tileNo===3?1+rnd()*2:3+rnd()*6.5;
       const length=tileNo===3?7+rnd()*22:tileNo===2?5+rnd()*9:3+rnd()*5;
       const dx=tileNo===0?width*.75:tileNo===1?-width*.5:width*.36;
-      g.fillStyle=dark?'rgba(112,112,112,.18)':'rgba(255,255,255,.58)';
+      g.fillStyle=dark?'rgba(102,102,102,.26)':'rgba(255,255,255,.58)';
       const across=x+width*2>tile?[x,x-tile]:[x];
       const down=y+length>tile?[y,y-tile]:[y];
       for (const u of across) for(const v of down) {
@@ -92,11 +92,11 @@ function makeTree(kind,seed,distant) {
     for(let k=0;k<levels.length;k++) for(let j=0;j<=sides;j++) {
       const i=Math.floor((j%sides)*variationCount/sides), [r,t]=levels[k], a=phase+TAU*(j%sides)/sides+.09*k;
       const fringe=shape==='needles'&&k===1 ? -.21*(i%2) : shape==='willow'&&k<=1 ? -.22*lobes[i] : 0;
-      const f=t+fringe+(k&&k<levels.length-1 ? (lobes[i]-.5)*.095 : 0);
-      const radius=r*radii[i];
+      const f=t+fringe+(k&&k<levels.length-1 ? (lobes[i]-.5)*.16 : 0);
+      const radius=r*radii[i]*(1+.054*Math.cos(i*4.3+k*2.1));
       const light=Math.min(1,Math.max(0,t*.95+.16*(lobes[i]-.3)));
       color.copy(low).lerp(mid,Math.min(1,.07+light*1.7)).lerp(tip,Math.max(0,(light-.5)*1.13));
-      color.multiplyScalar(shade);
+      color.multiplyScalar(shade*(t<.33?.81:t>.78?1.12:1));
       vertex(x+Math.cos(a)*rx*radius,y+h*f,z+Math.sin(a)*rz*radius,color,j/sides,1-t,tile);
     }
     connect(start,sides,levels.length);
@@ -205,6 +205,14 @@ export function createCampusTrees(scene) {
     geometry.computeBoundingSphere();
     return geometry;
   }
+  const breeze={value:0};
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.breeze=breeze;
+    shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float sway=sin(breeze*1.34+position.z*.63+position.x*.32);
+      transformed.x+=smoothstep(1.6,5.,position.y)*.046*sway;`);
+  };
   function finish() {
     for(const trees of cells.values()) {
       const close=geometryFor(trees,0), far=geometryFor(trees,1);
@@ -227,5 +235,5 @@ export function createCampusTrees(scene) {
     for(const levels of samples.values()) for(const g of levels) g.dispose();
     samples.clear(); cells.clear();
   }
-  return {add,finish};
+  return {add,finish,wind:t=>{breeze.value=t;}};
 }

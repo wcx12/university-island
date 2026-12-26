@@ -1,3 +1,4 @@
+import {farewellStrip} from './farewell.js';
 import {nextVertices,graphPrompt} from './graph-walk.js';
 import {eveningItems} from './evening-markup.mjs';
 import {comparison} from './memory-book-data.js';
@@ -233,7 +234,9 @@ export function createTextWalk({host,lang,evening,onChange}) {
         });
         break;
       case 'graduation':
-        say(state.keyReturned?t('The key was returned.','钥匙已交还。'):state.packed?t('Only one item. Replace it? You packed the '+t(...objects[state.packed])+'.','只能带一件，重新选择会替换。箱里放着'+t(...objects[state.packed])+'。'):t('The suitcase is open. Pick something from this room for your next trip.','行李箱开着。只能带一件，选好后可以更换。'));
+        if(state.packed||state.keyReturned) fragment.append(farewellStrip(state,lang));
+        say(state.packed||state.keyReturned?t('Choose again to change your decision.','还想改主意的话，可以重新选一次。'):
+          t('The suitcase holds one keepsake. You can change it later.','行李箱开着。只能带一件，选好后可以更换。'));
         for(const item of packingMementos(state)) button('pack-'+item,t(...objects[item]),()=>evening.set({packed:item,keyReturned:false}),state.packed===item);
         if(packingMementos(state).length===1) button('return-key',t('Return the key','把钥匙还回去'),()=>evening.set({packed:'',keyReturned:true}));
         break;

@@ -1,3 +1,4 @@
+import {inkSurface} from './ink.js';
 import * as THREE from 'three';
 import {roadDistance} from './geography.js';
 
@@ -32,7 +33,8 @@ function student(index) {
       for (let j=0;j<n;j++) {
         const a=j*tau/n, u=first+i*n+j, v=first+i*n+(j+1)%n;
         pos.push(x+rx*round(Math.cos(a)),y,z+rz*round(Math.sin(a)));
-        colors.push(tint.r,tint.g,tint.b);
+        const cheek=bone===head && color===skin && i===3 && Math.cos(a)>.5 && Math.abs(Math.sin(a))>.32;
+        colors.push(tint.r,tint.g*(cheek?.78:1),tint.b*(cheek?.87:1));
         skinIndices.push(jointIndex,0,0,0);weights.push(1,0,0,0);
         if (i) indices.push(u-n,u,v-n,v-n,u,v);
       }
@@ -149,7 +151,7 @@ function student(index) {
   geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
   geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
   geometry.setIndex(indices);geometry.computeVertexNormals();
-  const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,alphaHash:true}));
+  const mesh=new THREE.SkinnedMesh(geometry,inkSurface(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,alphaHash:true}),true));
   mesh.name='Passing student '+(index+1);
   mesh.add(hips);
   mesh.bind(new THREE.Skeleton(bones,bones.map(()=>new THREE.Matrix4())),new THREE.Matrix4());

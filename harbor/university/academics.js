@@ -145,7 +145,7 @@ function addLibrary(kit) {
   box(g,entry,5.16,.49,3.16,.114,.25,cream);
   for (const dx of [-.82,0,.82]) {
     box(g,entry+dx,6.22,.479,.65,1.66,.11,ink);
-    box(g,entry+dx,6.22,.56,.51,1.51,.057,glass).material=coatedSurface(glass,'glass');
+    box(g,entry+dx,6.22,.56,.51,1.51,.057,glass).material=coatedSurface(glass,'window');
     box(g,entry+dx,6.55,.60,.51,.065,.07,cream);
   }
   const cupola=new THREE.Group();
@@ -232,7 +232,7 @@ function classrooms(kit,hall) {
       }
       box(hall,x,y-.76,-.19,1.60,.10,.44,'#d9c099');
       const transom=i%2?'#8ea9a2':'#839e9a';
-      box(hall,x,y+.51,-.44,1.36,.39,.044,transom).material=coatedSurface(transom,'glass');
+      box(hall,x,y+.51,-.44,1.36,.39,.044,transom).material=coatedSurface(transom,x<0?'window':'glass');
       box(hall,x,y+.29,-.41,1.38,.055,.07,'#726f5e');
       box(hall,x,y,-.41,.051,h,.07,'#6c6e60');
       if((i+floor)%3===1) box(hall,x,y+.36,-.56,1.35,.56,.045,'#dcbf8b');
@@ -300,6 +300,7 @@ function addTeaching(kit) {
   hall.add(clockMount);
   addClockLantern(kit,clockMount);
   teachingPortico(kit,hall);
+  box(hall,0,3.10,1.42,1.34,.045,.22,cream).material=coatedSurface(cream,'bulb');
   for (const x of [-1.42,1.42]) box(hall,x,1.78,1.46,.20,2.77,.21,cream);
   box(hall,0,3.21,1.08,3.44,.19,1.57,slate);
   for (const [y,z,w] of [[.42,1.56,2.87],[.29,1.95,3.13],[.18,2.32,3.37]]) {

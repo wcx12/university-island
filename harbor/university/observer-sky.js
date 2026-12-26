@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {sunOffset,eveningSunOffset,nightMoonOffset,dawnSunOffset,hillsideLightMode} from './daylight.js';
+import {sunOffset,blueHourOffset,eveningSunOffset,nightMoonOffset,dawnSunOffset,hillsideLightMode} from './daylight.js';
 
 import {cloudBank,distantRidges} from './sky-landscape.js';
 
@@ -89,7 +89,7 @@ function paintSky(canvas,mode) {
   ctx.fillStyle=gradient; ctx.fillRect(0,0,w,h);
   // SphereGeometry progresses from -X toward +Z. Place the glow in the
   // same direction as the shadow-casting sun, even when the camera turns.
-  const direction=evening || blueHour ? eveningSunOffset : sunOffset;
+  const direction=blueHour ? blueHourOffset : evening ? eveningSunOffset : sunOffset;
   const azimuth=Math.atan2(direction.z,-direction.x);
   const elevation=Math.atan2(direction.y,Math.hypot(direction.x,direction.z));
   const sunX=w*azimuth/(Math.PI*2), sunY=blueHour?h*.52:h*(.5-elevation/Math.PI);
@@ -120,22 +120,23 @@ function paintSky(canvas,mode) {
 
 export function createObserverSky(scene) {
   let dome, paintedMode;
-  const haze=new THREE.Fog(0xe2e7dc,51,174);
-  const eveningHaze=new THREE.Fog(0xefcfb2,43,165);
-  const blueHaze=new THREE.Fog(0x9992a3,43,165);
-  const nightHaze=new THREE.Fog(0x34435a,34,147),dawnHaze=new THREE.Fog(0xdbcec5,36,156);
+  const haze=new THREE.Fog(0xd5e9e6,32,142);
+  const eveningHaze=new THREE.Fog(0xefcfb2,29,138);
+  const blueHaze=new THREE.Fog(0xb092b1,29,138);
+  const nightHaze=new THREE.Fog(0x34435a,26,134),dawnHaze=new THREE.Fog(0xdbcec5,36,156);
   // The orthographic atlas sits 235 metres above its focus. Fade the far shore
   // gently while retaining the bedroom and nearby paths in the overview.
   const nightAtlas=new THREE.Fog(0x34435a,255,450),dawnAtlas=new THREE.Fog(0xdbcec5,258,470);
   const atlasBackground=scene.background;
   const atlasFog=scene.fog;
+  const horizon={day:new THREE.Fog(0xd8ede3,262,491),sunset:new THREE.Fog(0xffcfad,258,468),blue:new THREE.Fog(0xa892ad,255,447)};
   return (eye,evening=false)=>{
     const mode=hillsideLightMode(scene,evening);
     const bedroomHaze=mode==='night'?nightHaze:mode==='dawn'?dawnHaze:null;
     scene.background=bedroomHaze?.color ?? (mode==='blue'?blueHaze.color:atlasBackground);
     if (!eye) {
       if (dome) dome.visible=false;
-      scene.fog=mode==='night'?nightAtlas:mode==='dawn'?dawnAtlas:atlasFog;
+      scene.fog=mode==='night'?nightAtlas:mode==='dawn'?dawnAtlas:horizon[mode]??atlasFog;
       return;
     }
     if (!dome) {

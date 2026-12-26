@@ -36,6 +36,12 @@ export function campusGlazing() {
         ctx.fillStyle=j%2?'#bbac93':'#d4c7ad';ctx.fillRect(2+10*j,8,11,245);
       }
     }
+    if(i===1||i===3||i===6){
+      ctx.fillStyle='#f6e5be';ctx.fillRect(149,108,63,85);
+      ctx.fillStyle=i===3?'#326359':'#a44b3c';ctx.fillRect(155,114,51,43);
+      ctx.fillStyle='#ffc365';ctx.beginPath();ctx.arc(181,132,10,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#795643';for(let line=0;line<3;line++)ctx.fillRect(156,164+line*7,42-line*6,3);
+    }
     ctx.fillStyle='rgba(189,228,229,.13)';
     ctx.beginPath();ctx.moveTo(144,0);ctx.lineTo(224,0);ctx.lineTo(55,256);ctx.lineTo(-25,256);ctx.fill();
     ctx.restore();
@@ -43,6 +49,8 @@ export function campusGlazing() {
   const map=new THREE.CanvasTexture(sheet);
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const glass=new THREE.MeshStandardMaterial({map,color:'#d6e1db',metalness:.14,roughness:.25,emissive:'#17221d'});
+  const lit=glass.clone();
+  lit.emissive.setHex(0xffb45d);lit.emissiveIntensity=0;lit.userData.lamplight=.67;
   const panels=Array.from({length:8},(_,i)=>{
     const geometry=new THREE.PlaneGeometry();
     const uv=geometry.attributes.uv;
@@ -50,7 +58,7 @@ export function campusGlazing() {
     return geometry;
   });
   return (g,x,y,z,w,h,variant=0)=>{
-    const pane=new THREE.Mesh(panels[variant%8],glass);
+    const pane=new THREE.Mesh(panels[variant%8],[1,4,6].includes(variant%8)?lit:glass);
     pane.position.set(x,y,z);pane.scale.set(w,h,1);
     pane.receiveShadow=true;g.add(pane);
   };

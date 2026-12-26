@@ -105,9 +105,11 @@ export function plantLakeBank(kit) {
         const rim=t=>[cx+size*Math.cos(t),.128+.011*Math.sin(2*t+a),cz+size*.88*Math.sin(t)];
         triangle(cog,rim(next),rim(ang),k<4?'#7c9b6a':'#819e70');
       }
-      if(j===2) for(let k=0;k<7;k++) {
-        const b=k*Math.PI*2/7;
-        leaf([cx,.131,cz],[cx+.063*Math.cos(b),.232,cz+.063*Math.sin(b)],.031,b+1.57,.020,'#eadcbb','#dbaeb0');
+      if(j===2||j===5) for(let k=0;k<14;k++) {
+        const b=k*Math.PI*2/7+.39*Math.floor(k/7);
+        const r=k<7?.116:.061;
+        leaf([cx,.132,cz],[cx+r*Math.cos(b),k<7?.245:.298,cz+r*Math.sin(b)],.044,b+1.57,.024,
+          k<7?'#fff1d7':'#ffd9cc',k<7?'#c57383':'#ed9baa');
       }
     }
   }

@@ -3,23 +3,24 @@ import {DirectionalLight, HemisphereLight, MathUtils, Vector3} from 'three';
 import {campusReflection} from './campus-reflection.js';
 
 // Direction from the campus to the sun. Also sets the bearing of the sun in the sky.
-export const sunOffset=new Vector3(-131,112,76);
-export const eveningSunOffset=new Vector3(-158,66,54);
+export const sunOffset=new Vector3(-63,158,95);
+export const eveningSunOffset=new Vector3(-135,73,105);
 export const nightMoonOffset=new Vector3(-128,97,-69);
 export const dawnSunOffset=new Vector3(135,40,-118);
-const blueHourOffset=new Vector3(-165,36,58);
-const daylight={direction:sunOffset,sun:0xffe1b7,power:2.46,sky:0xcaddf5,ground:0xb2a995,fill:1.18};
-const sunset={direction:eveningSunOffset,sun:0xffcf9b,power:2.37,sky:0xd1dbf1,ground:0xd2b098,fill:1.47};
-const blueHour={direction:blueHourOffset,sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
-const night={direction:nightMoonOffset,sun:0xadc8ee,power:.23,sky:0x899ec3,ground:0x535b71,fill:.36};
+export const blueHourOffset=new Vector3(-156,53,42);
+const daylight={direction:sunOffset,sun:0xfff8db,power:1.58,sky:0xc2f3ff,ground:0xd5dbe8,fill:1.56};
+const sunset={direction:eveningSunOffset,sun:0xffc18b,power:3.0,sky:0xb1ccff,ground:0xffbfaf,fill:1.25};
+const blueHour={direction:blueHourOffset,sun:0xff966f,power:2.42,sky:0x9aabff,ground:0xd589bc,fill:1.06};
+const night={direction:nightMoonOffset,sun:0xadc8ff,power:.66,sky:0x9aaddb,ground:0x807a99,fill:.81};
 const dawn={direction:dawnSunOffset,sun:0xffd3a0,power:2.10,sky:0xd1dfed,ground:0xd1b9a7,fill:1.34};
+const poolBlue={direction:new Vector3(-165,36,58),sun:0xaab9dc,power:.48,sky:0x9db4dc,ground:0x9d8795,fill:1.02};
 const lights={day:daylight,sunset,blue:blueHour,night,dawn};
 
 export function hillsideLightMode(scene,evening=false) {
   const phase=scene.userData.hillsideMorningPhase;
   if(phase==='night' || phase==='dawn') return phase;
   if(scene.userData.hillsideBlueHour) return 'blue';
-  return evening?'sunset':'day';
+  return scene.userData.campusPeriod ?? (evening?'sunset':'day');
 }
 
 export function createCampusDaylight(scene,renderer,highQuality=()=>false) {
@@ -38,15 +39,35 @@ export function createCampusDaylight(scene,renderer,highQuality=()=>false) {
   scene.add(fill,sun,sun.target);
 
   const horizontal=new Vector3(), right=new Vector3();
+  let lamps;
   let direction, sinElevation, cosElevation;
   const focus=new Vector3(), forward=new Vector3();
   let previousSpan=0, previousHeight=0, lastShadow=-Infinity, previousCamera;
 
   return function update(center,viewWidth,aspect,camera,driving,time,evening=false) {
-    const light=lights[hillsideLightMode(scene,evening)];
+    const mode=hillsideLightMode(scene,evening);
+    const light=mode==='blue' && scene.userData.hillsideBlueHour ? poolBlue : lights[mode];
     const changed=direction!==light.direction;
     if (changed) {
       direction=light.direction;
+      if(!lamps){
+        lamps=new Set();
+        scene.traverse(o=>{
+          const data=o.material?.userData;
+          if(data?.lamplight||data?.litSign||data?.sunflecks)lamps.add(o.material);
+        });
+      }
+      const warmth=light===night?1:(light===poolBlue||light===blueHour)?.68:light===sunset?.27:light===dawn?.17:0;
+      for(const m of lamps){
+        if(m.userData.litSign)m.color.setScalar(.79+.39*warmth);
+        else if(m.userData.sunflecks)m.opacity=.16*Math.max(0,1-1.55*warmth);
+        else if(m.isMeshBasicMaterial)m.opacity=warmth*m.userData.lamplight;
+        else m.emissiveIntensity=warmth*m.userData.lamplight;
+      }
+      if(scene.userData.sunMotes)scene.userData.sunMotes.visible=light===sunset||light===dawn;
+      if(scene.userData.lakeLights)scene.userData.lakeLights.value=warmth;
+      scene.userData.lakeSky?.setHex(light.sky);
+      scene.userData.lakeSun?.setHex(light.sun);
       horizontal.set(direction.x,0,direction.z).normalize();
       right.set(horizontal.z,0,-horizontal.x);
       sinElevation=direction.y/direction.length();

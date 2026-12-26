@@ -1,0 +1,77 @@
+/* Wayfinding stripes carry the same pigment from sign to ticket to room. */
+.university :is([data-stop-id],[data-stop]) { --place:#315b50 }
+.university :is([data-stop-id=home],[data-stop=home]) { --place:#8c4f3c }
+.university :is([data-stop-id=teaching],[data-stop=teaching]) { --place:#366655 }
+.university :is([data-stop-id=library],[data-stop=library]) { --place:#365985 }
+.university :is([data-stop-id=center],[data-stop=center]) { --place:#80405a }
+.university :is([data-stop-id=studio],[data-stop=studio]) { --place:#674f80 }
+.university :is([data-stop-id=grill],[data-stop=grill]) { --place:#a24627 }
+.university :is([data-stop-id=fish],[data-stop=fish]) { --place:#942d38 }
+.university :is([data-stop-id=north-lake],[data-stop=north-lake]) { --place:#196675 }
+.university .stage:not(.compact-pins) .pin {
+  color:var(--place); border:1px solid var(--place); border-radius:3px;
+  padding:3px 7px 3px 3px; background:#fff9e8; gap:4px;
+  box-shadow:0 2px 0 var(--place),0 4px 7px #28231c2b
+}
+.university .stage:not(.compact-pins) .pin:before { display:none }
+.university .stage:not(.compact-pins) .pin-number {
+  color:#fff9e8;background:var(--place);border-radius:2px;padding:3px 4px;font:700 11px var(--mono)
+}
+.university .stage:not(.compact-pins) .pin .pin-text {border:none;padding-left:1px}
+.university .pin:after {width:3px;height:9px;background:var(--place);pointer-events:none}
+.university .stage.compact-pins .pin {background:var(--place);color:white;border-color:#fff9e9}
+.university .stage:not(.compact-pins) .pin:is(:hover,:focus-visible) {background:#ffe3aa}
+.university .ticket[data-stop] .station-number,.university #panel[data-stop-id] .panel-sub .station-number {
+  color:white;background:var(--place);border-color:var(--place)
+}
+.university #panel[data-stop-id] .panel-head {border-top:4px solid var(--place)}
+.university #panel[data-stop-id] #panel-title {color:var(--place)}
+.university .field-card[data-stop-id]:not([data-field-ui]) .field-title {color:var(--place)}
+.university #evening-dialog {
+  background:linear-gradient(90deg,#b75c3c10,transparent 3%),
+    repeating-linear-gradient(0deg,transparent 0 26px,#6b93a117 26px 27px),#faf5e7;
+  border-radius:5px 14px 14px 5px
+}
+#evening-shelf-page textarea {background:repeating-linear-gradient(transparent 0 26px,#6e97985c 26px 27px),#fffdf3;
+  color:#254560;font:16px/27px KaiTi,STKaiti,Georgia,serif}
+#evening-dialog .evening-shelf li {border-radius:1px;background:#fffdf5;box-shadow:0 2px 3px #5439151c}
+.farewell-strip {margin:12px 0 20px; color:#273f42}
+.farewell-strip>div {display:flex; gap:3%;padding:16px 4px 8px}
+.farewell-strip figure {position:relative;background:#fffdf7;margin:0;padding:5px;flex:1;min-width:0;
+ box-shadow:0 2px 6px #362c1930;transform:rotate(-2deg)}
+.farewell-strip figure:nth-child(2) {transform:rotate(2deg) translateY(3px)}
+.farewell-strip figure::before {content:"";position:absolute;top:-5px;left:29%;width:42%;height:12px;
+ background:#ddbd76aa;transform:rotate(5deg)}
+.farewell-strip img {width:100%;aspect-ratio:1.38;object-fit:cover;display:block}
+.farewell-strip figcaption {font:600 clamp(10px,2.8vw,14px)/1.5 KaiTi,Georgia,serif;text-align:center;margin:6px 0 3px;color:#384d61}
+.farewell-strip blockquote {margin:6px 0;color:#2c5071;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.7 KaiTi,Georgia,serif}
+#wolf-encounter {--speaker:#375d50;--portrait:url(thumb-wolf.webp)}
+#sun-dialog {--speaker:#39567b;--portrait:url(thumb-sun.webp)}
+#eleven-dialog {--speaker:#923f22;--portrait:url(thumb-eleven.webp)}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) .chat-mode {
+  display:flex;align-items:center;gap:10px;color:var(--speaker);
+  border-top:1px solid color-mix(in srgb,var(--speaker) 28%,transparent);padding-top:8px
+}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) .chat-mode:before {
+ content:"";flex:0 0 36px;height:36px;border-radius:50%;background:#fbf4df var(--portrait) center/cover;
+ border:2px solid var(--speaker)
+}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) .wolf-form button {background:var(--speaker);color:white}
+@media (any-pointer:coarse),(max-width:1279px){
+  .university .stage .scene-tools.tools-open #campus-time {grid-column:1/-1;min-height:36px}
+  .university .stage:not(.driving) .scene-tools.tools-open .tools-toggle {grid-row:5}
+}
+@media (max-height:440px){
+ .university .stage .scene-tools.tools-open {max-height:calc(100dvh - 92px);overflow:auto}
+}
+
+/* Keep all three walking controls clear of the radar at small widths. */
+.map-short {display:none}
+@media(max-width:450px) {
+  .university .stage.driving #overview .map-full {display:none}
+  .university .stage.driving #overview .map-short {display:inline}
+  .university .stage.driving #overview {min-width:42px;justify-content:center}
+}
+@media(max-height:520px) and (min-width:565px) {
+  .stage.driving .lake-listen {top:calc(var(--rail-top) + 46px)}
+}

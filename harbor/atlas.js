@@ -6,7 +6,7 @@ import {campusWalks} from './university/campus-plots.js';
 import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
-export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
+export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, bindCampusTime, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -116,6 +116,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const info = stop[lang];
     const body = $('#panel-body');
     body.className = 's-' + stop.id;
+    panel.dataset.stopId=stop.id;
     const sub = el('div','panel-sub');
     sub.append(el('span','station-number',stop.number), el('span','',info.category));
     const heading = el('h2','',info.name); heading.id = 'panel-title';
@@ -200,7 +201,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (field.visitHillsideRoom(id)) {
       field.chooseStation(id);
       selectCamera('first',true);
-      if(id==='hillside-sofa') firstLook.turn(0,-.65);
+      if(id==='hillside-sofa') firstLook.turn(.57,-.75);
     }
   }
   function startBumperRide() {
@@ -753,6 +754,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
     mount.append(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color('#89cabc');
+    const tickCampusTime=bindCampusTime?.(scene,$('#campus-time'),lang);
     const updateCampusLight=createCampusDaylight?.(scene, renderer, () => quality?.value === 'high');
     if (!updateCampusLight) {
       scene.add(new THREE.HemisphereLight(0xfff7e5,0xffcd9c,1.63));
@@ -986,6 +988,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       }
       const dt = clock.sample(time, driving || paused ? 0 : 1000/30);
       if (dt === null) return;
+      tickCampusTime?.(time);
       elapsed += dt;
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;

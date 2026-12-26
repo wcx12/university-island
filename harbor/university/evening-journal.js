@@ -1,3 +1,4 @@
+import {farewellStrip} from './farewell.js';
 import {eveningDestinations,eveningItems} from './evening-markup.mjs';
 import {createJournalNotes} from './journal-notes.js';
 import {createMemoryBook} from './memory-book.js';
@@ -42,7 +43,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     }
     route.hidden=name!=='route'; archive.hidden=name!=='shelf';albumPage.hidden=name!=='album';
     if(!albumPage.hidden) book.render();
-    if(!archive.hidden) notes.load();
+    if(!archive.hidden){notes.load();render();}
   }
   function routeHint(id,state,original) {
     if(id==='teaching' && state.draft!=='none') return t('草稿已放进口袋','Sketch in your pocket');
@@ -75,6 +76,9 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
       const line=button.querySelector('[data-route-hint]');
       if(line.textContent!==label) line.textContent=label;
     }
+    const farewell=$('[data-farewell]');
+    farewell.hidden=!state.packed&&!state.keyReturned;
+    if(!farewell.hidden && !archive.hidden) farewell.replaceChildren(farewellStrip(state,lang));
     const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
     $('[data-progress]').textContent=[
       state.active?t('今晚进行中','In progress'):state.deskItem?t('今晚已收尾','Evening complete'):t('今晚未出发','Ready for a walk'),
@@ -143,6 +147,11 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
       }
     }
   });
+  function farewell(){
+    open();selectTab('shelf');dialog.scrollTop=0;
+    $('#evening-shelf-tab').focus({preventScroll:true});
+  }
+  document.addEventListener('islandfarewell',farewell);
   const unsubscribe=evening.subscribe(render);
   render();
   const events=['storage','lakephotochange','islanddiningchange'];
@@ -190,5 +199,5 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+1)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,isOpen:()=>dialog.open,dispose(){for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();textWalk.dispose?.();close();}};
+  return {open,close,isOpen:()=>dialog.open,dispose(){document.removeEventListener('islandfarewell',farewell);for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();textWalk.dispose?.();close();}};
 }
