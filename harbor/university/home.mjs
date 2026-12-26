@@ -135,7 +135,8 @@ export function home(lang, { wolfApi = '', chatVersion = '' } = {}) {
     </section>
   </div>
   <section class="dock" id="destinations" aria-labelledby="dock-title">
-    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><a class="evening-directory" href="#evening-journal" data-evening-open aria-haspopup="dialog">${t('Evening journal','放学手记')} ↗</a></header>
+    <header><h2 id="dock-title">${t('Island stops','岛上地点')}</h2><a class="evening-directory" href="#evening-journal" data-evening-open aria-haspopup="dialog">${t('Evening journal','放学手记')} ↗</a>
+      <a class="post-directory" href="#campus-post" data-post-open aria-haspopup="dialog">${t('Save me a print','留一张给我')} ↗</a></header>
     <div class="text-stops">${stops.map(readingStory).join('')}</div>
     <div class="tickets">${stops.map(ticket).join('')}</div>
     <div class="island-resident">

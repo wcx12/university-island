@@ -1,4 +1,5 @@
 import {checkEvening,checkJournalAccess} from './check-evening.mjs';
+import {checkBookshop} from './check-bookshop.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -428,6 +429,7 @@ try {
     assert.equal(await page.locator('.stage').getAttribute('data-route-to'),null);
     assert.ok(await page.locator('#overview:focus').isVisible());
   });
+  await check('Bookshop negatives, replies, stamp import and graduation work by keyboard in reading mode',page=>checkBookshop(page,root.href));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

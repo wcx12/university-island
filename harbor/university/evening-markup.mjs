@@ -66,6 +66,7 @@ export function eveningDialog({lang,base,revision}) {
       <div data-evening-picker>
         <div class="evening-lede"><p data-evening-route-hint></p><button type="button" class="evening-ink" data-evening-begin>${t('从教学楼出发','Start from class')} ↗</button></div>
         <section class="book-walks"><h3>${t('今天想怎么逛？','Choose a walk')}</h3><div data-interest-buttons></div><p data-interest-stops></p></section>
+        <button type="button" class="post-invite" data-post-open aria-haspopup="dialog"><strong>${t('留一张给我','Save me a print')}</strong><span data-post-progress></span><span aria-hidden="true">↗</span></button>
         <div class="evening-groups">${groups}</div>
       </div>
       <div data-evening-text hidden>
@@ -75,6 +76,7 @@ export function eveningDialog({lang,base,revision}) {
     </section>
     <section id="evening-shelf-page" role="tabpanel" aria-labelledby="evening-shelf-tab" hidden>
       <div data-farewell hidden></div>
+      <div data-post-keepsake hidden></div>
       <p class="evening-note-hint">${t('本浏览器保留手记、照片和印章。订单只在此标签页保留，聊天刷新后重开。','This browser keeps notes, photos and stamps. Orders last in this tab. Chats reset on reload.')}</p>
       <h3>${t('桌上留下的东西','Left on the desk')}</h3><p data-evening-empty></p><ul class="evening-shelf" data-evening-shelf></ul>
       <p><a href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>

@@ -6,7 +6,7 @@ import {campusWalks} from './university/campus-plots.js';
 import { heroShot } from './university/hero-links.js';
 import { createExhibitLinks, readPhotoCheckpoint } from './university/exhibit-links.js';
 
-export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, bindCampusTime, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createTraveler }) {
+export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geography = {}, stops, createExhibit, createRoom, landing, campus = false, createDriveActivities, createFieldActivities, createEncounter, createSunResident, createElevenResident, createHeroView, createBumperRide, createCampusSound, createFollowCamera, createSecondPersonCamera, createFirstPersonCamera, createFirstPersonLook, bindCampusTime, createCampusDaylight, createCampusRenderScale, renderCampusFrame, createEveningState, createEveningJournal, createCampusPost, createTraveler }) {
   const { canDriveOnLand, landContours, roads, scenicStops } = geography;
   const $ = (selector) => document.querySelector(selector);
   const lang = document.body.dataset.lang;
@@ -59,9 +59,11 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     itinerary:()=>field?.elevenItinerary()});
   const heroView = createHeroView?.({...encounterOptions, getRenderer:() => car && renderer});
   const evening=createEveningState?.();
-  const journal=createEveningJournal?.({lang,evening,canPlay:()=>Boolean(car && field),
+  const post=createCampusPost?.({lang,evening,canPlay:()=>Boolean(car && field),
+    onOpen:encounterOptions.onOpen,travel:visitPost});
+  const journal=createEveningJournal?.({lang,evening,post,canPlay:()=>Boolean(car && field),
     goTo:guideEvening,beginWalk:startAfterClass});
-  function talking() { return journal?.isOpen() || resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
+  function talking() { return post?.isOpen() || journal?.isOpen() || resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
   let context, oscillator, gain, campusSound;
   function silence() {
     campusSound?.stop();
@@ -257,6 +259,31 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     field.chooseStation(site.id);
     activities.guideToStation(site,follow);
   }
+  function visitPost(kind,id){
+    if(!field || !car){post?.open();return;}
+    journal?.close();
+    if(panel.open)panel.close();
+    if(kind==='board'){startAtBookshop();return;}
+    if(kind==='route-print'){guideToFieldStation('evening-print');return;}
+    if(kind==='kiosk'){
+      const counter=field.station('evening-print');
+      if(!counter)return;
+      startAt(stops.find(s=>s.id==='home'));changeTransport('walk');
+      if(car.canWalkAt(counter.x,counter.z)){
+        car.reset(counter.x,counter.z,Math.PI/2+.38);field.chooseStation(counter.id);
+      }else guideToFieldStation(counter.id);
+      return;
+    }
+    activities.startPrint?.(id,kind==='walk');
+  }
+  function startAtBookshop(){
+    const bookshop=campusWalks.find(w=>w.id==='books');
+    startAt(bookshop);changeTransport('walk');
+    const site=field.station('bookshop-post');
+    if(site && car.canWalkAt(site.x,site.z)){
+      car.reset(site.x,site.z,Math.PI/2);field.chooseStation(site.id);
+    }else car.reset(bookshop.x,bookshop.z,bookshop.yaw);
+  }
   function startAtSunTable(mode='play') {
     if (panel.open) panel.close();
     if (!car || !field) { tableResident?.open(); return; }
@@ -356,12 +383,18 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const continuation = checkpoint ? t(' Returning to 3D resumes photo ' + checkpoint.round + ' of 3.',
       ' 回到 3D 后会继续第 ' + checkpoint.round + ' 张线索，共 3 张。') : '';
     $('#panel-title').after(el('p', 'static-destination-note', note + continuation));
+    if(hash==='#photo-hunt' && post){
+      const prints=el('button','post-action',t('Play the bookshop photo story','玩书店的图文摄影故事'));
+      prints.type='button';prints.dataset.postOpen='';prints.setAttribute('aria-haspopup','dialog');
+      $('.static-destination-note').append(' ',prints);
+    }
     return true;
   }
   function followStart(hash) {
     return /^#follow-campus(?:-(bike|car))?$/.exec(hash);
   }
   function readHash() {
+    if(campus && location.hash==='#campus-post'){post?.open();return;}
     if (campus && !car && openStaticDestination(location.hash)) return;
     const follow=followStart(location.hash), shot=heroShot(location.hash);
     const walk=campus && campusWalks.find(p=>location.hash==='#walk-'+p.id);
@@ -481,6 +514,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     });
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
+      if(post?.isOpen() && location.hash!=='#campus-post')post.close(true);
       if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !heroShot(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
@@ -722,7 +756,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     $('.drive-hud').hidden = $('.touch').hidden = $('.scene-tools').hidden = $('#enter-stop').hidden = true;
     if (driving) tripFocus?.leave();
     car = null; driving = false; clearInput();
-    if (journal?.isOpen() || (interruptedEvening && !document.querySelector('dialog[open]'))) journal.open();
+    if(post?.isOpen())post.refresh();
+    else if (journal?.isOpen() || (interruptedEvening && !document.querySelector('dialog[open]'))) journal.open();
     resident?.setNearby(null);
     $('#drive').textContent = t('Explore destinations ↓','浏览岛上目的地 ↓');
     $('#drive').onclick = () => { $('#destinations').scrollIntoView({block:'center'}); $('.ticket').focus({preventScroll:true}); };

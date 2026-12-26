@@ -20,7 +20,7 @@ const objects=Object.fromEntries(Object.entries(eveningItems).map(([key,[zh,en]]
 
 // This is the text counterpart to walking up to a prop. Persistent discoveries
 // share the same evening store and restaurant recipes as the 3D campus.
-export function createTextWalk({host,lang,evening,onChange}) {
+export function createTextWalk({host,lang,evening,post,onChange}) {
   const t=(en,zh)=>lang==='zh'?zh:en;
   let place='teaching', route=[], sceneStep=0, feedback='', reader='', rule='', compared=false, delivered='';
   let deskOccupied=false, printed='', stampView;
@@ -214,6 +214,9 @@ export function createTextWalk({host,lang,evening,onChange}) {
           say(t('The small printer by the crossing is ready.','斑马线边的打印机亮着灯。'));
           button('print-route',t('Print a route slip','打印放学路条'),()=>{printed='route';});
           if(state.draft!=='none') button('print-graph',t('Copy your graph','复印草稿'),()=>{printed='graph';});
+          for(const item of post?.waiting()||[]){
+            button('post-'+item.id,t('Collect a print · ','取相片 · ')+t(item.title[1],item.title[0]),()=>post.collect(item.id));
+          }
         }break;
       case 'canteen':
         say(state.meal ? (state.mealEaten?t('Your empty tray is back at the window.','吃空的餐盘已经送回窗口。'):t('The tray holds your '+t(...meals[state.meal])+'. The window table is free.','餐盘上是你点的'+t(...meals[state.meal])+'，窗边小桌正空着。')):t('The steam clears for a moment. What will you have tonight?','窗口的热气散开一点。今晚你想吃哪样？'));
@@ -235,6 +238,7 @@ export function createTextWalk({host,lang,evening,onChange}) {
         break;
       case 'graduation':
         if(state.packed||state.keyReturned) fragment.append(farewellStrip(state,lang));
+        if(post)post.attach(line('div',''));
         say(state.packed||state.keyReturned?t('Choose again to change your decision.','还想改主意的话，可以重新选一次。'):
           t('The suitcase holds one keepsake. You can change it later.','行李箱开着。只能带一件，选好后可以更换。'));
         for(const item of packingMementos(state)) button('pack-'+item,t(...objects[item]),()=>evening.set({packed:item,keyReturned:false}),state.packed===item);

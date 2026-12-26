@@ -1,5 +1,6 @@
 import {lakeMemory} from './lake-observation.js';
 import {eveningItems} from './evening-markup.mjs';
+import {partingNote} from './parting-note.js';
 
 // Use only photos and objects available in this browser. The printed views are
 // scenery, never labelled as photos the visitor took.
@@ -28,6 +29,11 @@ export function farewellStrip(state,lang){
   note.textContent=state.keyReturned?t('钥匙放回门边，空着手离岛。','I left the key by the door and walked away empty-handed.'):
     t('行李里只带一件 · ','One thing for the road · ')+t(...eveningItems[state.packed]);
   strip.append(frames,note);
+  const memory=partingNote(state,lang);
+  if(memory){
+    const line=document.createElement('p');
+    line.className='farewell-echo';line.textContent=memory;strip.append(line);
+  }
   if(state.notes.graduation){
     const quote=document.createElement('blockquote');quote.textContent=state.notes.graduation;strip.append(quote);
   }

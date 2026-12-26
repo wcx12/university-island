@@ -5,7 +5,7 @@ import {createMemoryBook} from './memory-book.js';
 import {createTextWalk} from './evening-text-walk.js';
 import {hasStamp} from './dining-state.js';
 
-export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
+export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk}) {
   const dialog=document.getElementById('evening-dialog');
   const zh=lang==='zh', t=(cn,en)=>zh?cn:en;
   const $=selector=>dialog.querySelector(selector);
@@ -18,7 +18,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const destinations=new Map(eveningDestinations.flatMap(({sites})=>sites.map(s=>[s[0],s])));
   const destinationButtons=Array.from(dialog.querySelectorAll('[data-evening-dest]'));
   let textPlace='', opener=null, lastPlace='';
-  const textWalk=createTextWalk({host:walkHost,lang,evening,onChange(id){textPlace=lastPlace=id;}});
+  const textWalk=createTextWalk({host:walkHost,lang,evening,post,onChange(id){textPlace=lastPlace=id;}});
 
   const walks=[
     [t('顺着一道题','Follow a question'),['teaching','center','home'],'teaching'],
@@ -102,6 +102,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     const farewell=$('[data-farewell]');
     farewell.hidden=!state.packed&&!state.keyReturned;
     if(!farewell.hidden && !archive.hidden) farewell.replaceChildren(farewellStrip(state,lang));
+    if(post && !archive.hidden)post.attach($('[data-post-keepsake]'));
     const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
     $('[data-progress]').textContent=[
       state.active?t('今晚进行中','In progress'):state.deskItem?t('今晚已收尾','Evening complete'):t('今晚未出发','Ready for a walk'),
@@ -179,6 +180,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   }
   document.addEventListener('islandfarewell',farewell);
   const unsubscribe=evening.subscribe(render);
+  const stopPost=post?.save.subscribe(render);
   render();
   const events=['storage','lakephotochange','islanddiningchange'];
   for(const type of events) window.addEventListener(type,render);
@@ -230,5 +232,5 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+step+tabs.length)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,isOpen:()=>dialog.open,dispose(){document.removeEventListener('islandfarewell',farewell);for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();textWalk.dispose?.();close();}};
+  return {open,close,isOpen:()=>dialog.open,dispose(){document.removeEventListener('islandfarewell',farewell);for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();stopPost?.();textWalk.dispose?.();close();}};
 }
