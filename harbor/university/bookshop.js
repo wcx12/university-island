@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 // Letterpress bands and paper labels live on one clothbound-spine atlas.
 // Shelf positions and the opening to the shop stay in the surveyed facade.
-export function shopShelves(){
+const bindings=new WeakMap();
+function makeBindings(){
   const atlas=document.createElement('canvas');
   atlas.width=512;atlas.height=256;
   const g=atlas.getContext('2d');
@@ -30,6 +31,15 @@ export function shopShelves(){
     shadow.addColorStop(.76,'#1c222700');shadow.addColorStop(1,'#16171970');
     g.fillStyle=shadow;g.fillRect(x,y,42,128);
   }
+  // Eight spare pixels run down the atlas edge. Read this strip across the
+  // book on the two cut faces, so the spine label ends at the binding.
+  g.fillStyle='#ead8b4';g.fillRect(504,0,8,256);
+  for(let j=0;j<8;j++){
+    const y=j*32;
+    g.fillStyle=j%2?'#ded0af':'#e5d7ba';g.fillRect(504,y,8,32);
+    g.fillStyle='#b9a882';g.fillRect(504,y+4,8,1);
+    g.fillStyle='#fff0cf';g.fillRect(504,y+15,8,2);
+  }
   const map=new THREE.CanvasTexture(atlas);
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const mat=new THREE.MeshStandardMaterial({map,roughness:1});
@@ -37,10 +47,25 @@ export function shopShelves(){
     const geo=new THREE.BoxGeometry();
     const {uv}=geo.attributes;
     for(let j=0;j<uv.count;j++){
-      uv.setXY(j,(i%12*42+2+38*uv.getX(j))/512,(i<12?.5:0)+.01+.48*uv.getY(j));
+      const x=uv.getX(j),y=uv.getY(j),face=Math.floor(j/4);
+      if(face===2||face===3)uv.setXY(j,(506+4*y)/512,.06+.88*x);
+      else{
+        const across=face<2 ? 4+4*x : 2+38*x;
+        uv.setXY(j,(i%12*42+across)/512,(i<12 ? .5 : 0)+.01+.48*y);
+      }
     }
     return geo;
   });
+  return {covers,mat,firstSeed:seed};
+}
+
+// Scenery and landmarks are built by different kits on the same page.
+// Share the 24 covers but keep the two shelf layouts independent.
+export function shopShelves(){
+  if(!bindings.has(document))bindings.set(document,makeBindings());
+  const {covers,mat,firstSeed}=bindings.get(document);
+  let seed=firstSeed;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   return (parent,x,y)=>{
     let cursor=x-.87;
     while(cursor<x+.78){

@@ -11,7 +11,9 @@ import * as geography from './geography.js';
 
 function build(t) {
   const oldDocument=globalThis.document;
-  const ctx=new Proxy({},{get:()=>()=>{}});
+  const gradient=()=>({addColorStop(){}});
+  const ctx=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient},
+    {get:(target,key)=>target[key]??(()=>{})});
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
   t.after(()=>{if(oldDocument) globalThis.document=oldDocument; else delete globalThis.document;});
   const scene=new Scene();

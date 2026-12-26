@@ -55,6 +55,9 @@ test('All six notes have their own target on the real models in phone and deskto
     const {yaw,pitch,aperture}=aimAtPrint(stop,eye.x,eye.z,id,eye.y);
     for(const [width,height] of [[1280,800],[390,844],[740,360],[320,568]]){
       const camera=view.update(player,width/height,0,true,{yaw:yaw-spot.yaw,pitch},aperture);
+      const study=scene.getObjectByName('study circle');
+      study.update(camera);
+      if(id==='table'||id==='board')assert.equal(study.children[0].visible,true);
       const sight={stop,scene,camera,width,height};
       const {points,copies}=evaluatePhoto(sight,id);
       assert.ok(points.length>=2,id+' visible at '+width);

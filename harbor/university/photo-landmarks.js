@@ -1,5 +1,6 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
 import {ventCaps} from './roof-vents.js';
+import {studySeats} from './study-circle.js';
 
 // Samples on the pictured faces in academics.js, neighborhood.js and world-chalk.js.
 // The figures on each face stay with their stop if its plot moves.
@@ -24,8 +25,8 @@ const framedFaces={
   grill:{flame:[faces.grill],vents:ventCaps.map(cap)},
   center:{
     board:[faces.center],
-    table:[head(-2.70,.10),head(-.18,.68),head(-1.08,-1.47),
-      [[-1.65,1.32,-.23],[-.82,1.32,-.25],[-1.25,1.22,.82]]],
+    table:[...studySeats.map(({x,z})=>head(x,z)),
+      [[-1.87,1.30,-.118],[-.82,1.30,-.25],[-1.25,1.22,.82]]],
   },
 };
 

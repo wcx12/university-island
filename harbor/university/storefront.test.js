@@ -83,5 +83,19 @@ test('All bookshelves reuse one atlas at all distances',t=>{
     assert.ok(b.position.y+b.scale.y/2<2.35);
     assert.ok(Math.abs(b.position.x)+b.scale.x/2<.965);
   }
-  for(const g of covers)assert.ok(g.attributes.uv.array.every(x=>x>=0 && x<=1));
+  for(const g of covers){
+    const {uv,normal}=g.attributes;
+    assert.ok(uv.array.every(x=>x>=0 && x<=1));
+    for(let j=0;j<uv.count;j++)assert.equal(uv.getX(j)>504/512,Math.abs(normal.getY(j))===1);
+  }
+  const seminar=new Group();
+  shopShelves()(seminar,0,.447);
+  assert.ok(seminar.children.length>8);
+  for(const [i,book] of seminar.children.entries()){
+    const original=group.children[i];
+    assert.equal(book.material,original.material);
+    assert.equal(book.geometry,original.geometry);
+    assert.deepEqual(book.position,original.position);
+    assert.deepEqual(book.scale,original.scale);
+  }
 });

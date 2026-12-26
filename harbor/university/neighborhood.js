@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { addLanternStreet, addFishCurtain, addCarpBanner } from './district-landmarks.js';
 import {addRoofVents} from './roof-vents.js';
 import {studentCenter} from './social-buildings.js';
+import {studyCircle} from './study-circle.js';
+import {shopShelves} from './bookshop.js';
 import {coatedSurface,restaurantFloor} from './building-finishes.js';
 import {addHillsideExterior} from './hillside-exterior.js';
 import {addHillsideObstacles} from './hillside-obstacles.js';
@@ -272,42 +274,6 @@ function fishHouse(kit) {
   block(g,4.76,1.23,1.56,.76);
 }
 
-function student(kit, parent, x, z, angle, coat, hair, skin, gesture) {
-  const {box, cyl, beam}=kit;
-  const person=group(parent,x,0,z,angle);
-  const pants='#37394b';
-  for (const side of [-1,1]){
-    box(person,side*.13,.56,.19,.16,.65,.18,pants);
-    box(person,side*.13,.26,.27,.20,.13,.33,'#50443c');
-  }
-  cyl(person,0,1.05,0,.30,.26,.72,coat,12);
-  cyl(person,0,1.405,0,.144,.15,.115,skin,12);
-  cyl(person,0,1.367,0,.224,.26,.064,'#eee1c4',12);
-  box(person,0,1.032,.273,.024,.56,.026,'#e9c690');
-  box(person,.135,1.205,.241,.105,.09,.032,'#f2e4c7');
-  leaf(kit,person,0,1.632,.045,.186,.219,.19,skin);
-  for(const side of [-1,1]) {
-    leaf(kit,person,side*.182,1.61,.032,.038,.056,.036,skin);
-    box(person,side*.068,1.625,.224,.031,.023,.015,'#392d29');
-    box(person,side*.068,1.674,.219,.061,.012,.018,hair);
-    leaf(kit,person,side*.154,1.715,.012,.055,.122,.123,hair);
-  }
-  box(person,0,1.548,.213,.057,.009,.022,'#975c48');
-  leaf(kit,person,-.012,1.79,.005,.205,.134,.217,hair);
-  for(let i=-2;i<=2;i++)leaf(kit,person,i*.059,1.752+.014*i,.193-.010*i*i,.058,.048,.034,hair);
-  for(const s of [-1,1]){
-    box(person,s*.107,1.591,.199,.032,.012,.012,'#cd886e');
-    box(person,s*.132,.326,.28,.20,.018,.29,'#eee1c4');
-    box(person,s*.135,1.102,.253,.106,.011,.015,'#dec394');
-  }
-  beam(person,[-.18,1.22,0],[-.36,1.02,.32],.087,coat);
-  beam(person,[.20,1.20,0],[.35,gesture?1.46:1.02,.36],.09,coat);
-  leaf(kit,person,.35,gesture?1.49:1.02,.41,.104,.10,.095,skin);
-  box(person,0,.64,-.073,.63,.13,.58,timber);
-  box(person,0,.88,-.34,.61,.43,.09,timber);
-  for (const side of [-1,1]) box(person,side*.22,.42,-.17,.07,.38,.10,dark);
-}
-
 export function discussionRoom(kit) {
   const {plot,box,cyl,beam,sign,block}=kit;
   const g=plot('center');
@@ -337,20 +303,21 @@ export function discussionRoom(kit) {
   // Side wall: timber bookshelves and alternating book spines.
   for(const x of [1.68,4.45]) box(g,x,1.80,-3.10,.16,2.89,.68,timber);
   for(const y of [.47,1.32,2.18,3.12]) box(g,3.06,y,-3.12,2.94,.13,.69,'#a27350');
-  const spines=['#558278','#b76146','#c8984c','#648b93','#e0b780'];
-  for(let row=0;row<3;row++) for(let i=0;i<7;i++){
-    const h=.43+(i*3+row)%4*.069;
-    box(g,1.99+i*.32,[.55,1.40,2.26][row]+h/2,-3.09,.21,h,.47,spines[(i+row*3)%5]);
+  const shelve=shopShelves();
+  for(const [row,base] of [.535,1.385,2.245].entries()){
+    const books=group(g,row===1 ? 2.73 : 3.045,base,-3.68);
+    books.scale.set(row===1 ? 1.04 : 1.36,1.58,1.71);
+    shelve(books,0,0);
   }
-  cyl(g,-1.25,.73,-.21,.25,.34,.90,green,9);
-  const table=cyl(g,-1.25,1.18,-.21,1.52,1.48,.19,ivory,12);
-  table.scale.z*=.68;
-  for(const [x,z,angle] of [[-1.65,-.23,.25],[-.82,-.25,-.31]]) {
-    box(g,x,1.30,z,.43,.035,.32,cream).rotation.y=angle;
+  // The club has left three folded exercise books on the middle shelf.
+  for(let i=0;i<3;i++){
+    const cover=group(g,3.98+i*.015,1.388+i*.115,-3.047,.078-i*.072);
+    const color=[green,'#b57b48','#874939'][i];
+    box(cover,0,.056,0,.537,.087,.44,'#efe2bd');
+    for(const y of [.007,.105])box(cover,0,y,0,.56,.014,.456,color);
+    box(cover,-.272,.056,0,.017,.109,.45,color);
   }
-  student(kit,g,-2.70,.10,1.88,'#bd6248','#58473e','#ba896a',true);
-  student(kit,g,-.18,.68,-2.28,'#467b86','#3b3834','#daad81',false);
-  student(kit,g,-1.08,-1.47,-.08,'#bd914a','#583f35','#ce997a',false);
+  studyCircle(kit,g);
   box(g,4.19,1.29,1.04,2.95,1.14,.16,green);
   box(g,4.19,1.88,1.04,3.04,.07,.24,ivory);
   sign(g,'学习与创新中心',4.19,1.30,1.135,2.73,.65,cream,green);
