@@ -80,7 +80,7 @@ function student(index) {
   sew(head,hair,[[fringe,.083,.16,-.097],[.192,.139,.175,-.051],
     [.274,.18,.184,-.015],[.35,.169,.171,-.014],[.404,.117,.109,-.032],[.425,.045,.042,-.037]],16);
   if (cut==='cap') {
-    sew(head,bag,[[.243,.196,.195,-.009],[.285,.204,.2,-.01],[.36,.188,.186,-.017],[.409,.158,.153,-.024],[.44,.111,.097,-.02],[.46,.023,.021,-.02]],14);
+    sew(head,0xa4362d,[[.243,.196,.195,-.009,0,0x722b26],[.285,.204,.2,-.01],[.36,.188,.186,-.017],[.409,.158,.153,-.024],[.44,.111,.097,-.02],[.46,.023,.021,-.02]],14);
     pebble(head,cuff,.164,.261,0,.125,.017,.153,12);
     band(head,canvas,.18,.316,0,.011,.045,.057);
   } else {
@@ -159,7 +159,7 @@ function student(index) {
   mesh.scale.setScalar(scale);
   mesh.castShadow=mesh.receiveShadow=true;
   let phase=.27*index;
-  function pose(t,travel,activity,gaze,reply) {
+  function pose(t,travel,activity,gaze,reply,offer=0) {
     // Solve both knees onto a moving contact patch. The planted portion
     // advances by distance on the path, not by duration of the render frame.
     phase=(phase+travel/(1.12*scale))%1;
@@ -181,6 +181,11 @@ function student(index) {
       shoulder.rotation.x=-s*(carry ? .12 : .071);
       elbow.rotation.set(0,carry?1.14:0,carry?1.25:.26+s*wave*.082,'YZX');
       // The left hand stays free even for students carrying lecture notes.
+      if (offer && s<0) {
+        shoulder.rotation.x=lerp(shoulder.rotation.x,.17,offer);
+        shoulder.rotation.z=lerp(shoulder.rotation.z,.70,offer);
+        elbow.rotation.z=lerp(elbow.rotation.z,1.13,offer);
+      }
       if (reply && s<0) {
         shoulder.rotation.x=lerp(shoulder.rotation.x,1.02,reply);
         shoulder.rotation.z=lerp(shoulder.rotation.z,.74,reply);
@@ -189,7 +194,7 @@ function student(index) {
       }
     }
   }
-  return {mesh,pose};
+  return {mesh,pose,freeElbow:limbs.find(limb=>limb.s<0).elbow};
 }
 
 // Straight sections of the paved walks. Trim each end to the widest
@@ -243,7 +248,24 @@ function pair(scene,world,path,index) {
       mesh.material.opacity=Math.min(visibility,clearance);
     };
   }
-  return function update(time,dt,traveler,reduced) {
+  let visit=null,offering=0;
+  // Hold an encounter at the classmates' actual position. Use the longer
+  // clear side of their pavement for the player's mark, never the road.
+  function meet(walker){
+    if(visit)return visit;
+    const cx=x+dx*distance,cz=z+dz*distance;
+    const step=right-distance>distance-left?Math.min(right-distance,1.66):-Math.min(distance-left,1.66);
+    const d=walker?Math.hypot(walker.x-cx,walker.z-cz):Infinity;
+    if(walker&&(d>4.8||Math.abs(walker.y-heightAt(cx,cz))>1.1||!clearPath(walker,cx,cz)))return null;
+    const stay=d>=1.25&&d<2.35;
+    const px=stay?walker.x:cx+step*dx,pz=stay?walker.z:cz+step*dz;
+    speed=0;greeting=-1;
+    visit={x:px,z:pz,cx,cz,y:heightAt(cx,cz),yaw:Math.atan2(pz-cz,cx-px),
+      hand:out=>friends[0].freeElbow.localToWorld(out.set(.035,-.336,.007)),
+      release(){if(visit===this){visit=null;offering=0;for(const f of friends)f.mesh.userData.settled=false;}}};
+    return visit;
+  }
+  function update(time,dt,traveler,reduced) {
     const p=traveler?.root?.position;
     const cx=x+dx*distance,cz=z+dz*distance;
     const gap=p ? Math.hypot(p.x-cx,p.z-cz) : Infinity;
@@ -254,7 +276,9 @@ function pair(scene,world,path,index) {
       greeting+=dt;
       if(!p || reduced || greeting>2.13 || gap>7.5) greeting=-1;
     }
-    if(!reduced) {
+    const talking=!!visit&&gap<4.8&&traveler?.mode==='walk';
+    if(visit||offering)offering=reduced?Number(talking):damp(offering,Number(talking),7,dt);
+    if(!reduced && !visit) {
       const remaining=sign>0?right-distance:distance-left;
       const pace=1.06+.08*Math.sin(time*.77+index);
       if (wait>0) {
@@ -266,7 +290,7 @@ function pair(scene,world,path,index) {
       space=damp(space,lerp(.58,.41,smoothstep(gap,.82,2.3)),4,dt);
     }
     const before=distance;
-    if(!reduced) distance=THREE.MathUtils.clamp(distance+speed*sign*dt,left,right);
+    if(!reduced&&!visit) distance=THREE.MathUtils.clamp(distance+speed*sign*dt,left,right);
     const travel=Math.abs(distance-before);
     for (const [i,{mesh,pose}] of friends.entries()) {
       const side=i===0?-1:1,along=distance+.135*side;
@@ -276,20 +300,22 @@ function pair(scene,world,path,index) {
       const clearance=traveler?.mode==='car' ? 1.52 : traveler?.mode==='bike' ? .99 : .54;
       mesh.userData.clearance=smoothstep(separation,clearance,clearance+.39);
       mesh.visible=mesh.userData.clearance>0;
-      if (reduced && mesh.userData.settled) continue;
+      if (reduced && mesh.userData.settled && !visit) continue;
       mesh.userData.settled=reduced;
       const gaze=side*sign*(.083+.47*smoothstep(Math.sin(time*.98+i+index),.42,.86));
       // Stagger the pair by a quarter second. They hold their places,
       // turn toward the visitor and ease back into the same path afterwards.
       const since=greeting-i*.24;
       const response=smoothstep(since,.20,.61)*(1-smoothstep(since,1.28,1.86));
-      const aim=greeting>=0 ? Math.atan2(pz-p.z,p.x-px) :
+      const aim=greeting>=0||talking ? Math.atan2(pz-p.z,p.x-px) :
         direction+(sign<0?Math.PI:0)+(wait>0?side*sign*.79:0);
       const turn=aim-mesh.rotation.y;
-      mesh.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*5));
-      pose(time,travel,reduced?0:Math.min(1,speed),gaze*(1-response),response);
+      mesh.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(reduced&&visit?1:1-Math.exp(-dt*5));
+      pose(reduced?0:time,travel,reduced?0:Math.min(1,speed),talking?0:gaze*(1-response),response,i?0:offering);
     }
-  };
+  }
+  update.meet=meet;
+  return update;
 }
 
 export function createClassChange(scene,world) {
@@ -298,14 +324,19 @@ export function createClassChange(scene,world) {
     [[-51,-50.94,-31.1,-51.12],[-29.2,-51.08,-22.6,-51.08]],
     [[-28,12.4,-28.6,22.85],[-41.5,10.84,-29.5,10.82]],
   ];
-  const groups=[];
+  const groups=[],byStop={};
   paths.forEach((segments,i)=>{
     const path=corridor(world.obstacles,segments);
-    if(path) groups.push(pair(scene,world,path,i));
+    if(path){
+      const group=pair(scene,world,path,i);
+      groups.push(group);
+      byStop[['residence','library','court'][i]]=group;
+    }
   });
   function update(elapsed,dt,traveler,reduced) {
     for (const visit of groups) visit(elapsed,Math.min(dt,.12),traveler,reduced);
   }
   update(0,0,null,false);
+  update.meet=(stop,walker)=>byStop[stop]?.meet(walker);
   return update;
 }

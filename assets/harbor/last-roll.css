@@ -36,3 +36,17 @@
   #evening-dialog .roll-frame[aria-pressed=true]{border-color:Highlight}
   #evening-dialog .roll-frame:focus-visible{outline:3px dashed ButtonText}
 }
+
+#evening-dialog [data-orange-book]{margin:15px 0;scroll-margin-block-start:15px;border-block-start:1px dashed #a9a88c;padding-top:15px;color:#203d34}
+#evening-dialog [data-orange-book] h3{margin:0;font:650 19px/1.5 var(--serif)}
+#evening-dialog [data-peel]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:10px 15px;padding:14px 0;border-bottom:1px solid #b8b294}
+#evening-dialog [data-peel] canvas{display:block;width:100%;height:auto;aspect-ratio:1.5}
+#evening-dialog [data-peel] strong{font:650 17px/1.4 var(--serif);color:#854125}
+#evening-dialog [data-orange-book] p{margin:4px 0;font:500 15px/1.55 var(--sans);text-wrap:pretty}
+#evening-dialog [data-peel] p:first-of-type{font-size:13px;color:#485d50}
+#evening-dialog [data-orange-book] button{border-radius:4px;min-height:44px;padding:7px 9px;max-width:100%;white-space:normal;font:650 14px/1.35 var(--sans);margin:5px 5px 0 0;border:1px solid #9ca188;background:#fffaf0;color:#264239}
+#evening-dialog [data-peel] button:last-child{background:#264239;color:#fffaf0}
+@media(max-width:550px){
+  #evening-dialog [data-peel]{grid-template-columns:minmax(0,1fr)}
+  #evening-dialog [data-peel] canvas{max-width:310px}
+}

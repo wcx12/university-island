@@ -26,6 +26,7 @@ export const eveningDestinations = [
     ['fish','麻辣渔夫','Mala Yufu','点一桌鱼','Stop for fish'],
   ]},
   {group:['找个朋友','Meet a friend'], sites:[
+    ['oranges','一袋橘子','A bag of oranges','给同学捎两个橘子','Take two oranges to friends'],
     ['wolf','狼二夏','Lang Erxia','沿小路结伴走','Take a walk together'],
     ['sun','sun123zxy','sun123zxy','学创中心 · 牌桌','Innovation Center · Nine Gates'],
     ['eleven','十一号','Eleven','到篮球半场击掌','High five at the court'],
@@ -82,6 +83,7 @@ export function eveningDialog({lang,base,revision}) {
       </details>
       <div data-post-keepsake hidden></div>
       <div data-chalk-pages hidden></div>
+      <div data-orange-book hidden tabindex="-1"></div>
       <details class="evening-group hy-receiver" data-hy-details>
         <summary>${t('从黄花园寄来的明信片','Postcard from Huanghuayuan')}<span aria-hidden="true">+</span></summary>
         <div data-hy-receiver></div>

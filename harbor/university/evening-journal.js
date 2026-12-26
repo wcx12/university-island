@@ -6,6 +6,10 @@ import {createMemoryBook} from './memory-book.js';
 import {createTextWalk} from './evening-text-walk.js';
 import {hasStamp} from './dining-state.js';
 import {mountMailbox} from './postcards/mailbox.js';
+import {createOrangeTrip,orangeStop} from './orange-trip.js';
+import {orangeScene} from './orange-story.js';
+import {orangeDesk} from './orange-desk.js';
+import {readingPeriod} from './campus-time.js';
 
 export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,revisit}) {
   const dialog=document.getElementById('evening-dialog');
@@ -17,12 +21,21 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   const notes=createJournalNotes($('[data-evening-form]'),evening,lang);
   const albumPage=$('#evening-album-page'), book=createMemoryBook({host:albumPage,lang,evening});
   const letters=archive.querySelector('[data-hy-details]');
+  const oranges=createOrangeTrip(),orangeBook=archive.querySelector('[data-orange-book]');
+  function openOrangeBook(){
+    if(!dialog.open)open();
+    selectTab('shelf');
+    if(!orangeBook.hidden){
+      orangeBook.focus({preventScroll:true});orangeBook.scrollIntoView({block:'start'});
+    }
+  }
   const film=archive.querySelector('[data-last-roll]');
-  const roll=createRoll({details:film,farewell:$('[data-farewell]'),lang,evening,post});
-  function lastRoll(){
+  const roll=createRoll({details:film,farewell:$('[data-farewell]'),lang,evening,post,oranges});
+  function lastRoll(frame){
     if(!dialog.open)open();
     if(archive.hidden)selectTab('shelf');
     if(!film.open)film.open=true;
+    if(frame)roll.preview(frame);
     const summary=film.querySelector('summary');
     summary.focus({preventScroll:true});
     summary.scrollIntoView({block:'start'});
@@ -55,7 +68,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   const destinations=new Map(eveningDestinations.flatMap(({sites})=>sites.map(s=>[s[0],s])));
   const destinationButtons=Array.from(dialog.querySelectorAll('[data-evening-dest]'));
   let textPlace='', opener=null, lastPlace='';
-  const textWalk=createTextWalk({host:walkHost,lang,evening,post,onChange(id){textPlace=lastPlace=id;}});
+  const textWalk=createTextWalk({host:walkHost,lang,evening,post,oranges,openOrangeBook,onChange(id){textPlace=lastPlace=id;}});
 
   const walks=[
     [t('顺着一道题','Follow a question'),['teaching','center','home'],'teaching'],
@@ -106,6 +119,13 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     if(!archive.hidden){notes.load();render();}
   }
   function routeHint(id,state,original) {
+    if(id==='oranges'){
+      const progress=oranges.get();
+      if(progress.stage==='offer')return t('一舍楼下 · 帮同学捎两个橘子','Residence One · a favour for friends');
+      if(progress.stage==='done')return t('书签已收好 · 可以再去','Bookmark kept · go again');
+      const scene=orangeScene(progress,orangeStop(progress),readingPeriod(),lang);
+      return scene.progress+' · '+scene.title;
+    }
     if(id==='teaching' && state.draft!=='none') return t('草稿已放进口袋','Sketch in your pocket');
     if(id==='center' && state.draft==='annotated') return t('已批注 · ','Annotated · ')+(state.draftPath||'DCAB').split('').join(' → ');
     if(id==='canteen' && state.mealEaten) return t('今晚在这里吃过饭','You ate here this evening');
@@ -140,6 +160,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     if(!archive.hidden)roll.refresh();
     if(post && !archive.hidden)post.attach($('[data-post-keepsake]'));
     if(!archive.hidden)renderChalkShelf($('[data-chalk-pages]'),lang);
+    if(!archive.hidden)orangeDesk(orangeBook,oranges,lang,lastRoll);
     const packed=state.packed?t(...eveningItems[state.packed]):state.keyReturned?t('钥匙已交还','Key returned'):t('未选择','Undecided');
     $('[data-progress]').textContent=[
       state.active?t('今晚进行中','In progress'):state.deskItem?t('今晚已收尾','Evening complete'):t('今晚未出发','Ready for a walk'),
@@ -185,7 +206,8 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     render();
   }
   function clearJournalHash(){
-    if(['#evening-journal','#island-album','#huanghuayuan','#last-roll'].includes(location.hash)) history.replaceState(history.state,'',location.pathname+location.search);
+    if(['#evening-journal','#island-album','#huanghuayuan','#last-roll'].includes(location.hash) ||
+       (!canPlay() && location.hash==='#orange-walk')) history.replaceState(history.state,'',location.pathname+location.search);
   }
   function close(){
     if(dialog.open){clearJournalHash(); dialog.close();}
@@ -217,6 +239,7 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
   }
   document.addEventListener('islandfarewell',farewell);
   const unsubscribe=evening.subscribe(render);
+  const stopOranges=oranges.subscribe(render);
   const stopPost=post?.save.subscribe(render);
   render();
   const events=['storage','lakephotochange','islanddiningchange','islandpostcardchange'];
@@ -284,7 +307,8 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,r
     const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+step+tabs.length)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
-  return {open,close,deskPostcard,lastRoll,isOpen:()=>dialog.open,dispose(){
+  return {open,close,deskPostcard,lastRoll,oranges,openOrangeBook,isOpen:()=>dialog.open,dispose(){
+    stopOranges();oranges.dispose();
     roll.dispose();
     document.removeEventListener('islandpostcard',deskPostcard);
     letters.removeEventListener('toggle',readLetter);

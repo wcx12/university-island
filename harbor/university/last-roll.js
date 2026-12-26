@@ -16,17 +16,17 @@ function el(tag,name,text){
 }
 
 // The reading-mode suitcase and the journal shelf must show the same edit.
-function availableRoll(state,lang,post){
+function availableRoll(state,lang,post,oranges){
   return rollDeck({lang,state,post:post?.save.get(),lake:lakeFrames(lang),
-    leaf:pocket(INBOX).card?.leaf,chalk:chalkPages()});
+    leaf:pocket(INBOX).card?.leaf,chalk:chalkPages(),peels:oranges?.get().kept});
 }
 function missingFrame(lang){
   return lang==='zh'?'有一帧已不在本机。原选片仍保留，请补回素材或改选。':
     'A frame is missing here. The original edit is safe. Restore the source or choose another frame.';
 }
-export function graduationPage(state,lang,post,current=readRoll(),available){
+export function graduationPage(state,lang,post,{current=readRoll(),available,oranges}={}){
   if(!current.frames)return farewellStrip(state,lang);
-  const chosen=locateFrames(available||availableRoll(state,lang,post),current.frames);
+  const chosen=locateFrames(available||availableRoll(state,lang,post,oranges),current.frames);
   const picks=chosen?.map(card=>{
     const image=el('div','roll-on-page','…');
     image.setAttribute('aria-hidden','true');
@@ -42,7 +42,7 @@ export function graduationPage(state,lang,post,current=readRoll(),available){
 
 // Only three in-use previews are held by the editor. Detached generations
 // cannot replace a newly selected frame when a slow image finally decodes.
-export function createRoll({details,farewell,lang,evening,post}){
+export function createRoll({details,farewell,lang,evening,post,oranges}){
   const t=(zh,en)=>lang==='zh'?zh:en;
   const titles=t(['初到','在岛上','离开'],['Arrival','On the island','Leaving']);
   const host=details.querySelector('[data-roll-editor]');
@@ -92,8 +92,11 @@ export function createRoll({details,farewell,lang,evening,post}){
 
   let active=0,base,deck,ids,selected=[],stills=[],dirty=false,printing=false,generation=0;
   const defaults=()=>deck.map(pool=>pool[0].id);
-  const collect=state=>availableRoll(state,lang,post);
+  const collect=state=>availableRoll(state,lang,post,oranges);
   const missing=()=>missingFrame(lang);
+  const temporaryPeel=()=>oranges?.temporary&&ids[1]?.startsWith('peel-');
+  const peelNotice=()=>t('书签只在本页。可以下载试排，请先保存书签再换毕业照。',
+    'This bookmark is temporary. You can download the preview. Save the bookmark before changing the graduation print.');
   function warning(code){
     switch(code){
       case 'protected':return t('遇到其他版本的选片，不会覆盖。可以下载这页。','An unfamiliar edit is protected. You can still download this page.');
@@ -143,7 +146,8 @@ export function createRoll({details,farewell,lang,evening,post}){
         stills[i]=canvas;
         if(slots.every((_,j)=>stills[j])){
           print.disabled=printing;
-          keep.disabled=false;
+          keep.disabled=Boolean(temporaryPeel());
+          if(keep.disabled)err.textContent=peelNotice();
         }
       }).catch(()=>{
         if(generation!==current)return;
@@ -159,7 +163,7 @@ export function createRoll({details,farewell,lang,evening,post}){
     if(opened||current.frames)deck=collect(state);
     farewell.hidden=!state.packed&&!state.keyReturned;
     if(farewell.hidden)farewell.replaceChildren();
-    else farewell.replaceChildren(graduationPage(state,lang,post,current,deck));
+    else farewell.replaceChildren(graduationPage(state,lang,post,{current,available:deck,oranges}));
     if(!opened)return;
     if(!dirty){
       base=current;
@@ -186,6 +190,7 @@ export function createRoll({details,farewell,lang,evening,post}){
     draft();
   };
   function save(automatic){
+    if(!automatic&&temporaryPeel()){err.textContent=peelNotice();return;}
     const want=automatic?null:ids;
     if(want&&!locateFrames(collect(evening.get()),want)){refresh();return;}
     const result=saveRoll(base,want);
@@ -233,5 +238,11 @@ export function createRoll({details,farewell,lang,evening,post}){
     if(document.activeElement===header)header.scrollIntoView({block:'start'});
   }
   details.addEventListener('toggle',onToggle);
-  return {fold,refresh,dispose(){details.removeEventListener('toggle',onToggle);fold();}};
+  function preview(id){
+    if(!details.open)return;
+    refresh();
+    if(!deck[1].some(item=>item.id===id))return;
+    active=1;showChoice();menu.value=id;menu.onchange();
+  }
+  return {fold,refresh,preview,dispose(){details.removeEventListener('toggle',onToggle);fold();}};
 }

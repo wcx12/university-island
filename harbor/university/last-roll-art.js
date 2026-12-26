@@ -3,6 +3,7 @@ import {groupPrint} from './print-group-art.js';
 import {chalkPrint} from './chalk-print.js';
 import {textFor} from './campus-post-data.js';
 import {rollCoda} from './last-roll-deck.js';
+import {orangePrint} from './orange-print.js';
 
 const serif='Georgia,"Songti SC",SimSun,serif';
 const sans='"Microsoft YaHei",Arial,sans-serif';
@@ -97,6 +98,7 @@ export async function rollStill(card,lang){
     return canvas;
   }
   if(card.page)return chalkPrint(card.page,lang,width);
+  if(card.peel)return orangePrint(card.peel,card.record,lang,width);
   if(card.group){
     const photo=await groupPrint(card.group,card.entries,lang);
     if(photo.archive)throw Error('Missing portrait background');

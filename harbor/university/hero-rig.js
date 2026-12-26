@@ -115,7 +115,14 @@ export function createHeroRig(mode = 'walk') {
     const bones=[shoulder,forearm,hand];
     for(let k=0;k<3;k++) reachStart[k].copy(bones[k].quaternion);
     const tap=goal?.kind==='tap';
-    if (goal?.height!=null && !tap) {
+    const holding=goal?.kind==='carry'||goal?.kind==='pass';
+    if (holding){
+      // Supinate the open palm while the shoulder continues to follow
+      // the walk. The fruit uses this wrist as its moving reference.
+      if(goal.kind==='pass')target.set(.489,.306,.127);
+      else target.set(.299,.246,.134);
+      orientation.setFromAxisAngle(zAxis,1.56).multiply(solePitch.setFromAxisAngle(yAxis,-Math.PI*.5));
+    } else if (goal?.height!=null && !tap) {
       // Convert the contact from the travel frame to the moving rib cage.
       // Reach with the pointing fingertip, not the wrist joint. For objects
       // too far away the solver limits extension but preserves direction.
@@ -146,12 +153,14 @@ export function createHeroRig(mode = 'walk') {
     for(let k=0;k<3;k++) bones[k].quaternion.slerp(reachStart[k],1-amount);
     const weights=hand.morphTargetInfluences;
     for (let i=0;i<weights.length;i++) weights[i]*=1-amount;
-    if (tap) weights[1]+=amount;
+    if (holding) weights[0]+=.29*amount;
+    else if (tap) weights[1]+=amount;
     else if (goal?.height!=null) weights[2]+=amount;
     else weights[0]+=.33*amount;
   }
 
-  function poseWalk(gait, steering, reach, elapsed, floor=[0,0], lookAcross=0, clip=null, goal=null) {
+  const carry={kind:'carry'};
+  function poseWalk(gait, steering, reach, elapsed, floor=[0,0], lookAcross=0, clip=null, goal=null,holding=false) {
     fitJacket(0);
     const {feet,load,activity,forward,lateral,turn,drive,run=0,flight=0}=gait;
     const quiet = reduced?.matches;
@@ -245,6 +254,7 @@ export function createHeroRig(mode = 'walk') {
       }
     }
     gestureArms(clip,arms,quiet);
+    if (holding) reachWithHand(1,1,carry);
     if (reach>0) reachWithHand(1,reach,goal);
   }
 

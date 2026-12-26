@@ -23,6 +23,7 @@ export function createTravelModels() {
   const bedRest=createBedRest(walker,scale);
   const terrain=createStepTerrain(walker.legs);
   const gestures=createGestureTrack();
+  let carrying=false;
   let touch=0, goal=null, previousSpeed=0, braking=0;
   function contact(point) {
     if (!point) return null;
@@ -69,7 +70,7 @@ export function createTravelModels() {
         touch=reach;
       } else touch=Math.max(0,touch-5.9*dt);
       const clip=gestures.step(dt,Boolean(motion?.reach || touch || distance>dt*.06 || Math.abs(turn)>dt*.15),reduced?.matches || motion?.studio);
-      walker.poseWalk(step,lookAhead,touch,elapsed,terrain.floor,-neckYaw*.71,clip,goal);
+      walker.poseWalk(step,lookAhead,touch,elapsed,terrain.floor,-neckYaw*.71,clip,goal,carrying&&!clip);
     } else if (mode==='bike') {
       steerAngle=damp(steerAngle,steer,12,dt);
       if (Math.abs(speed)>.11) held=0;
@@ -152,6 +153,7 @@ export function createTravelModels() {
   const rigs = {walk:walker, bike:rider};
   const detail = {walk:createHeroDetail(walker,'walk'),bike:createHeroDetail(rider,'bike')};
   return {walk,bike,animate,reset,sit,recline,lieDown,
+    holdFruit(value){carrying=Boolean(value);},
     gesture:gestures.play, get activeGesture(){return gestures.active;},
     updateDetail:(mode,camera,height)=>detail[mode](camera,height),
     bikeAxles:[cycle.rear.position.x*scale,(cycle.fork.position.x+cycle.front.position.x)*scale],

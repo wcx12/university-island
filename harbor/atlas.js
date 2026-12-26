@@ -240,7 +240,23 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       field.chooseStation(desk.id);
     }
   }
+  function visitOranges(direct=false){
+    if(!field || !car){journal?.open('oranges');return;}
+    const site=field.orangeVisit?.();
+    if(!site){journal?.open('oranges');return;}
+    if(panel.open)panel.close();
+    if(direct||!driving){
+      startAt(campusWalks.find(p=>p.id==='residence'));
+      changeTransport('walk');
+      car.reset(site.x,site.z,site.yaw);
+      field.chooseStation(site.id);selectCamera('third');
+    }else{
+      changeTransport('walk');guideToFieldStation(site.id);
+      stage.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
+  }
   function guideEvening(id) {
+    if (id==='oranges') { visitOranges();return; }
     if (!car || !field) { journal.open(id); return; }
     if (!evening.get().active && id!=='graduation') evening.start();
     if (panel.open) panel.close();
@@ -454,6 +470,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if(campus && location.hash==='#campus-post'){post?.open();return;}
     if(campus && location.hash==='#huanghuayuan'){journal?.deskPostcard();return;}
     if(campus && location.hash==='#last-roll'){journal?.lastRoll();return;}
+    if(campus && location.hash==='#orange-walk'){visitOranges(true);return;}
     if (campus && !car && openStaticDestination(location.hash)) return;
     const follow=followStart(location.hash), shot=heroShot(location.hash);
     const walk=campus && campusWalks.find(p=>location.hash==='#walk-'+p.id);
@@ -574,7 +591,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     window.addEventListener('hashchange', event => {
       returningFromExhibit = false;
       if(post?.isOpen() && location.hash!=='#campus-post')post.close(true);
-      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album','#huanghuayuan','#last-roll'].includes(location.hash)) journal.close();
+      if (journal?.isOpen() && !['#evening-journal','#after-class','#island-album','#huanghuayuan','#last-roll','#orange-walk'].includes(location.hash)) journal.close();
       if (heroView?.isOpen() && !heroShot(location.hash)) heroView.close();
       if (resident?.isOpen() && location.hash !== '#lang-er-xia') resident.close();
       if (tableResident?.isOpen() && location.hash !== '#sun123zxy') tableResident.close();
@@ -599,7 +616,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
         exhibitEntry = null;
         return;
       }
-      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|chalk-circle|meet-table-friends)$)/.test(previousHash)) {
+      if (campus && !location.hash && /^(#play-|#drive$|#walk-|#follow-campus(?:-(?:bike|car))?$|#after-class$|#hillside-|#meet-eleven-|#to-|#(?:first-lab|campus-archive|campus-fork|lakeside-chimes|chalk-circle|meet-table-friends|orange-walk)$)/.test(previousHash)) {
         setDriving(false);
       }
       readHash();
@@ -1017,6 +1034,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       clearInput, guideToFieldStation, post, aimPrint,
     });
     field=createFieldActivities?.({stage,mount,lang,stops,geography,traveler:car,world,scene,camera,getCamera,renderer,activities,changeTransport,clearInput,evening,post,guideToFieldStation,soundEnabled:()=>sound,
+      oranges:journal?.oranges,openOrangeBook:journal?.openOrangeBook,
       openSun:() => tableResident?.open({atTable:true}), openEleven:options => elevenResident?.open(options)});
     const meetingPins = [];
     for (const option of stage.querySelectorAll('#island-destination option[value^="eleven-"]')) {
@@ -1141,8 +1159,13 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       stage.classList.toggle('table-side',sideTable);
       // Frame the tiles in the unoccupied part of the canvas. Raycasting uses
       // this projection too, so the 3D ranks and their click targets move together.
-      const panelX=sideTable ? Math.min(w*.43,cardWidth+20) : 0;
-      const panelY=atTable && !sideTable ? Math.min(h*.52,cardHeight+15) : 0;
+      // On a short phone the street dialogue is docked on the right.
+      // Leave room below the friends' shoes on a narrow portrait screen.
+      const meeting=onsiteView?.streetMeeting;
+      const onRight=meeting&&w>=565&&h<=520;
+      const panelX=sideTable||onRight ? Math.min(w*.43,cardWidth+20) : 0;
+      const panelY=atTable && !sideTable ? Math.min(h*.52,cardHeight+15) :
+        meeting&&!onRight&&w<740 ? Math.min(h*.22,Math.max(0,cardHeight-58)) : 0;
       const goalW = driving ? (onsiteView ? Math.max(onsiteView.width*w/(w-panelX),onsiteView.height*w/(h-panelY)) : driveWidth) : overviewWidth;
       const blend = (resized || reduced.matches || !viewW) ? 1 : 1-Math.exp(-dt*4.8);
       viewW = THREE.MathUtils.lerp(viewW,goalW,blend);
@@ -1208,7 +1231,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       camera.near=onsiteView?.nearDepth ? Math.max(.1,offset.length()-onsiteView.nearDepth) : .1;
       camera.position.copy(center).add(offset); camera.lookAt(center);
       const viewH = viewW/ratio;
-      tableShiftX=THREE.MathUtils.lerp(tableShiftX,panelX/(2*w),blend);
+      tableShiftX=THREE.MathUtils.lerp(tableShiftX,(onRight?-1:1)*panelX/(2*w),blend);
       tableShiftY=THREE.MathUtils.lerp(tableShiftY,panelY/(2*h),blend);
       Object.assign(camera,{left:viewW*(-.5-tableShiftX),right:viewW*(.5-tableShiftX),
         top:viewH*(.5-tableShiftY),bottom:viewH*(-.5-tableShiftY)});
@@ -1244,7 +1267,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       world.setSightline?.(driving && freeView && !car.isSeated ? car : null);
       updateCampusLight?.(center,viewW,ratio,activeCamera,driving,time,evening?.get().active);
       const showTraveler=car.root.visible;
-      if(onsiteView?.nearDepth && activeCamera===camera) car.root.visible=false;
+      if(onsiteView?.nearDepth && !onsiteView.showPlayer && activeCamera===camera) car.root.visible=false;
       try { renderScene(); } finally { car.root.visible=showTraveler; }
       if(paused)activities?.holdFrame?.(renderer.domElement);
       frozenBackdrop = paused;

@@ -1,4 +1,7 @@
 import {graduationPage} from './last-roll.js';
+import {orangeScene,orangeWarning} from './orange-story.js';
+import {orangeStop} from './orange-trip.js';
+import {readingPeriod} from './campus-time.js';
 import {nextVertices,graphPrompt} from './graph-walk.js';
 import {eveningItems} from './evening-markup.mjs';
 import {comparison} from './memory-book-data.js';
@@ -8,6 +11,7 @@ import {homeMementos, packingMementos} from './evening-home-items.js';
 import {explainRank,libraryQuery, libraryWords, rankSamplePapers, sampleReaders} from './recommendation-study.js';
 
 const names={
+  oranges:['A bag of oranges','一袋橘子'],
   teaching:['The teaching building','教学楼'],center:['The discussion table','学创中心讨论桌'],
   library:['The library workbench','图书馆实验桌'],gate:['The gate signpost','校门路牌'],
   print:['The print window','街角打印亭'],canteen:['The canteen window','食堂窗口'],
@@ -20,7 +24,8 @@ const objects=Object.fromEntries(Object.entries(eveningItems).map(([key,[zh,en]]
 
 // This is the text counterpart to walking up to a prop. Persistent discoveries
 // share the same evening store and restaurant recipes as the 3D campus.
-export function createTextWalk({host,lang,evening,post,onChange}) {
+export function createTextWalk({host,lang,evening,post,oranges,openOrangeBook,onChange}) {
+  let errandAt;
   const t=(en,zh)=>lang==='zh'?zh:en;
   let place='teaching', route=[], sceneStep=0, feedback='', reader='', rule='', compared=false, delivered='';
   let deskOccupied=false, printed='', stampView;
@@ -32,6 +37,7 @@ export function createTextWalk({host,lang,evening,post,onChange}) {
   }
   function select(id) {
     if (!Object.hasOwn(names,id)) return false;
+    if(id==='oranges')errandAt=orangeStop(oranges.get());
     if (place!==id) { clearLocal(); place=id; }
     render();
     return true;
@@ -183,6 +189,25 @@ export function createTextWalk({host,lang,evening,post,onChange}) {
       }
     }
     switch(place) {
+      case 'oranges':{
+        const current=oranges.get(),light=readingPeriod();
+        const scene=orangeScene(current,errandAt,light,lang);
+        title.textContent=scene.title+' · '+scene.progress;
+        line('p',scene.hint).setAttribute('role','status');
+        for(const {id,label} of scene.choices)button('orange-'+id,label,()=>{
+          if(id==='go')errandAt=orangeStop(oranges.get());
+          else if(id==='journal')openOrangeBook();
+          else oranges.act(id,light,current);
+        });
+        if(oranges.issue){
+          say(orangeWarning(oranges.issue,lang));
+          if(oranges.issue==='unavailable')button('orange-retry',t('Retry saving','重试保存'),()=>oranges.retry());
+          if(oranges.issue==='conflict')button('orange-read',t('Use saved trip','改用本机进度'),()=>{
+            if(oranges.load())errandAt=orangeStop(oranges.get());
+          });
+        }
+        break;
+      }
       case 'teaching':
         button('study-memory',t('Sit at the first-year desk','坐到大一自习的位置'),()=>{sceneStep=1;evening.remember('study');});
         if(sceneStep){
@@ -237,7 +262,7 @@ export function createTextWalk({host,lang,evening,post,onChange}) {
         });
         break;
       case 'graduation':
-        if(state.packed||state.keyReturned) fragment.append(graduationPage(state,lang,post));
+        if(state.packed||state.keyReturned) fragment.append(graduationPage(state,lang,post,{oranges}));
         if(post)post.attach(line('div',''));
         say(state.packed||state.keyReturned?t('Choose again to change your decision.','还想改主意的话，可以重新选一次。'):
           t('The suitcase holds one keepsake. You can change it later.','行李箱开着。只能带一件，选好后可以更换。'));

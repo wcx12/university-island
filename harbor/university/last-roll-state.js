@@ -6,7 +6,7 @@ export const rollKey='university-island.last-roll.v1';
 const ids=[
   ['island','gate','letter','leaf-green','leaf-gold','leaf-umber'],
   ['lake','books','science','residence','path','chalk-friends','chalk-strangers',
-    'north-ducks','north-fish','north-alpaca',...prints.map(p=>'photo-'+p.id)],
+    'north-ducks','north-fish','north-alpaca','peel-library','peel-court',...prints.map(p=>'photo-'+p.id)],
   ['home','terrace','return','group'],
 ];
 

@@ -3,6 +3,7 @@ import {sourceCaption} from './campus-post-art.js';
 import {availableGroup,groupWords} from './print-group.js';
 import {chalkWords} from './chalk-print.js';
 import {partingNote} from './parting-note.js';
+import {orangeBookmark} from './orange-story.js';
 
 const leaves={
   green:['青叶','Green leaf'],gold:['金叶','Gold leaf'],umber:['褐叶','Umber leaf'],
@@ -10,7 +11,7 @@ const leaves={
 
 // Build the contact sheet only from fixed story text and records the player
 // can see. The mailbox hands us one enum, never the body of a letter.
-export function rollDeck({lang,state={},post={},leaf,lake=[],chalk=[]}){
+export function rollDeck({lang,state={},post={},leaf,lake=[],chalk=[],peels={}}){
   const t=textFor(lang),scene=t(['校景','Campus view']);
   const shot=(id,file,title,line)=>({id,file,title:t(title),line:t(line),source:scene});
   const first=[
@@ -60,6 +61,10 @@ export function rollDeck({lang,state={},post={},leaf,lake=[],chalk=[]}){
     const words=chalkWords(page,lang);
     middle.push({id:'chalk-'+page.style,page,title:words.heading,line:words.note,
       source:t(['黑板拓片','Chalk rubbing'])+' · '+page.a+' + '+page.b});
+  }
+  for(const stop of ['library','court']){
+    const record=peels[stop];
+    if(record)middle.push({id:'peel-'+stop,peel:stop,record,...orangeBookmark(stop,record,lang)});
   }
   const {entries={},group}=post;
   for(const item of prints){

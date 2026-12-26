@@ -16,6 +16,7 @@ import { createEveningOutings } from './evening-outings.js';
 import { createEveningFriends } from './evening-friends.js';
 import { createRockVisitor } from './rock-visitor.js';
 import {createBookshopBoard} from './bookshop-board.js';
+import {createOrangeWalk} from './orange-world.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -30,6 +31,8 @@ export function createFieldActivities(ctx) {
   const systems = [createWaysideStations, createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
+  const fruit=createOrangeWalk(ctx);
+  systems.push(fruit);
   if(ctx.post)systems.push(createBookshopBoard(ctx));
   systems.push(sunTable,eleven,createRockVisitor(ctx),...[createEveningHome,createEveningStudies,createEveningLane,
     createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
@@ -127,12 +130,13 @@ export function createFieldActivities(ctx) {
     // Aim directly at a picked surface. A floating pin is a label, often
     // metres above the counter or tabletop, so never use its Y as a target.
     if (hitPoint) actionPoint.copy(hitPoint);
+    else if (site.handPoint) actionPoint.copy(site.handPoint());
     else if (choice?.mesh) choice.mesh.getWorldPosition(actionPoint);
     else if (site.mesh?.isMesh) site.mesh.getWorldPosition(actionPoint);
     else actionPoint.set(site.pinX??site.x,traveler.root.position.y+1.1,site.pinZ??site.z);
     const wave=site.id==='wolf-evening-hello' && (!ctx.world?.companion?.greeting || choiceId==='wolf-evening-goodbye');
     if (wave) traveler.gesture?.('wave');
-    else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y);
+    else traveler.reachToward?.(actionPoint.x,actionPoint.z,actionPoint.y,site.handPoint?'pass':undefined);
     message='';
     announce(action());
     if(site.id==='home-evening-case' && (choiceId?.startsWith('pack-') || choiceId==='return-key')){
@@ -249,6 +253,7 @@ export function createFieldActivities(ctx) {
       // Do not put unrelated action pins under the route card or its Stop
       // button. Stopping anywhere immediately restores local discoveries.
       if(activities.followingRoute) continue;
+      if(site.fieldUI==='orange'&&site===nearby&&inReach(site))continue;
       if (distance(site)>(site.pinRange??localLimit)) continue;
       if(site.site==='home' && stage.dataset.cameraView==='first' && !house.homePinVisible(camera.position,site)) continue;
       projected.set(site.pinX??site.x,site.pinY??1.45,site.pinZ??site.z).project(camera);
@@ -306,6 +311,7 @@ export function createFieldActivities(ctx) {
     visitHillsideRoom:house.visitHillsideRoom,
     restoreHomeCheckpoint:house.restoreHomeCheckpoint,
     station(id) { return systems.flatMap(system=>system.interactions()).find(site=>site.id===id); },
+    orangeVisit:fruit.prepare,
     greet() {
       if (!active || ctx.world?.companion?.greeting) return;
       readSites();
@@ -313,6 +319,10 @@ export function createFieldActivities(ctx) {
       // The wrist is already waving. Keep the encounter's story, replies
       // and follow-up choices, without cancelling that pose to reach again.
       if (hello) { hello.act(); chosenStation=hello.id; refresh(); }
+      else {
+        const friend=fruit.wave?.();
+        if(friend){chosenStation=friend.id;refresh();}
+      }
     },
     chooseStation(id) { chosenStation=id; },
     bumpTargets:systems.flatMap(system=>system.bumpTargets || []),

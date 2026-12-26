@@ -388,8 +388,9 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
         const aimYaw=turnAngle(root.rotation.y,reach.yaw);
         if (Math.abs(aimYaw)<.08 && Math.abs(turnAngle(models.walk.rotation.y,aimYaw))<.08) reach.elapsed+=time;
         const phase=reach.elapsed;
-        const complete=phase>=(reach.hold ? .48 : .72);
-        const pose=reach.hold ? Number(!complete) : reachPose(phase);
+        const facing=reach.kind==='face';
+        const complete=phase>=(facing?.045:reach.hold ? .48 : .72);
+        const pose=facing ? 0 : reach.hold ? Number(!complete) : reachPose(phase);
         followGround(time);
         models.animate('walk',time,0,0,pose,{dx:0,dz:0,yaw:turnAngle(oldYaw,root.rotation.y),aimYaw,floorOffset,reach});
         if (complete) reach = null;
@@ -414,6 +415,7 @@ export function createCampusTraveler(scene, obstacles, onLand, start, heightAt =
   }
   followGround();
   return {root, setMode, setStorey, update, reset, stop, canWalkAt, reachToward, gesture, sitAt, reclineAt, lieDownAt, wakeInBed, standUp,
+    holdFruit(value) { if(models)models.holdFruit(value); },
     get activeGesture() { return mode==='walk' && !seat ? models?.activeGesture ?? null : null; },
     get walkingStoreyHeight() { return storeyHeight; },
     get isSeated() { return seat!==null; },

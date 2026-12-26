@@ -4,6 +4,7 @@ import {checkPostcard} from './check-postcard.mjs';
 import {checkGroup} from './check-group.mjs';
 import {checkChalk} from './check-chalk.mjs';
 import {checkRoll} from './check-last-roll.mjs';
+import {checkOranges} from './check-oranges.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -462,6 +463,8 @@ try {
     page=>checkChalk(page,root.href,{how:'key',lang:'en',style:'strangers'}));
   await check('Select graduation frames, download the print and restore the original page',
     page=>checkRoll(page,root.href,{how:'click',lang:'zh'}));
+  await check('Carry oranges to both pairs, keep the first peel and preview a graduation frame',
+    page=>checkOranges(page,root.href,{how:'key',lang:'en',way:'whole'}));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser?.close();
