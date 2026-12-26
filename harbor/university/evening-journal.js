@@ -149,6 +149,9 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   });
   function farewell(){
     open();selectTab('shelf');dialog.scrollTop=0;
+    // Packing removes the choice that opened this page. Return to the
+    // persistent suitcase action when the player closes the journal.
+    opener=document.querySelector('.stage.driving [data-field-main]')??opener;
     $('#evening-shelf-tab').focus({preventScroll:true});
   }
   document.addEventListener('islandfarewell',farewell);
@@ -189,7 +192,11 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   });
   dialog.addEventListener('cancel',clearJournalHash);
   dialog.addEventListener('close',()=>{
-    if(opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+    const target=opener;
+    if(target?.isConnected && target.getClientRects().length) target.focus({preventScroll:true});
+    else if(target?.matches('[data-field-main]'))requestAnimationFrame(()=>{
+      if(!dialog.open && (document.activeElement===document.body||dialog.contains(document.activeElement)))target.focus({preventScroll:true});
+    });
     opener=null;
   });
   dialog.querySelector('[role="tablist"]').addEventListener('keydown',event=>{

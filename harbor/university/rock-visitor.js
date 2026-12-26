@@ -86,12 +86,13 @@ export function createRockVisitor({scene,stage,getCamera,world,traveler,lang}) {
         hint:t('Three, three, two. Lean on the first tap of each group.','三下、三下、两下。每组第一下稍微敲重一点。')+' '+marks,
         choices:[choice('back',t('Back to the song','回到这段歌'),()=>setPhase('after')),...choices]}];
     }
-    return [{...shared,label:t('Play the clip again','再放一遍'),act:()=>listen(true),
+    return [{...shared,label:detail?t('Replay','重播'):t('Play the clip again','再放一遍'),act:()=>listen(true),
       hint:detail || t('He looks over. “Hear the bass come in when she looks up?”','他转头看你。「听见没？她抬头的时候，贝斯刚好进来。」'),
-      choices:[choice('why',t('Why Bocchi?','怎么想起把波奇带上岛？'),()=>{
+      choices:[choice('why',detail?t('Put away','收起小卡'):t('Why Bocchi?','怎么想起把波奇带上岛？'),()=>{
+        if(detail){detail='';return;}
         detail=t('He turns the phone over. There’s a little Bocchi card in the case. He was the one who asked Chenxu to bring her to the island.',
           '他把手机翻过来，透明壳里夹着一张波奇的小卡。正是这位朋友请晨旭把她也带到岛上。');
-      }),choice('rhythm',t('How did you tap that?','你刚刚怎么敲的？'),()=>{tapCount=0;setPhase('tap');}),...choices]}];
+      }),choice('rhythm',detail?t('Try tapping','试试节拍'):t('How did you tap that?','你刚刚怎么敲的？'),()=>{tapCount=0;setPhase('tap');}),...choices]}];
   }
   function onVisibility() { if (document.hidden) leave(); }
   document.addEventListener('visibilitychange',onVisibility);

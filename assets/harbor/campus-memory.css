@@ -92,3 +92,30 @@
     width:min(380px,42vw,calc(150vh - 264px));z-index:1
   }
 }
+
+/* Leave room for the sleeve note and all five actions when the phone flips. */
+@media (max-width:450px), (max-height:520px) {
+  .university .stage.at-sun-table .field-card[data-field-ui="shared-earbuds"]:has(.rock-phone-screen) {
+    padding:7px 9px
+  }
+  .field-card:has(.rock-phone-screen) :is(.field-title,.field-meta) {display:none}
+  .university .field-card[data-field-ui="shared-earbuds"]:has(.rock-phone-screen) .field-hint {
+    font-size:13px;line-height:1.3
+  }
+  .field-card:has(.rock-phone-screen) .rock-phone-screen {width:auto;max-width:100%;height:min(12vh,74px);margin:0 auto 4px}
+  .field-card:has(.rock-phone-screen) .field-actions button {padding:4px 6px;min-height:34px}
+}
+
+@media(max-height:520px) and (min-width:565px) {
+  #evening-dialog .evening-cover {min-height:46px;padding:8px 54px 8px 18px}
+  #evening-dialog .evening-cover h2 {font-size:22px}
+  #evening-dialog .evening-cover p {display:none}
+  #evening-dialog .evening-cover [data-evening-close] {top:5px}
+  #evening-dialog .evening-tabs button {padding-block:7px}
+  #evening-dialog #evening-shelf-page {padding-top:8px}
+  #evening-dialog .farewell-strip {margin-top:0}
+  #evening-dialog .farewell-strip h3 {font-size:16px}
+  #evening-dialog .farewell-strip>div {max-width:390px;padding-top:7px}
+  #evening-dialog .farewell-strip figcaption {font-size:12px}
+  #evening-dialog .farewell-strip p {margin:4px 0}
+}
