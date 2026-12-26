@@ -47,16 +47,26 @@
 .farewell-strip .lake-crop img {position:relative;left:-19%;width:138%;max-width:none;height:100%;transform-origin:0 0}
 .farewell-strip figcaption {font:600 clamp(10px,2.8vw,14px)/1.5 KaiTi,Georgia,serif;text-align:center;margin:6px 0 3px;color:#384d61}
 .farewell-strip blockquote {margin:6px 0;color:#2c5071;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.7 KaiTi,Georgia,serif}
-#wolf-encounter {--speaker:#375d50;--portrait:url(thumb-wolf.webp)}
+#wolf-encounter {--speaker:#375d50;--portrait:url(wolf-turntable.webp)}
 #sun-dialog {--speaker:#39567b;--portrait:url(thumb-sun.webp)}
 #eleven-dialog {--speaker:#923f22;--portrait:url(thumb-eleven.webp)}
 :is(#wolf-encounter,#sun-dialog,#eleven-dialog) .chat-mode {
-  display:flex;align-items:center;gap:10px;color:var(--speaker);
+  color:#465746;
   border-top:1px solid color-mix(in srgb,var(--speaker) 28%,transparent);padding-top:8px
 }
-:is(#wolf-encounter,#sun-dialog,#eleven-dialog) .chat-mode:before {
- content:"";flex:0 0 36px;height:36px;border-radius:50%;background:#fbf4df var(--portrait) center/cover;
- border:2px solid var(--speaker)
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) [data-speaker=assistant] {
+  position:relative;padding-inline-start:44px;min-height:38px;box-sizing:border-box
+}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) [data-speaker=assistant]::before {
+  content:"";position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;
+  background:#fbf4df var(--portrait) center/cover;border:2px solid var(--speaker)
+}
+#wolf-encounter [data-speaker=assistant]::before {background-size:1180% auto;background-position:9% 1%}
+#eleven-dialog [data-speaker=assistant]::before {background-size:215% auto;background-position:center 7%}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) [data-speaker=assistant] small {color:var(--speaker)}
+:is(#wolf-encounter,#sun-dialog,#eleven-dialog) [data-speaker=assistant] p {
+  border-left:2px solid var(--speaker);padding:4px 8px;
+  background:color-mix(in srgb,var(--speaker) 6%,#fffdf5)
 }
 :is(#wolf-encounter,#sun-dialog,#eleven-dialog) .wolf-form button {background:var(--speaker);color:white}
 @media (any-pointer:coarse),(max-width:1279px){

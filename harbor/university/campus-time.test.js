@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, Vector3, Color} from 'three';
+import {createCoastalWater} from './coastal-water.js';
 import {localPeriod,bindCampusTime} from './campus-time.js';
 import {createCampusDaylight,hillsideLightMode} from './daylight.js';
 
@@ -66,4 +67,22 @@ test('lamps, tree light and reflections follow the story even when animation is 
   frame();
   assert.ok(sky.equals(data.lakeSky));
   assert.equal(data.lakeLights.value,0);
+});
+
+test('a still sea follows the sun and moon without advancing the waves',()=>{
+  const scene=new Scene();
+  createCoastalWater(scene,[[[0,0],[10,0],[10,10],[0,10]]]);
+  const sea=scene.children[0];
+  const shader={vertexShader:'',fragmentShader:'',uniforms:{}};
+  sea.material.onBeforeCompile(shader);
+  const {clockTime,waterLight,sunBearing,lowSun}=shader.uniforms;
+  for(const period of ['dawn','sunset','day','blue','night']){
+    scene.userData.campusPeriod=period;
+    sea.onBeforeRender();
+    assert.equal(clockTime.value,0);
+    assert.equal(lowSun.value,Number(['dawn','sunset'].includes(period)));
+    if(period==='sunset')assert.ok(sunBearing.value.x<0 && waterLight.value.y<1);
+    if(period==='dawn')assert.ok(sunBearing.value.x>0);
+    if(period==='night')assert.ok(waterLight.value.x<.1);
+  }
 });

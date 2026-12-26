@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {dawnSunOffset,hillsideLightMode} from './daylight.js';
+import {dawnSunOffset,eveningSunOffset,hillsideLightMode} from './daylight.js';
 
 const shelfWidth = 18;
 
@@ -48,8 +48,8 @@ const waterFunctions = /* glsl */`
   uniform vec3 deepWater, middleWater, sunlitSand, whitewater;
   uniform float clockTime;
   uniform vec3 waterLight;
-  uniform float sunrise;
-  uniform vec2 dawnBearing;
+  uniform float lowSun;
+  uniform vec2 sunBearing;
 
   float hash21(vec2 cell) {
     vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1137,.0973));
@@ -108,9 +108,9 @@ const waterFunctions = /* glsl */`
     float crest=smoothstep(.42,.99,sandRib)*smoothstep(.45,1.9,shore)*(1.-smoothstep(5.,12.,shore));
     water=mix(water,sunlitSand,crest*closeDetail*.12);
     vec3 colour=mix(water,whitewater,clamp(foam+(shine*.22+fine*.10)*closeDetail,0.,.72))*waterLight;
-    if(sunrise>.5) {
+    if(lowSun>.5) {
       vec2 delta=p-cameraPosition.xz;
-      float bearing=dot(delta/max(.1,length(delta)),dawnBearing);
+      float bearing=dot(delta/max(.1,length(delta)),sunBearing);
       float path=smoothstep(.83,.997,bearing);
       colour+=vec3(.14,.059,.019)*path*(.13+.50*shine+.28*fine);
     }
@@ -121,14 +121,14 @@ const waterFunctions = /* glsl */`
 export function createCoastalWater(scene,landContours) {
   const shelf=makeShelf(landContours);
   const clock={value:0};
-  const waterLight={value:new THREE.Vector3(1,1,1)},sunrise={value:0};
-  const dawnBearing={value:new THREE.Vector2(dawnSunOffset.x,dawnSunOffset.z).normalize()};
-  const tints={day:[1,1,1],sunset:[1,1,1],blue:[.19,.26,.46],night:[.057,.078,.14],dawn:[.84,.72,.73]};
+  const waterLight={value:new THREE.Vector3(1,1,1)},lowSun={value:0};
+  const sunBearing={value:new THREE.Vector2(dawnSunOffset.x,dawnSunOffset.z).normalize()};
+  const tints={day:[1,1,1],sunset:[1.03,.70,.63],blue:[.19,.26,.46],night:[.057,.078,.14],dawn:[.84,.72,.73]};
   let lastMode;
   const material=new THREE.MeshBasicMaterial({toneMapped:false});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock, waterLight, sunrise, dawnBearing,
+      shelfMap:{value:shelf.texture}, shelfTransform:{value:shelf.transform}, clockTime:clock, waterLight, lowSun, sunBearing,
       deepWater:{value:new THREE.Color('#529d9d')}, middleWater:{value:new THREE.Color('#83c4b5')},
       sunlitSand:{value:new THREE.Color('#a8cbb2')}, whitewater:{value:new THREE.Color('#e2e9d1')},
     });
@@ -144,11 +144,19 @@ export function createCoastalWater(scene,landContours) {
   sea.renderOrder=1;
   scene.add(sea);
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  sea.onBeforeRender=syncLight;
   return elapsed=>{
     if (!reduced?.matches) clock.value=elapsed;
+  };
+  // Motion can be disabled for the whole visit. The sky still changes.
+  function syncLight(){
     const mode=hillsideLightMode(scene);
     if(mode!==lastMode) {
-      waterLight.value.fromArray(tints[mode]);sunrise.value=mode==='dawn'?1:0;lastMode=mode;
+      waterLight.value.fromArray(tints[mode]);
+      lowSun.value=mode==='dawn'||mode==='sunset'?1:0;
+      const light=mode==='sunset'?eveningSunOffset:dawnSunOffset;
+      sunBearing.value.set(light.x,light.z).normalize();
+      lastMode=mode;
     }
-  };
+  }
 }
