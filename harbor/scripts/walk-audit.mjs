@@ -50,6 +50,9 @@ if(pairwise){
     }
   }
   assert.equal(covered.size,132);
+}else if(process.env.WALK_VISITS){
+  const selected=process.env.WALK_VISITS.split(',');
+  for(const p of profiles)p[4]=selected;
 }
 const browser=await chromium.launch(process.env.ISLAND_CHROME?{channel:'chrome'}:
   {args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
