@@ -26,7 +26,9 @@ export const eveningDestinations = [
     ['fish','麻辣渔夫','Mala Yufu','点一桌鱼','Stop for fish'],
   ]},
   {group:['找个朋友','Meet a friend'], sites:[
-    ['wolf','狼二夏','Lang Erxia','',''],['sun','sun123zxy','sun123zxy','',''],['eleven','十一号','Eleven','',''],
+    ['wolf','狼二夏','Lang Erxia','沿小路结伴走','Take a walk together'],
+    ['sun','sun123zxy','sun123zxy','学创中心 · 牌桌','Innovation Center · Nine Gates'],
+    ['eleven','十一号','Eleven','到篮球半场击掌','High five at the court'],
   ]},
   {group:['校外的小窝','Back at home'], sites:[
     ['home','回到小窝','Turn in for the evening','开门、开灯，坐到桌前','Open the door, turn on the lamp and sit down'],

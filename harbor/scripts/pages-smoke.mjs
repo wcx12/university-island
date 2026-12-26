@@ -1,4 +1,4 @@
-import {checkEvening} from './check-evening.mjs';
+import {checkEvening,checkJournalAccess} from './check-evening.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -400,6 +400,7 @@ try {
     await main.filter({hasText:'分我一边耳机'}).waitFor();
     assert.equal(await page.locator('.rock-performing,.field-card .rock-phone-screen').count(),0);
   });
+  await check('Journal follows the selected walk and both keyboard directions',page=>checkJournalAccess(page,root.href));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

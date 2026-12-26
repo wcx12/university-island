@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict';
 
+export async function checkJournalAccess(page,root){
+  await page.setViewportSize({width:320,height:568});
+  await page.goto(root+'?view=read#evening-journal');
+  const dialog=page.locator('#evening-dialog[open]');
+  const routes=dialog.locator('[data-evening-tab=route]');
+  await routes.focus();
+  for(const [key,expected] of [['ArrowLeft','album'],['ArrowLeft','shelf'],['ArrowRight','album'],['Home','route'],['End','album'],['ArrowRight','route']]){
+    await page.keyboard.press(key);
+    assert.equal(await dialog.locator('[role=tab][aria-selected=true]:focus').getAttribute('data-evening-tab'),expected);
+  }
+  for(const [index,id] of [[1,'eleven'],[2,'north-lake'],[0,'teaching']]){
+    await dialog.locator('[data-interest-buttons] button').nth(index).click();
+    const expanded=dialog.locator('.evening-group[open]');
+    assert.equal(await expanded.count(),1);
+    assert.ok(await expanded.locator('[data-evening-dest="'+id+'"]').isVisible());
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Narrow journal should not pan horizontally');
+  }
+  await dialog.locator('[data-walk-stop=teaching]').click();
+  await dialog.locator('[data-text-action=draw]').click();
+  await dialog.locator('[data-evening-back]').click();
+  await dialog.locator('[data-walk-stop=teaching].visited').waitFor();
+  assert.equal(await dialog.locator('[data-walk-stop=center].visited').count(),0);
+  assert.ok(await dialog.locator('[data-evening-dest=teaching]:focus').isVisible());
+}
+
 export async function checkEvening(page,campus) {
   const key='university-island.after-class.v1';
   await page.addInitScript(key=>{

@@ -3,6 +3,7 @@ import {eveningDestinations,eveningItems} from './evening-markup.mjs';
 import {createJournalNotes} from './journal-notes.js';
 import {createMemoryBook} from './memory-book.js';
 import {createTextWalk} from './evening-text-walk.js';
+import {hasStamp} from './dining-state.js';
 
 export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const dialog=document.getElementById('evening-dialog');
@@ -20,19 +21,40 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
   const textWalk=createTextWalk({host:walkHost,lang,evening,onChange(id){textPlace=lastPlace=id;}});
 
   const walks=[
-    [t('顺着一道题','Follow a question'),['teaching','center','home']],
-    [t('去找朋友','Meet friends'),['canteen','eleven','sun']],
-    [t('散步回家','Take the long way home'),['north-lake','grill','home']],
+    [t('顺着一道题','Follow a question'),['teaching','center','home'],'teaching'],
+    [t('去找朋友','Meet friends'),['canteen','eleven','sun'],'wolf'],
+    [t('散步回家','Walk home'),['north-lake','grill','home'],'north-lake'],
   ];
+  function markWalk(state) {
+    const visited={
+      teaching:state.draft!=='none', center:state.draft==='annotated', home:!state.active && state.deskItem,
+      canteen:state.mealEaten, eleven:state.friends.includes('eleven'), sun:state.friends.includes('sun'),
+      'north-lake':state.pause==='lake', grill:hasStamp('grill'),
+    };
+    for(const b of $('[data-interest-stops]').children) {
+      const id=b.dataset.walkStop;
+      const done=Boolean(visited[id]);
+      b.classList.toggle('visited',done);
+      const suffix=done ? id==='grill'?t('已盖章','Stamped'):t('已完成','Done') : '';
+      b.setAttribute('aria-label',b.textContent+(suffix?' · '+suffix:''));
+    }
+  }
   function showWalk(index){
     const holder=$('[data-interest-stops]');holder.replaceChildren();
     const buttons=$('[data-interest-buttons]').children;
     for(let i=0;i<buttons.length;i++) buttons[i].setAttribute('aria-pressed',String(i===index));
     for(const [order,id] of walks[index][1].entries()){
       const data=destinations.get(id),b=document.createElement('button');b.type='button';
+      b.dataset.walkStop=id;
       b.textContent=t(data[1],data[2]);b.onclick=()=>routeTo(id);
       if(order) holder.append(' → ');holder.append(b);
     }
+    // Open the group matching the selected walk, even when its first step
+    // crosses into a different group (supper before meeting friends).
+    for (const group of picker.querySelectorAll('.evening-group')) {
+      group.open=Boolean(group.querySelector('[data-evening-dest="'+walks[index][2]+'"]'));
+    }
+    markWalk(evening.get());
   }
   for(const [i,[label]] of walks.entries()){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>showWalk(i);$('[data-interest-buttons]').append(b);}
   showWalk(0);
@@ -64,6 +86,7 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     if (!archive.hidden) notes.refresh();
     if(!albumPage.hidden) book.render();
     const state=evening.get(), world=canPlay();
+    markWalk(state);
     $('[data-evening-route-hint]').textContent=world
       ? t('选一个地方，沿地图上的指引自己走过去。','Choose a stop and follow the directions on the map.')
       : t('地图以文字呈现。选一处停留，和沿途的人或物互动。','Explore in text. Choose a stop to meet someone or try an activity.');
@@ -203,7 +226,8 @@ export function createEveningJournal({lang,evening,canPlay,goTo,beginWalk}) {
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
     event.preventDefault();
     const index=tabs.indexOf(event.target);
-    const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+1)%tabs.length];
+    const step=event.key==='ArrowLeft'?-1:1;
+    const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(index+step+tabs.length)%tabs.length];
     selectTab(next.dataset.eveningTab); next.focus();
   });
   return {open,close,isOpen:()=>dialog.open,dispose(){document.removeEventListener('islandfarewell',farewell);for(const type of events) window.removeEventListener(type,render);stopSaving();banner.remove();unsubscribe?.();textWalk.dispose?.();close();}};
