@@ -84,7 +84,8 @@ export function createRoll({details,farewell,lang,evening,post}){
   const privacy=el('p','roll-privacy',t('只存三个画面编号。下载含所选画面和故事旁白，手写的回忆、聊天和来信正文留在本机。',
     'Only three frame IDs are saved. The PNG includes the views and their story. Personal notes, chat and letter text stay private.'));
   const explore=el('div','roll-explore');
-  for(const [hash,name] of [['campus-post',t('书店冲印与合影','Bookshop prints')],['chalk-circle',t('黑板拓片','Chalk rubbing')],['huanghuayuan',t('黄花园信封','Postcard cover')]]){
+  // The shelf already has a dedicated link beside the chalk activity.
+  for(const [hash,name] of [['campus-post',t('书店冲印与合影','Bookshop prints')],['huanghuayuan',t('黄花园信封','Postcard cover')]]){
     const a=el('a','',name+' ↗');a.href='#'+hash;a.tabIndex=0;explore.append(a);
   }
   host.append(intro,row,controls,copy,err,actions,status,privacy,explore);
