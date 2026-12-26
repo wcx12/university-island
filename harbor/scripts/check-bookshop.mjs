@@ -91,6 +91,9 @@ export async function checkDelivery(page,root){
   await page.locator('#evening-dialog[open] [data-post-open]').click();
   for(const action of ['wolf','lamp','camera'])await post(action);
   await page.locator('.stage[data-camera-view=first]').waitFor();
+  await page.locator('.hunt-frame').waitFor();
+  await clue.click();await hunt.locator('.hunt-aim').click();
+  await hunt.waitFor({state:'hidden'});
   await clue.click();await hunt.locator('.hunt-primary').click();
   await hunt.locator('[data-cell="4"]').click();
   await hunt.locator('.matched').waitFor();

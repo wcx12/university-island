@@ -17,6 +17,29 @@
   font: 650 12px/1.2 var(--sans);
 }
 .driving .hunt-tab { display: inline-grid; grid-auto-flow: column }
+/* Same 3:2 aperture and 43% offset as photoCrop. Neither the guides nor
+   the controls are in the WebGL canvas copied into a friend's print. */
+.hunt-matte { display:none; pointer-events:none }
+@supports (width:1cqw) {
+  .stage.driving[data-camera-view="first"] .hunt-matte:not([hidden]) {
+    display:block; position:absolute; inset:0; z-index:1; overflow:hidden; container-type:size;
+  }
+  .hunt-frame {
+    position:absolute; left:50%; top:43%; transform:translate(-50%,-43%);
+    width:min(100cqw,150cqh); aspect-ratio:3/2;
+    outline:1px solid #fffbe8bd; outline-offset:-1px;
+    box-shadow:0 0 0 100vmax #17251d40;
+  }
+  .hunt-frame::before {
+    content:""; position:absolute; inset:5px;
+    --edge:linear-gradient(#fffbe8,#fffbe8);
+    background:var(--edge) left top, var(--edge) left bottom, var(--edge) right top, var(--edge) right bottom,
+      var(--edge) left top, var(--edge) left bottom, var(--edge) right top, var(--edge) right bottom;
+    background-size:18px 2px,18px 2px,18px 2px,18px 2px,2px 18px,2px 18px,2px 18px,2px 18px;
+    background-repeat:no-repeat;
+    filter:drop-shadow(0 1px 1px #1a302f80);
+  }
+}
 .driving .hunt-tab.has-clue {
   width: clamp(100px, 10vw, 128px);
   padding: 4px 4px 6px;

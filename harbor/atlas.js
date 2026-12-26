@@ -36,7 +36,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     clearInput(); activities?.stopMouse();
   }) : null;
   let observer, eyeView, followView, firstView, firstLook;
-  let cameraPreference='third';
+  let cameraPreference='third',printLens=null;
   const viewButtons={
     third:stage.querySelector('[data-view-third]'),
     follow:stage.querySelector('[data-view-follow]'),
@@ -287,22 +287,28 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if(!stop){post.inspect(id);return;}
     if(kind==='camera')startAt(stop);
     changeTransport('walk');
-    const view=printViewpoint(stop,car.canWalkAt);
+    const view=printViewpoint(stop,car.canWalkAt,id);
     if(kind==='walk'){
       const x=view?.x??stop.parkX,z=view?.z??stop.parkZ;
-      activities.guideToStation({id:'print-view-'+stop.id,x,z,radius:1.55,
+      // A narrow arrival gate keeps even the far roof view within ten
+      // metres of the clue. Auto walking still brakes to its usual 18 cm.
+      activities.guideToStation({id:'print-view-'+stop.id,x,z,radius:.68,
         title:t('Photo spot · ','取景点 · ')+stop[lang].short});
       stage.scrollIntoView({block:'nearest',behavior:'instant'});
     }else{
       if(view && car.mode==='walk')car.reset(view.x,view.z,view.yaw);
-      aimPrint(stop);
+      aimPrint(stop,id);
     }
   }
-  function aimPrint(stop){
+  function aimPrint(stop,id){
     if(!car)return;
-    const {x,z}=car.root.position,view=aimAtPrint(stop,x,z);
-    if(!view)return;
+    if(car.mode!=='walk')changeTransport('walk');
+    if(car.mode!=='walk')return;
     selectCamera('first',true);
+    const eye=car.getEyePosition(new THREE.Vector3());
+    const view=aimAtPrint(stop,eye.x,eye.z,id,eye.y);
+    if(!view)return;
+    printLens={id,anchor:car.root.position.clone(),aperture:view.aperture};
     firstLook?.turn(view.yaw-car.root.rotation.y,view.pitch);
     $('#photo-hunt-tab')?.focus({preventScroll:true});
   }
@@ -379,6 +385,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     }
     clearInput(); firstLook?.reset(); firstView?.reset(); followView?.reset(); eyeView?.reset();
     cameraPreference=next;
+    printLens=null;
     if (mapDescription) mount.setAttribute('aria-label', next==='first' ? t(
       'First-person campus. Drag or swipe to look around. Use WASD to move, C to centre your view, or P for the overhead view.',
       '第一人称大学岛。拖动或滑动环顾，WASD 移动，C 回正视线，P 回到俯视。'
@@ -1196,7 +1203,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       }
       if (car.isSeated && !wasSeated) firstLook?.reset();
       wasSeated=Boolean(car.isSeated);
-      if (currentView==='first') activeCamera=firstView.update(car,ratio,dt,reduced.matches,firstLook.angles);
+      if(printLens && (currentView!=='first' || car.mode!=='walk' || activities?.printSubject!==printLens.id ||
+        car.root.position.distanceToSquared(printLens.anchor)>.0625))printLens=null;
+      if (currentView==='first') activeCamera=firstView.update(car,ratio,dt,reduced.matches,firstLook.angles,printLens?.aperture);
       else if (currentView==='follow') activeCamera=followView.update(car,ratio,dt,reduced.matches,firstLook.angles,h);
       else if (currentView==='second') activeCamera=eyeView.update(car,ratio,dt,reduced.matches);
       else {

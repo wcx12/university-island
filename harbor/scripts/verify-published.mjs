@@ -20,7 +20,11 @@ try{
   // A separate Node HTTP client may not inherit the system's browser proxy.
   const api=await browser.newContext({javaScriptEnabled:false});
   const probe=await api.newPage();
-  await probe.route('**/*',route=>route.request().isNavigationRequest()?route.continue():route.abort());
+  await probe.route('**/*',route=>{
+    const request=route.request();
+    const asset=request.resourceType()==='fetch' && new URL(request.url()).origin===root.origin;
+    return request.isNavigationRequest()||asset?route.continue():route.abort();
+  });
   const fetchPublic=relative=>probe.goto(new URL(relative,root).href,{waitUntil:'domcontentloaded',timeout:45000});
   let revision='';
   for(const entry of ['./','zh/']){
@@ -35,10 +39,16 @@ try{
   result.revision=revision;
   for(const name of ['university.js','illustrated.js','campus-boot.js','campus.css']){
     const file='assets/harbor/'+name;
-    const res=await fetchPublic(file+revision);
-    assert.equal(res.status(),200);
+    // Navigating an unlabelled text/css response in Chromium may transcode
+    // UTF-8 arrows to Windows-1252 before CDP reads it. Fetch explicitly as
+    // UTF-8, as in the enclosing document, even on a minimal local server.
+    const asset=await probe.evaluate(async url=>{
+      const response=await fetch(url,{cache:'no-store'});
+      return {status:response.status,source:await response.text()};
+    },new URL(file+revision,root).href);
+    assert.equal(asset.status,200);
     const expected=digest(await readFile(path.join(dist,file),'utf8'));
-    const received=digest(await res.text());
+    const received=digest(asset.source);
     result.assets[name]={received,expected};
     assert.equal(received,expected,name+' must match this release');
   }

@@ -60,10 +60,37 @@ export function addClockLantern(kit,hall) {
   const vane=box(clock,.30,6.16,0,.22,.16,.046,brass);vane.rotation.z=-.28;
 }
 
+// One sheet of thin dyed paper for both rows. A rib catches the light
+// just above each seam. The darker side of the fold stays visible after
+// dark because the emission passes through the same paper.
+let paper;
+function lanternPaper(){
+  if(paper)return paper;
+  const size=192,data=new Uint8Array(size*size*4);
+  let seed=723;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=x/size*Math.PI*2,v=(y+.5)/size;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const grain=12*(seed/4294967296-.5);
+    const fold=Math.PI*2*18*v+.27*Math.sin(3*u+v*14)+.1*Math.cos(9*u-v*7);
+    const rib=Math.cos(fold);
+    const seam=Math.max(0,Math.cos(8*u+.1*Math.sin(12*v)))**48;
+    const light=214+18*Math.sin(Math.PI*v)-37*Math.max(0,rib)**6+10*Math.sin(fold)-26*seam+grain;
+    const j=(y*size+x)*4;
+    data[j]=light;data[j+1]=light-4;data[j+2]=light-8;data[j+3]=255;
+  }
+  paper=new THREE.DataTexture(data,size,size);
+  paper.wrapS=THREE.RepeatWrapping;paper.magFilter=THREE.LinearFilter;
+  paper.minFilter=THREE.LinearMipmapLinearFilter;paper.generateMipmaps=true;
+  paper.needsUpdate=true;
+  return paper;
+}
+
 export function addLanternStreet(kit,shop) {
   const {cyl,beam}=kit, brass='#ae8749', charcoal='#423f39';
-  const red=new THREE.MeshStandardMaterial({color:'#d74827',emissive:'#e7521e',emissiveIntensity:.25,roughness:.87});
-  const apricot=new THREE.MeshStandardMaterial({color:'#ffb349',emissive:'#f89a30',emissiveIntensity:.23,roughness:.83});
+  const map=lanternPaper();
+  const red=new THREE.MeshStandardMaterial({map,emissiveMap:map,color:'#d74827',emissive:'#e7521e',emissiveIntensity:.25,roughness:1});
+  const apricot=new THREE.MeshStandardMaterial({map,emissiveMap:map,color:'#ffb349',emissive:'#f89a30',emissiveIntensity:.23,roughness:1});
   const lantern=new THREE.LatheGeometry([
     [.18,-.40],[.29,-.35],[.38,-.23],[.42,-.06],[.42,.10],[.36,.25],[.28,.35],[.18,.40]
   ].map(([x,y])=>new THREE.Vector2(x,y)),16);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addLanternStreet, addFishCurtain, addCarpBanner } from './district-landmarks.js';
+import {addRoofVents} from './roof-vents.js';
 import {studentCenter} from './social-buildings.js';
 import {coatedSurface,restaurantFloor} from './building-finishes.js';
 import {addHillsideExterior} from './hillside-exterior.js';
@@ -136,12 +137,7 @@ function barbecue(kit) {
   box(g,-.45,4.04,-1.54,8.96,.16,4.42,'#796858');
   box(g,1.69,3.07,-2.71,2.05,5.54,1.60,'#ac5c46');
   box(g,1.69,5.86,-2.71,2.23,.22,1.80,coal);
-  for(const x of [-3.38,-1.54]) {
-    box(g,x,4.19,-1.95,.88,.16,.79,'#5e665f');
-    cyl(g,x,4.45,-1.95,.27,.29,.45,'#af9d82',10);
-    cyl(g,x,4.69,-1.95,.295,.295,.07,'#655f53',10);
-    cyl(g,x,4.82,-1.95,.17,.37,.18,'#ad9d87',10);
-  }
+  addRoofVents(kit,g);
   box(g,-.86,4.29,-2.52,4.67,.30,.39,'#938978');
   for(const x of [-2.69,-1.63,-.57,.48]) box(g,x,4.29,-2.52,.07,.34,.43,'#686955');
   for(let row=0;row<3;row++) for(let column=0;column<3;column++){

@@ -1,8 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {stops} from './content.js';
-import {letters} from './campus-post-data.js';
+import {letters,prints} from './campus-post-data.js';
 import {aimAtPrint,printViewpoint} from './print-view.js';
+import {buildLandmarks} from '../landmarks.js';
+import {addAcademics} from './academics.js';
+import {addNeighborhood} from './neighborhood.js';
+import {architecturalOcclusion} from './architectural-occlusion.js';
+import {createFirstPersonCamera} from './first-person-camera.js';
+import {detailInCell,evaluatePhoto} from './photo-landmarks.js';
+import {Group,Scene} from 'three';
 
 test('Bookshop camera guides remain within the original hunt gates and face the photographed wall',()=>{
   for(const {place} of letters){
@@ -22,4 +29,41 @@ test('Bookshop camera guides remain within the original hunt gates and face the 
     assert.ok(Math.abs(moved.x-(open.x+10))<1e-10);
   }
   assert.equal(printViewpoint({id:'gate'},()=>true),null);
+});
+
+test('All six notes have their own target on the real models in phone and desktop crops',t=>{
+  const prior=globalThis.document;
+  const brush=new Proxy({},{get:(target,key)=>target[key]??(()=>({addColorStop(){}}))});
+  globalThis.document={createElement:()=>({getContext:()=>brush})};
+  t.after(()=>{if(prior)globalThis.document=prior;else delete globalThis.document;});
+  const scene=new Scene();
+  const {obstacles}=buildLandmarks(scene,stops,[addAcademics,addNeighborhood],48,null,architecturalOcclusion);
+  scene.updateMatrixWorld(true);
+  const walk=(x,z)=>!obstacles.some(b=>Math.abs(b.x-x)<b.halfX+.27 && Math.abs(b.z-z)<b.halfZ+.27);
+  const root=new Group();
+  const player={mode:'walk',root,getEyePosition:v=>root.localToWorld(v.set(.14,2.12,0))};
+  const view=createFirstPersonCamera(player);
+  for(const {id,letter,detail} of prints){
+    assert.equal(detail.length,2);
+    const stop=stops.find(s=>s.id===letter.place);
+    const spot=printViewpoint(stop,walk,id);
+    assert.ok(spot,id);
+    assert.ok(Math.hypot(spot.x-stop.parkX,spot.z-stop.parkZ)<9.4);
+    assert.equal(printViewpoint(stop,walk,'unknown'),null);
+    root.position.set(spot.x,.05,spot.z);root.rotation.y=spot.yaw;
+    const eye=player.getEyePosition(root.position.clone());
+    const {yaw,pitch,aperture}=aimAtPrint(stop,eye.x,eye.z,id,eye.y);
+    for(const [width,height] of [[1280,800],[390,844],[740,360],[320,568]]){
+      const camera=view.update(player,width/height,0,true,{yaw:yaw-spot.yaw,pitch},aperture);
+      const sight={stop,scene,camera,width,height};
+      const {points,copies}=evaluatePhoto(sight,id);
+      assert.ok(points.length>=2,id+' visible at '+width);
+      assert.deepEqual(copies,[]);
+      if(id==='lamp')assert.ok(detailInCell(points,4));
+      const normal=evaluatePhoto(sight);
+      if(normal.points.length)assert.ok(normal.copies.includes(id));
+      const other=prints.find(p=>p.letter!==letter);
+      assert.deepEqual(evaluatePhoto(sight,other.id).points,[]);
+    }
+  }
 });

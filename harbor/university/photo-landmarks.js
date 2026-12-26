@@ -1,4 +1,5 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
+import {ventCaps} from './roof-vents.js';
 
 // Samples on the pictured faces in academics.js, neighborhood.js and world-chalk.js.
 // The figures on each face stay with their stop if its plot moves.
@@ -10,12 +11,30 @@ const faces = {
     [-1.50,2.10,-3.226], [-.55,2.68,-3.226]],
 };
 
+// Each inner array is a required part of the composition. Looking at one
+// stack of books cannot fill a request for the two sides of the window.
+const shelves=x=>[-.23,.22].flatMap(dx=>[1.63,2.28].map(y=>[x+dx,y,-.34]));
+const cap=({x,y,z})=>[[x-.21,y-.058,z+.31],[x,y+.07,z+.19],[x+.21,y-.058,z+.31]];
+const head=(x,z)=>[[x,1.64,z+.16],[x-.08,1.77,z+.15],[x+.08,1.76,z+.15]];
+const framedFaces={
+  library:{
+    lamp:[[[-4.43,2.03,-.29],[-4.31,2.08,-.30],[-4.23,1.99,-.32],[-4.33,1.83,-.40]]],
+    books:[shelves(-5.92),shelves(-3.08)],
+  },
+  grill:{flame:[faces.grill],vents:ventCaps.map(cap)},
+  center:{
+    board:[faces.center],
+    table:[head(-2.70,.10),head(-.18,.68),head(-1.08,-1.47),
+      [[-1.65,1.32,-.23],[-.82,1.32,-.25],[-1.25,1.22,.82]]],
+  },
+};
+
 export function photoCrop(width, height) {
   const w = Math.min(width, height * 1.5), h = w / 1.5;
   return { x:(width-w)/2, y:(height-h)*.43, w, h };
 }
 
-export function visiblePhotoDetails({stop, camera, scene, traveler, width, height}) {
+function inspect({stop, camera, scene, traveler, width, height}) {
   const crop = photoCrop(width,height);
   const meshes = [];
   function collect(object) {
@@ -24,18 +43,18 @@ export function visiblePhotoDetails({stop, camera, scene, traveler, width, heigh
     for (const child of object.children) collect(child);
   }
   collect(scene);
-  const ray = new Raycaster(), ndc = new Vector2(), points = [];
+  const ray = new Raycaster(), ndc = new Vector2();
   ray.layers.mask = camera.layers.mask;
-  for (const [x,y,z] of faces[stop.id]) {
+  function project([x,y,z]){
     const world = new Vector3(stop.x+x,y,stop.z+z);
     const projected = world.clone().project(camera);
-    if (projected.z <= -1 || projected.z >= 1) continue;
+    if (projected.z <= -1 || projected.z >= 1) return;
     const u = ((projected.x+1)*width/2-crop.x)/crop.w;
     const v = ((1-projected.y)*height/2-crop.y)/crop.h;
-    if (u < .015 || u > .985 || v < .015 || v > .985) continue;
+    if (u < .015 || u > .985 || v < .015 || v > .985) return;
     ray.setFromCamera(ndc.set(projected.x,projected.y),camera);
     // All three clues are on south-facing surfaces. Only accept a front view.
-    if (ray.ray.direction.z > -.05) continue;
+    if (ray.ray.direction.z > -.05) return;
     ray.near = camera.near;
     // Skip the clue surface itself; otherwise a roof, wall or tree blocks it.
     ray.far = world.distanceTo(ray.ray.origin)-.17;
@@ -43,12 +62,40 @@ export function visiblePhotoDetails({stop, camera, scene, traveler, width, heigh
       const mat = Array.isArray(hit.object.material)
         ? hit.object.material[hit.face.materialIndex] : hit.object.material;
       return mat.visible && mat.colorWrite !== false && (!mat.transparent || mat.opacity >= .65);
-    })) continue;
-    points.push({u,v});
+    })) return;
+    return {u,v};
   }
-  // Require a recognisable patch of the landmark rather than a lone edge pixel.
-  const sizeable = points.some(a => points.some(b => Math.hypot(a.u-b.u,a.v-b.v) >= .014));
-  return sizeable ? points : [];
+  return subject=>{
+    const groups=subject ? framedFaces[stop.id]?.[subject] : [faces[stop.id]];
+    if(!Array.isArray(groups))return [];
+    const points=[];
+    for(const group of groups){
+      const visible=group.map(project).filter(Boolean);
+      if(!visible.length)return [];
+      points.push(...visible);
+    }
+    // An edge pixel alone is insufficient, including on a near-vertical crop.
+    const sizeable=points.some(a=>points.some(b=>Math.hypot(a.u-b.u,a.v-b.v)>=.014));
+    return sizeable?points:[];
+  };
+}
+
+export function visiblePhotoDetails(view){
+  return inspect(view)(view.subject);
+}
+
+// Reuse the mesh list on a normal shutter press. The extra checks only decide
+// which bookshop notes can use a copy. They never affect the three rounds.
+export function evaluatePhoto(view,subject){
+  const test=inspect(view),points=test(subject);
+  const copies=[];
+  if(!subject && points.length){
+    const subjects=framedFaces[view.stop.id];
+    for(const [id,parts] of Object.entries(subjects)){
+      if(parts[0]===faces[view.stop.id]||test(id).length)copies.push(id);
+    }
+  }
+  return {points,copies};
 }
 
 export function detailInCell(points, cell, size=3) {

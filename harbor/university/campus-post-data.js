@@ -13,6 +13,7 @@ export const letters=[
     contact:['屋檐下的砖缝','Brickwork under the eaves'],crop:[.18,.25,.59,.35],
     subjects:[
       {id:'lamp',title:['最后一盏灯','The last lamp'],choice:['留一盏灯给晚归的人','Leave a light for the latecomer'],
+        detail:['中间拱窗里的台灯','the reading lamp in the middle window'],
         question:['灯罩在哪扇拱窗后面？','Which window holds the lamp?'],
         options:[['靠左','Left'],['中间','Middle'],['靠右','Right']],answer:1,
         hint:['找桌上那张还没写完的纸。','Look for the unfinished sheet on the desk.'],
@@ -20,6 +21,7 @@ export const letters=[
         reply:['那张纸还摊着呢。原来从窗外看，像有人马上就要坐回来。明天我给你留座。',
           'The page is still open. From outside it looks as if someone’s just about to sit down again. I’ll save you a seat tomorrow.']},
       {id:'books',title:['书架两头','Both ends of the shelf'],choice:['把两边的书都收进来','Keep the books on both sides'],
+        detail:['灯两侧的两架书','the bookshelves on both sides of the lamp'],
         question:['哪几扇拱窗内看得见书架？','Which arches frame bookshelves?'],
         options:[['只有左边','Left only'],['中间和右边','Middle and right'],['左右两边','Left and right']],answer:2,
         hint:['从纸和灯罩开始，往两边各看一扇。','Start at the lamp and look one window either way.'],
@@ -40,6 +42,7 @@ export const letters=[
     contact:['招牌的一角','Corner of a sign'],crop:[.23,.41,.41,.48],
     subjects:[
       {id:'flame',title:['一团火里还有一团','A flame inside a flame'],choice:['跟着招牌的小火苗走','Follow the little flame'],
+        detail:['招牌上的双色火焰','the two-tone flame on the sign'],
         question:['招牌中央那簇小火苗是什么颜色？','What colour is the small inner flame?'],
         options:[['浅黄','Pale yellow'],['橙红','Orange-red'],['深绿','Deep green']],answer:0,
         hint:['别看最外面那一圈，沿着尖角往下找。','Trace the tip down past the outer edge.'],
@@ -47,6 +50,7 @@ export const letters=[
         reply:['说好了，先到的人在火苗底下等。你要是最后一个出球场，我替你留第一盘。',
           'First one there waits under the flame. If you’re last off the court I’ll save you the first plate.']},
       {id:'vents',title:['两顶小帽子','Two little hats'],choice:['抬头看屋顶那一对','Look up at the pair on the roof'],
+        detail:['屋顶的两顶烟囱帽','both chimney caps on the roof'],
         question:['招牌旁边有几根带帽的短烟囱？','How many capped chimneys sit beside the sign?'],
         options:[['一根','One'],['两根','Two'],['三根','Three']],answer:1,
         hint:['顺着火焰往右上看，找屋顶上并排的两个底座。','Follow the flame up to the right. Look for side-by-side bases.'],
@@ -66,6 +70,7 @@ export const letters=[
     contact:['几段粉笔线','Lines of chalk'],crop:[.055,.252,.391,.305],
     subjects:[
       {id:'board',title:['还没擦掉的线','Before the chalk fades'],choice:['留住黑板上最后一笔','Keep the last line of chalk'],
+        detail:['绿黑板上的连线图','the graph on the green chalkboard'],
         question:['沿着粉笔线往右看，最右边的点写着什么？','Follow the chalk lines. Which letter sits farthest right?'],
         options:[['F','F'],['B','B'],['C','C']],answer:2,
         hint:['从最左边的 F 出发，顺着横穿黑板的那条实线看过去。','Start at F on the left. Follow the long solid line across the board.'],
@@ -73,6 +78,7 @@ export const letters=[
         reply:['我正要擦掉 C，你把它留下了。下回从这儿接着画，省得我们又讲一遍开头。',
           'I was about to rub out C. You saved it. We can pick up right here instead of starting from scratch again.']},
       {id:'table',title:['桌边再添一把椅子','One more chair'],choice:['记住围桌讨论的人','Remember the people around the table'],
+        detail:['圆桌和围坐的三个人','the round table and all three students'],
         question:['圆桌边已经坐着几个人？','How many people are seated at the round table?'],
         options:[['三个人','Three'],['两个人','Two'],['四个人','Four']],answer:0,
         hint:['顺着桌边看，别落下黑板前只露出半截身子的人。','Look all the way around the table. Count the person half hidden by the far edge.'],

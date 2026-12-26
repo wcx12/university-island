@@ -108,11 +108,11 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     quote.append(portrait(letter.friend),node('blockquote','',t(seen?letter.again:letter.request)));
     page.append(quote);
     const offering=offer?.place===letter.place;
-    if(offering)page.append(label('选一句话写在刚才的现场照背面。这份副本不会改变当前挑战。',
-      'Choose a line for the back of your shot. Keeping a copy won’t change your current hunt.'));
+    if(offering)page.append(label('选“留这张”把照片送给朋友。没入镜的细节，可以另接便条去拍。当前挑战会保留。',
+      'Choose “Keep shot” to give your friend a copy. Other details need a new shot. Your current hunt stays open.'));
     const choices=node('div','post-subjects');
     for(const {id,title,choice:line} of letter.subjects){
-      const record=state.entries[id],accept=offering && (!record||record.step==='asked');
+      const record=state.entries[id],accept=offering && offer.copies.includes(id) && (!record||record.step==='asked');
       const b=press('',id,()=>{
         if(!record)save.ask(id);
         if(accept)save.expose(id,{source:'camera',shot:offer.shot,period:offer.period});
@@ -134,8 +134,8 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     if(canPlay()){
       const live=node('div','post-method');
       live.append(node('h3','',t(['实地取景','On location'])),
-        label('把'+t(letter.landmark)+'拍进画面，再点出它所在的一格。',
-          'Photograph the '+t(letter.landmark)+', then mark its square.'),
+        label('把'+t(item.detail)+'拍进画面，再点出其中一格。',
+          'Photograph '+t(item.detail)+', then mark a square containing the detail.'),
         group(main(['到取景点','Start at the viewpoint'],'camera',()=>leave('camera',id)),
           press(t(['沿路线走过去','Follow a route']),'walk',()=>leave('walk',id))));
       methods.append(live);
@@ -337,10 +337,11 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     waiting:()=>waiting(save.get()),
     get requested(){return requested;},
     collect,
-    canKeep:place=>prints.some(item=>item.letter.place===place && !['ready','printed'].includes(save.get().entries[item.id]?.step)),
-    offer(place,shot,period){
+    canKeep:(place,copies)=>prints.some(item=>item.letter.place===place && copies?.includes(item.id) &&
+      !['ready','printed'].includes(save.get().entries[item.id]?.step)),
+    offer(place,shot,period,copies){
       const letter=letters.find(l=>l.place===place);
-      if(letter)open('friend',letter.friend,{place,shot,period});
+      if(letter && copies?.length)open('friend',letter.friend,{place,shot,period,copies});
     },
     keep:(id,shot,period)=>save.expose(id,{source:'camera',shot,period}),
     refresh(){if(dialog.open)draw();},

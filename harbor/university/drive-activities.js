@@ -5,7 +5,7 @@ import { createMouseDriver } from './mouse-driver.js';
 import { createGuidanceUI } from './guidance.js';
 import { createRouteArrow } from './route-arrow.js';
 import { createPhotoHunt } from './photo-hunt.js';
-import { visiblePhotoDetails } from './photo-landmarks.js';
+import { evaluatePhoto } from './photo-landmarks.js';
 import { createPocketTicket } from './grill-ticket.js';
 import { hillsideLot } from './hillside-footprint.js';
 
@@ -49,12 +49,12 @@ export function createDriveActivities({
   const hunt = createPhotoHunt({ stage, lang, stops, post, aimPrint,
     startDriving() { clearDestination(); startDriving(); },
     getPosition:() => car.root.position,
-    captureView(stop) {
+    captureView(stop,subject) {
       renderScene();
       const canvas = renderer.domElement;
-      const points = stop ? visiblePhotoDetails({stop, camera:getCamera(), scene, traveler:car.root,
-        width:canvas.width, height:canvas.height}) : [];
-      return {canvas, points};
+      const result = stop ? evaluatePhoto({stop, camera:getCamera(), scene, traveler:car.root,
+        width:canvas.width, height:canvas.height},subject) : {points:[],copies:[]};
+      return {canvas,...result};
     },
     clearInput() { clearInput(); stopMouse(); },
   });
@@ -297,6 +297,7 @@ export function createDriveActivities({
       if (mousePoint) guide.drawMouseTarget(ctx,xs(mousePoint[0]),zs(mousePoint[1]));
     },
     openHash, openHunt: hunt.open, closeHunt:hunt.close, startPrint:hunt.startPrint,
+    get printSubject(){return hunt.printSubject;},
     dispose() {
       ticket.dispose();
       resetRoute();

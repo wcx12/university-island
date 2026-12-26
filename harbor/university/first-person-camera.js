@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import {printOptics} from './print-view.js';
 
 // The seated rigs look slightly down so the top of the wheel or handlebars
 // shares the view with the road. Players can lift or lower their gaze from here.
@@ -32,7 +33,7 @@ export function createFirstPersonCamera(traveler) {
     if (interrupted) attention=MathUtils.damp(attention,0,23,dt);
     return attention*clip.glance;
   }
-  function update(player, aspect, dt, reducedMotion, look) {
+  function update(player, aspect, dt, reducedMotion, look, aperture=0) {
     const pose = player.isLyingDown ? 'lying' : player.isReclining ? 'recline' : player.mode;
     const optics = lens[pose];
     player.getEyePosition(eye);
@@ -62,7 +63,8 @@ export function createFirstPersonCamera(traveler) {
     previousMode=pose;previousYaw=heading;
     let yaw=heading+look.yaw+corner*(1-MathUtils.smoothstep(Math.abs(look.yaw),0,.3));
     let pitch=MathUtils.clamp(look.pitch+MathUtils.degToRad(pose==="car" && look.road ? -9 : optics.pitch),-1.42,1.42);
-    const clip=pose==='walk' && !reducedMotion ? traveler.firstPersonHead?.userData.manualGesture : null;
+    const print=pose==='walk' && aperture>0 ? printOptics(aperture,aspect) : null;
+    const clip=pose==='walk' && !print && !reducedMotion ? traveler.firstPersonHead?.userData.manualGesture : null;
     const gaze=observe(clip,look,dt);
     let framing=optics.fov;
     if (gaze>0 && clip.id==='watch' && watch) {
@@ -80,14 +82,14 @@ export function createFirstPersonCamera(traveler) {
       yaw-=gaze*MathUtils.lerp(.91,.44,MathUtils.smoothstep(aspect,.54,1.6));
       framing+=gaze*10;
     } else if (gaze>0 && clip.id==='stretch') pitch+=.30*gaze;
-    pitch=MathUtils.clamp(pitch,-1.42,1.42);
+    pitch=MathUtils.clamp(pitch+(print?.tilt??0),-1.42,1.42);
     target.set(Math.cos(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw)*Math.cos(pitch));
     camera.lookAt(target.add(camera.position));
     // The driver's two hands subtend a wider angle than the road itself.
     const horizontal=clip?.id==='watch' ? 46-19*gaze*gaze : optics.horizontal ?? 46;
     const halfWidth=MathUtils.degToRad(horizontal/2);
     const portraitFov=2*MathUtils.radToDeg(Math.atan(Math.tan(halfWidth)/aspect));
-    const fov = Math.min(riding ? 119 : 98, Math.max(framing, portraitFov));
+    const fov = print?.fov ?? Math.min(riding ? 119 : 98, Math.max(framing, portraitFov));
     // At a stop the rider leans over the supporting foot. Shift the
     // narrow portrait crop towards the stem instead of rotating the camera
     // away from the road or pushing the viewpoint outside the head.

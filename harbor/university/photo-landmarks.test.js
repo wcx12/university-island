@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene} from 'three';
-import {detailInCell, photoCrop, visiblePhotoDetails} from './photo-landmarks.js';
+import {detailInCell,evaluatePhoto,photoCrop,visiblePhotoDetails} from './photo-landmarks.js';
 
 const stop = {id:'grill', x:0, z:0};
 function view(camera, scene, width=720, height=480) {
@@ -40,4 +40,21 @@ test('aim uses the actual crop and cell boundaries accept either neighbour', () 
   camera.position.set(0,3.4,10);
   camera.lookAt(0,3.4,0);
   assert.equal(view(camera,new Scene(),2000,400).length,0,'off-crop target is outside the print');
+});
+
+test('A normal clue still matches its sign when one requested chimney is hidden',()=>{
+  const camera=new OrthographicCamera(-4,4,3,-3,.1,60),scene=new Scene();
+  camera.position.set(-3.8,3.95,10);
+  camera.lookAt(-3.8,3.95,0);camera.updateMatrixWorld();
+  const subject={stop,camera,scene,width:960,height:720};
+  const first=evaluatePhoto(subject);
+  assert.deepEqual(first.copies,['flame','vents']);
+  const obstruction=new Mesh(new BoxGeometry(1,1,.1),new MeshBasicMaterial());
+  obstruction.position.set(-1.54,5.8,2);scene.add(obstruction);scene.updateMatrixWorld();
+  const next=evaluatePhoto(subject);
+  assert.deepEqual(next.points,first.points);
+  assert.deepEqual(next.copies,['flame']);
+  assert.deepEqual(evaluatePhoto(subject,'vents'),{points:[],copies:[]});
+  obstruction.visible=false;
+  assert.ok(evaluatePhoto(subject,'vents').points.length>1);
 });

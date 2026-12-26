@@ -10,8 +10,8 @@ const clues = [
   {
     id: 'library',
     detail: ['a pale stone arched window', '浅色石拱窗'],
-    en: 'Look through the pale stone arches in the brick wall. There are bookshelves and a yellow reading lamp behind the glass.',
-    zh: '沿着红砖墙找一排浅色石拱窗。透过玻璃，能看见书架和一盏黄灯罩的台灯。',
+    en: 'Look through the pale arches in the brick wall. The yellow shade in the old photograph is green today. The lamp still sits between two shelves.',
+    zh: '沿着红砖墙找浅色石拱窗。旧照片里那盏台灯换了绿灯罩，还在两架书中间。',
   },
   {
     id: 'grill',
@@ -128,7 +128,11 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
   const hud = button(title, 'hunt-tab', open);
   hud.id = 'photo-hunt-tab';
   hud.setAttribute('aria-haspopup', 'dialog');
-  stage.append(hud);
+  const matte=node('div','hunt-matte');
+  matte.hidden=true;
+  matte.setAttribute('aria-hidden','true');
+  matte.append(node('div','hunt-frame'));
+  stage.append(hud,matte);
 
   function distanceToStop(round) {
     const position = getPosition();
@@ -141,6 +145,7 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
   }
 
   function updateTab() {
+    matte.hidden=!job;
     const label = job?roundLabel()+' · '+local(job.title):playing ? t('View clue photo', '打开线索照片') : title;
     if(job)hud.dataset.postSubject=job.id;
     else delete hud.dataset.postSubject;
@@ -249,9 +254,9 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
     const round = order[index];
     const near = distanceToStop(round) <= 10;
     try {
-      const {canvas, points} = captureView(near ? round.stop : null);
+      const {canvas,points,copies}=captureView(near?round.stop:null,job?.id);
       const period=document.getElementById('campus-time')?.dataset.period||readingPeriod();
-      attempt = {near, points, ...snapshot(canvas), period, selected:null, correct:false};
+      attempt = {near,points,copies,...snapshot(canvas),period,selected:null,correct:false};
     } catch {
       attempt = {near, points:[], shot:null, selected:null, correct:false};
     }
@@ -289,18 +294,19 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
 
   function render() {
     const round = order[index];
+    const detail=job?local(job.detail):t(...round.detail);
     const won = attempt?.correct;
     const heading = node('h2', '', job?local(job.title):title);
     heading.id = 'photo-hunt-title';
-    const close = button('×', 'hunt-close', dismiss);
-    close.setAttribute('aria-label', t('Close photo', '关闭照片'));
+    const closeButton = button('×', 'hunt-close', dismiss);
+    closeButton.setAttribute('aria-label', t('Close photo', '关闭照片'));
     const head = node('header', 'hunt-dialog-head');
     head.append(heading);
     if(!job){
       exhibitLinks.update('#photo-hunt', true, playing ? {first:order[0].id, round:index+1} : null);
       head.append(exhibitLinks.nav);
     }
-    head.append(close);
+    head.append(closeButton);
 
     const sheet = node('div', 'hunt-sheet');
     const images = node('div', 'hunt-prints');
@@ -328,7 +334,6 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
       actions.append(button(closeStudy?t('Use wide clues','改看全景'):t('Try close-up clues','挑战局部特写'),'hunt-secondary',()=>{closeStudy=!closeStudy;render();}));
     } else {
       if (attempt) {
-        const detail = t(...round.detail);
         let result;
         if (!attempt.shot) result = t('The camera could not capture this frame. Return to the map and try again.', '这次没有拍成照片。回到地图重新拍一张。');
         else if (!attempt.near) result = t('Try another spot. Compare the building’s shape and roofline.', '这里和线索的位置还没对上。看看建筑的轮廓和屋顶，再换个地方。');
@@ -374,14 +379,14 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
             dialog.querySelector('.hunt-primary')?.focus();
           }));
         }
-        if(post?.canKeep(round.id) && attempt.copy){
+        if(post?.canKeep(round.id,attempt.copies) && attempt.copy){
           const letter=letters.find(l=>l.place===round.id);
           actions.append(button(t('Keep a copy for ','留一张给')+local(letter.name),'hunt-secondary hunt-offer',
-            ()=>post.offer(round.id,attempt.copy,attempt.period)));
+            ()=>post.offer(round.id,attempt.copy,attempt.period,attempt.copies)));
         }
       } else {
         if(closeStudy && !won) sheet.append(node('p','hunt-instruction',t('Close-up challenge · pinpoint the detail on a 4 × 4 grid.','特写挑战 · 在 4 × 4 格中找出细节。')));
-        if(!attempt) sheet.append(node('p','hunt-instruction',t('Frame '+t(...round.detail)+', take a photo and mark the matching square.', '让'+t(...round.detail)+'入镜，拍照后点出对应的一格。')));
+        if(!attempt) sheet.append(node('p','hunt-instruction',t('Frame '+detail+', take a photo and mark a matching square.', '让'+detail+'入镜，拍照后点出对应的一格。')));
         const details = node('details', 'hunt-hint');
         details.open = hintOpen;
         details.append(node('summary', '', t('Look for a detail', '看看画面线索')), node('p', '', round[lang]));
@@ -389,8 +394,8 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
         sheet.append(details);
         const searching = stage.classList.contains('driving');
         if(job && searching && distanceToStop(round)<=10 && (!attempt||!attempt.points.length)){
-          const aim=button(t('Face the landmark','转向地标'),'hunt-secondary hunt-aim',()=>{
-            clearRound();close();aimPrint?.(round.stop);
+          const aim=button(t('Aim at the detail','对准细节'),'hunt-secondary hunt-aim',()=>{
+            clearRound();close();aimPrint?.(round.stop,job.id);
           });
           actions.append(aim);
         }
@@ -453,5 +458,6 @@ export function createPhotoHunt({ stage, lang, stops, post, aimPrint, startDrivi
     returnFocus = null;
   });
   updateTab();
-  return { addHomeShortcut, open, close, cancel, startPrint, finishPrint, hasModal: () => dialog.open };
+  return { addHomeShortcut, open, close, cancel, startPrint, finishPrint, hasModal: () => dialog.open,
+    get printSubject(){return job?.id;} };
 }
