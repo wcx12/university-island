@@ -129,3 +129,23 @@
   #evening-dialog .farewell-strip figcaption {font-size:12px}
   #evening-dialog .farewell-strip p {margin:4px 0}
 }
+
+/* The same three inks follow the five outdoor light settings. Keep local
+   wayfinding colours, text-mode pages and the concert's contrast independent. */
+.university:has(#campus-time:is([data-period=dawn],[data-period=day])) {
+  --paper:#f4f7eb;--ink:#1c4039;--quiet:#465f55;--wash:#e4efdf;--pencil:#526b55
+}
+.university:has(#campus-time[data-period=sunset]) {
+  --paper:#fcf1e1;--ink:#58352d;--quiet:#725245;--wash:#f7e2cc;--pencil:#885134
+}
+.university:has(#campus-time:is([data-period=blue],[data-period=night])) {
+  --paper:#f4eff3;--ink:#373351;--quiet:#5c5166;--wash:#e9dfed;--pencil:#73537b
+}
+.university:has(#campus-time[data-period]) .district-nav {background:var(--wash)}
+.university:has(#campus-time[data-period]) .intro h1 em {color:var(--pencil)}
+.university:has(#campus-time[data-period]) .island-period span {background:var(--pencil)}
+.university #campus-time[data-period] {border-left:4px solid var(--pencil)}
+@media(max-width:564px) {
+  #evening-dialog .evening-cover h2 {padding-right:45px;font-size:clamp(21px,6.2vw,27px)}
+  #evening-dialog .evening-cover p {margin-top:12px}
+}

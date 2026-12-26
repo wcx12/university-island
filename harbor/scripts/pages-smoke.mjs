@@ -75,10 +75,15 @@ try {
     const clock=page.locator('#campus-time');
     assert.equal(await clock.inputValue(),'auto');
     assert.equal(await clock.getAttribute('data-period'),await clock.getAttribute('data-clock'));
+    const palettes=[];
     for(const mode of ['dawn','day','sunset','blue','night']){
       await clock.selectOption(mode);
       assert.equal(await clock.getAttribute('data-period'),mode);
+      palettes.push(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor));
     }
+    assert.equal(new Set(palettes).size,3);
+    assert.equal(palettes[0],palettes[1]);
+    assert.equal(palettes[3],palettes[4]);
     await quality.selectOption('high');
     await page.waitForFunction(() => {
       const canvas = document.querySelector('#scene canvas');
