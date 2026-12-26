@@ -45,14 +45,27 @@ export function addLakeWillows(kit){
   const material=new THREE.MeshStandardMaterial({
     map:willowLeaves(random),vertexColors:true,roughness:1,alphaTest:.31,side:THREE.DoubleSide,
   });
-  for(const [x,z,h,turn] of bankTrees){
+  // Bake the four established lakeside specimens first so their seeded
+  // shapes are unchanged. The smaller reading gardens share this leaf atlas.
+  for(const [i,[x,z,h,turn]] of [...bankTrees,...(kit.readingWillows||[])].entries()){
+    const garden=i>=bankTrees.length;
     const tree=new THREE.Group();
     tree.position.set(x,0,z);root.add(tree);
     const wood=growingWood('#837155',turn);
     const trunk=[-.073*h,.41*h,.036*h],fork=[-.035*h,.55*h,.018*h];
     wood.limb([[0,-.02,0,.079*h,.58],[-.02*h,.08*h,0,.05*h,.86],[-.04*h,.22*h,.024*h,.044*h],
       [...trunk,.04*h],[...fork,.032*h],[-.012*h,.73*h,.007*h,.016*h]],10);
-    treeFoot(tree,0,0,ground?.heightAt(x,z)??.05,h*.5,turn);
+    const floor=ground?.heightAt(x,z)??.05;
+    treeFoot(tree,0,0,floor,h*.5,turn);
+    if(garden){
+      for(let j=0;j<5;j++){
+        const a=turn+2.4*j,dx=Math.cos(a),dz=Math.sin(a);
+        const r=h*(.123+.045*Math.sin(a*3));
+        wood.limb([[-.026*h,floor+.14,.01*h,.095,.70],
+          [dx*r*.42-.049,floor+.046,dz*r*.42,.067,.72],
+          [dx*r,floor-.024,dz*r,.017,.61]],5);
+      }
+    }
     const pos=[],norm=[],uv=[],rgb=[],indices=[];
     for(let k=0;k<9;k++){
       const yaw=turn+k*2.39996;
@@ -62,7 +75,7 @@ export function addLakeWillows(kit){
       const tip=[dx*reach*h,h*rise,dz*reach*h];
       const bend=[-.062*h+dx*reach*h*.56,(rise-.073)*h, .03*h+dz*reach*h*.47];
       wood.limb([[...start,.025*h,.74],[...bend,.016*h,.94],[...tip,.003*h]],6);
-      for(let j=0;j<8;j++){
+      for(let j=0;j<(garden?6:8);j++){
         const a=yaw+j*2.39996+random()*.71;
         const u=Math.cos(a),v=Math.sin(a);
         const size=h*(.155+.118*random()),width=h*(.20+.139*random());
@@ -100,8 +113,9 @@ export function addLakeWillows(kit){
     }
     g.setIndex(indices);
     const leaves=new THREE.Mesh(g,material);
-    leaves.name='North Lake · willow curtains';leaves.castShadow=leaves.receiveShadow=true;
+    leaves.name=garden?'Reading garden · willow curtains':'North Lake · willow curtains';
+    leaves.castShadow=leaves.receiveShadow=true;
     tree.add(leaves);
-    obstacles.push({x,z,halfX:.28,halfZ:.28});
+    if(!garden)obstacles.push({x,z,halfX:.28,halfZ:.28});
   }
 }

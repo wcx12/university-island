@@ -18,6 +18,7 @@ import { dressSchoolGate } from './school-gate.js';
 import {nearest,roadside,paveApproaches} from './street-approaches.js';
 import { addStreetBlock } from './street-blocks.js';
 import { streetFinishes } from './street-art.js';
+import {addReadingGarden,addSeatSlats} from './reading-garden.js';
 
 // In the residential streets the trees are warm deciduous crowns. The groves
 // around the lecture rooms are silver-green, and pines shelter the headlands.
@@ -117,7 +118,7 @@ export function addScenery(kit) {
   const trees=createCampusTrees(root.parent);
   const lantern=new THREE.MeshStandardMaterial({color:0xf9d4a2,emissive:0xffbc6a,emissiveIntensity:0});
   lantern.userData.lamplight=1.6;
-  const bulbs=[],groveSites=[];
+  const bulbs=[],groveSites=[],readingWillows=[];
   const animateHills = addCoastalTerrain({ ...kit, landContours: [], addTree:trees.add, dressRock });
   const occupied = [];
   const roofGeometry = pitchedRoof();
@@ -151,10 +152,11 @@ export function addScenery(kit) {
   entry.rotation.y = -Math.atan2(.65,.76);
   dressSchoolGate(kit,entry,occupy,finishes,inscription);
 
-  function tree(x,z,h,type) {
+  function tree(x,z,h,type,reading=false) {
     shadow(root,x+.23,z+.12,h*.25,h*.17);
     const angle=type==='pine' ? 0 : (random()+random())*Math.PI;
-    trees.add(x,0,z,h,type,angle);
+    if(reading)readingWillows.push([x,z,h,angle]);
+    else trees.add(x,0,z,h,type,angle);
     groveSites.push([x,z,h]);
     block(x,z,h*.095,h*.095);
   }
@@ -259,8 +261,7 @@ export function addScenery(kit) {
 
   function bench(x,z,angle) {
     const b=group(); b.position.set(x,0,z); b.rotation.y=angle;
-    for(const z of [-.19,0,.19]) box(b,0,.53,z,1.75,.098,.154,colors.timber);
-    for(const y of [.81,1.03]) box(b,0,y,-.25-(y-.81)*.18,1.75,.164,.09,'#a37554');
+    addSeatSlats(b);
     for(const u of [-.63,.63]) {
       box(b,u,.27,0,.108,.49,.38,colors.ink);
       const back=box(b,u,.79,-.31,.08,.70,.082,colors.ink); back.rotation.x=-.18;
@@ -272,16 +273,8 @@ export function addScenery(kit) {
     const radius=4.25*scale;
     if (!vacant(x,z,radius)) return;
     occupy(x,z,radius);
-    cylinder(root,x,.08,z,3.8*scale,3.8*scale,.16,'#cabfa0',10);
-    cylinder(root,x,.23,z,2.66*scale,2.8*scale,.29,colors.pale,8);
-    cylinder(root,x,.39,z,2.55*scale,2.54*scale,.14,'#8a9e69',8);
-    for(let j=0;j<8;j++) {
-      const a=j*Math.PI/4;
-      const px=x+1.62*scale*Math.cos(a), pz=z+1.62*scale*Math.sin(a);
-      cylinder(root,px,.58,pz,.43*scale,.48*scale,.41,'#728b63',7);
-      cylinder(root,px,.83,pz,.30*scale,.32*scale,.19,j%3?'#d4ac69':'#cb8976',7);
-    }
-    tree(x,z,3.7*scale,'willow');
+    addReadingGarden(kit,x,z,scale);
+    tree(x,z,3.7*scale,'willow',true);
     bench(x+3*scale,z+.42,Math.PI/2);
     block(x,z,4.16*scale,4.16*scale);
   }
@@ -433,7 +426,7 @@ export function addScenery(kit) {
   campusBorders(kit,vacant);
   trees.finish();
   const stir=addVerge(kit,groveSites,bulbs);
-  const animateLake = addNorthLake(kit, inscription);
+  const animateLake = addNorthLake({...kit,readingWillows}, inscription);
   return elapsed => {
     trees.wind(elapsed);stir(elapsed);
     animateLeaves(elapsed);

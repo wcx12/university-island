@@ -34,6 +34,9 @@ function mergeBatch(root, pieces, inverseRoot, ambientAt) {
   const uvs=textured ? new Float32Array(2*vertexCount) : null;
   const indices=needsIndex ? (vertexCount<=65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount)) : null;
   const worldToBatch=new THREE.Matrix4(), normalMatrix=new THREE.Matrix3(), v=new THREE.Vector3();
+  // Preserve optional groups of whole triangles for distance grading.
+  // Any ungraded object in the same finish stays in the first draw range.
+  const bands=pieces.some(p=>p.geometry.userData.detailBands)?[]:null;
   let offset=0, nextIndex=0;
   for (const {mesh,geometry,mirrored} of pieces) {
     const {position,normal,color,uv}=geometry.attributes;
@@ -60,6 +63,11 @@ function mergeBatch(root, pieces, inverseRoot, ambientAt) {
     }
     if (indices) {
       const index=geometry.index, count=index?.count ?? position.count;
+      if(bands){
+        const source=geometry.userData.detailBands;
+        if(source)for(const [start,size,level] of source)bands.push([nextIndex+start,size,level]);
+        else bands.push([nextIndex,count,0]);
+      }
       for (let i=0;i<count;i++) indices[nextIndex+i]=offset+(index ? index.getX(i) : i);
       // WebGL flips the front face for a mirrored mesh. Preserve that winding
       // when its reflection is baked into the positions of a non-mirrored batch.
@@ -80,6 +88,7 @@ function mergeBatch(root, pieces, inverseRoot, ambientAt) {
     material.vertexColors=true;
   }
   if (indices) geometry.setIndex(new THREE.BufferAttribute(indices,1));
+  if (bands?.length) geometry.userData.detailBands=bands;
   geometry.computeBoundingSphere();
   const joined=new THREE.Mesh(geometry,material);
   joined.castShadow=first.mesh.castShadow;

@@ -18,7 +18,8 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
     const tone=paint(hex);c.push(tone.r,tone.g,tone.b);
     return p.length/3-1;
   }
-  const mulch=species==='reed' ? 0x738965 : 0x887858;
+  const garden=planter==='garden';
+  const mulch=garden?0x64523b:species==='reed' ? 0x738965 : 0x887858;
   // One low feathered skirt anchors the clumps into the soil.
   const center=vertex(0,.014,0,mulch),n=28;
   for(let i=0;i<n;i++) {
@@ -27,7 +28,9 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
   }
   for(let i=0;i<n;i++) indices.push(center,1+(i+1)%n,1+i);
   const count=Math.min(95,Math.max(8,Math.ceil(length*width*(planter?16:3.3))));
+  const starts=[];
   for(let i=0;i<count;i++) {
+    starts.push(indices.length);
     const a=random()*Math.PI*2,r=Math.sqrt(random())*.46;
     const u=planter?(random()-.5)*(length-.21):r*Math.cos(a)*length;
     const v=planter?(random()-.5)*width*.78:r*Math.sin(a)*width;
@@ -46,15 +49,26 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
     }
     if(i%3===0) continue;
     const head=scale*(wild?.89:.72), tip=u+.073*Math.cos(i);
-    const b=vertex(u-.013,.04,v,shade);
-    vertex(u+.015,.04,v,green);vertex(tip,head,v,green);indices.push(b,b+1,b+2);
+    const foot=garden?.007:.04;
+    const b=vertex(u-.013,foot,v,shade);
+    vertex(u+.015,foot,v,green);vertex(tip,head,v,green);indices.push(b,b+1,b+2);
     if(golden) {
       const mid=vertex(tip,head+.026,v,0x78552e);
+      if(garden){
+        // A dark raised cone and gently swept petals read from the bench.
+        const cone=vertex(tip,head+.038,v,0x764024);
+        for(let k=0;k<8;k++){
+          const t=k*Math.PI*.25;
+          vertex(tip+.016*Math.cos(t),head+.017,v+.016*Math.sin(t),0x6c4128);
+        }
+        for(let k=0;k<8;k++)indices.push(cone,cone+1+(k+1)%8,cone+1+k);
+      }
       for(let k=0;k<8;k++) {
-        const t=k*Math.PI*.25,arm=scale*.092;
-        const petal=vertex(tip+Math.cos(t-.24)*arm*.45,head+.012,v+Math.sin(t-.24)*arm*.45,0xc99543);
-        vertex(tip+Math.cos(t)*arm,head-.02,v+Math.sin(t)*arm,0xe2b45e);
-        vertex(tip+Math.cos(t+.29)*arm*.52,head+.01,v+Math.sin(t+.29)*arm*.52,0xe2b45e);
+        const t=k*Math.PI*.25,arm=scale*(garden?.129+.012*Math.sin(t*3+i):.092);
+        const edge=garden?.31:.24, reach=garden?.81:.45, back=garden?.84:.52;
+        const petal=vertex(tip+Math.cos(t-edge)*arm*reach,head+.012,v+Math.sin(t-edge)*arm*reach,0xc99543);
+        vertex(tip+Math.cos(t)*arm,head-(garden?.003:.02),v+Math.sin(t)*arm,garden?0xf2c057:0xe2b45e);
+        vertex(tip+Math.cos(t+.29)*arm*back,head+.01,v+Math.sin(t+.29)*arm*back,0xe2b45e);
         indices.push(mid,petal,petal+1,mid,petal+1,petal+2);
       }
     } else if(planter) {
@@ -83,6 +97,12 @@ export function plantBorder(parent,x,z,length,width,angle,species,seed,base=.035
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
+  // Keep the mulch and a mix of seed heads and blades at every distance.
+  // An entire plant travels together, including its stem and all petals.
+  const bands=geometry.userData.detailBands=[[0,starts[0],0]];
+  for(const [i,start] of starts.entries()){
+    bands.push([start,(starts[i+1]??indices.length)-start,(i+Math.floor(i/3))%3]);
+  }
   const bed=new THREE.Mesh(geometry,foliage);
   bed.name='Campus perennial border';bed.receiveShadow=true;
   parent.add(bed);

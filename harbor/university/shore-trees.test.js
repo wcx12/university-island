@@ -53,6 +53,34 @@ test('The four lake willows keep their footprints, share the bark and have drapi
   assert.ok(leaves>0);
 });
 
+test('Reading gardens share lake foliage without moving a single bank willow or duplicating obstacles',t=>{
+  const kit=garden(t);
+  addLakeWillows(kit);
+  const lake=kit.root.children.slice(),obstacles=kit.obstacles.slice();
+  kit.root.clear();
+  kit.obstacles.length=0;
+  kit.readingWillows=[[-36,-46,3.26,.53],[-46,-46,3.18,1.93],[-50,0,3.04,.16],[111,14,3.42,2.19]];
+  addLakeWillows(kit);
+  const trees=kit.root.children;
+  assert.equal(trees.length,8);
+  assert.deepEqual(kit.obstacles,obstacles);
+  const sheet=trees[0].getObjectByName('North Lake · willow curtains').material;
+  for(const [i,tree] of trees.entries()){
+    const bank=i<4;
+    const mesh=tree.getObjectByName((bank?'North Lake':'Reading garden')+' · willow curtains');
+    assert.equal(mesh.material,sheet);
+    assert.equal(mesh.geometry.index.count/3,9*16*(bank?8:6));
+    tree.traverse(m=>{if(m.geometry)verify(m.geometry);});
+    if(bank){
+      assert.deepEqual(tree.position,lake[i].position);
+      for(const [k,node] of lake[i].children.entries()){
+        const original=node.geometry.attributes;
+        for(const id of Object.keys(original))assert.deepEqual(tree.children[k].geometry.attributes[id].array,original[id].array);
+      }
+    }
+  }
+});
+
 test('Roadside planting keeps its sites, batches into shared materials and limits geometry',t=>{
   const kit=garden(t),sites=[];
   addAutumnCampus(kit,(x,z)=>sites.push([x,z]));
