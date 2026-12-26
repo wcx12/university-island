@@ -552,6 +552,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     stage.classList.toggle('driving',value);
     $('.drive-hud').hidden = !value; $('.touch').hidden = !value;
     if (!value) {
+      if(campus) $('#mini-map').setAttribute('aria-pressed','false');
       silence();
       // The overview uses its own camera. Consulting it between two legs of
       // a trip should preserve the player's eyes, including first-person yaw.
@@ -638,7 +639,13 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if (e.code==='ShiftLeft' || e.code==='ShiftRight') keys.add(e.code);
       if (student.key(e)) { e.preventDefault();return; }
     }
-    if (driving && e.key==='Escape') { e.preventDefault(); setDriving(false); return; }
+    if (driving && e.key==='Escape') {
+      e.preventDefault();
+      const expanded=stage.querySelector('#mini-map[aria-pressed=true]');
+      if(expanded) expanded.setAttribute('aria-pressed','false');
+      else setDriving(false);
+      return;
+    }
     if (e.target.closest('select,textarea,input,[contenteditable="true"]')) return;
     if (!mapOnScreen || (e.target !== document.body && !stage.contains(e.target) && e.target !== $('#drive'))) return;
     // A focused overview handles its own arrow keys for panning.
@@ -841,6 +848,9 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     const radar = $('#mini-map');
     if (campus) {
       radar.onclick=()=>radar.setAttribute('aria-pressed',String(radar.getAttribute('aria-pressed')!=='true'));
+      stage.addEventListener('focusin',event=>{
+        if(event.target!==radar && radar.getAttribute('aria-pressed')==='true')radar.setAttribute('aria-pressed','false');
+      });
       radar.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();radar.click();}};
     }
     const map = radar.getContext('2d');

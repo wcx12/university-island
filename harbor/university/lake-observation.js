@@ -57,6 +57,18 @@ function focusImage(img, sight) {
   img.style.transform = 'scale(' + sight.zoom + ') translate(' + (-left * 100) + '%, ' + (-top * 100) + '%)';
 }
 
+// Reading-mode saves contain a subject ID. Reuse the viewfinder crop without
+// writing a second copy of the source image into the visitor's storage.
+export function lakeMemory(lang) {
+  for(const {id} of sights){
+    const frame=capturedFrame(id);
+    if(frame)return {url:frame,caption:lang==='zh'?'我拍的北湖':'My lake photo'};
+  }
+  const subject=sights.find(s=>hasLakePhoto(s.id));
+  if(subject)return {url:lakePhotoURL(),caption:lang==='zh'?'北湖 · '+subject.zh:'Lake · '+subject.en,
+    frame:img=>focusImage(img,subject)};
+}
+
 async function downloadPhotos(photo, t) {
   const needsOriginal = sights.some(sight => !capturedFrame(sight.id));
   if (needsOriginal) {

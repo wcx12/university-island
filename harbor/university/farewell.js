@@ -1,4 +1,4 @@
-import {capturedFrame} from './lake-observation.js';
+import {lakeMemory} from './lake-observation.js';
 import {eveningItems} from './evening-markup.mjs';
 
 // Use only photos and objects available in this browser. The printed views are
@@ -11,14 +11,16 @@ export function farewellStrip(state,lang){
   strip.append(label);
   const frames=document.createElement('div');
   const art=file=>document.body.dataset.base+'assets/harbor/'+file+(document.body.dataset.assetRevision||'');
-  const add=(url,caption)=>{
+  const add=(url,caption,frame)=>{
     const photo=document.createElement('figure'),img=document.createElement('img'),text=document.createElement('figcaption');
     img.alt='';img.src=url;text.textContent=caption;
-    photo.append(img,text);frames.append(photo);
+    const mount=document.createElement('div');
+    if(frame){mount.className='lake-crop';frame(img);}
+    mount.append(img);photo.append(mount,text);frames.append(photo);
   };
   add(art('university-view.webp'),t('初到校园','First day'));
-  const photo=['ducks','fish','alpaca'].map(capturedFrame).find(Boolean);
-  if(photo) add(photo,t('我拍的北湖','My lake photo'));
+  const photo=lakeMemory(lang);
+  if(photo) add(photo.url,photo.caption,photo.frame);
   else if(state.deskPath) add(art('photo-hunt/center.webp'),state.deskPath.split('').join(' → '));
   else add(art('north-lake.webp'),t('北湖岸边','North Lake'));
   add(art('hillside-living.webp'),t('毕业那天','Graduation'));

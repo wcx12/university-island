@@ -117,6 +117,12 @@ try {
   await check('Keyboard focus stays in play; planning a route preserves first person and walking', async page => {
     await page.goto(campus + '#walk-campus');
     await page.locator('.stage.driving').waitFor();
+    const radar=page.locator('#mini-map');
+    await radar.press('Enter');
+    assert.equal(await radar.getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await radar.getAttribute('aria-pressed'),'false');
+    assert.equal(await page.locator('.stage.driving').count(),1);
     const controls = await page.locator('.stage button:visible').count();
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let step = 0; step < controls + 3; step++) {

@@ -65,6 +65,11 @@ function lakebedTile() {
     const index=(y*size+x)*4;
     pixels[index]=255*THREE.MathUtils.clamp(.25+stone*(lit-.17),0,1);
     pixels[index+1]=255*(1-THREE.MathUtils.smoothstep(margin,.025,.16));
+    // A soft, tileable envelope breaks the wave train into uneven clusters.
+    pixels[index+2]=255*THREE.MathUtils.smoothstep(
+      .56*Math.sin(turn*(u*2+v)+1.1*Math.cos(turn*3*v))
+      +.37*Math.sin(turn*(v*5-u*2)+.83*Math.sin(turn*4*u))
+      +.19*Math.cos(turn*(u*8+v*3)), -.7,.8);
     pixels[index+3]=255;
   }
   const map=new THREE.DataTexture(pixels,size,size);
@@ -137,11 +142,14 @@ export function addLakeWater(kit,{shoreline,island}) {
         diffuseColor.rgb=mix(diffuseColor.rgb,lakeSky*vec3(.68,.8,.86),.11+.42*sheen);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.22,.19),clamp(roof*.31+dock*.20+canopy*.34,0.,.52));
         float breeze=smoothstep(.09,.90,sin(p.x*1.27+p.y*.29+sin(p.y*.64))*.55+crossWave*.32+cos(p.x*.37-p.y*.57)*.26);
-        float glint=smoothstep(.79,1.,swell)*breeze*fade;
+        // Cross ripples interrupt the long parallel bands on the duck camera.
+        float patchLight=texture2D(lakeDetail,p*.115+broken*.013+vec2(.009,-.004)*lakeTime).b;
+        float sparkle=.7*swell+.18*crossWave+.18*sin(phase*.56-p.x*6.5+bedLight);
+        float glint=smoothstep(.69,1.01,sparkle)*(.12+.88*breeze)*patchLight*fade;
         float crossing=sin(p.x*5.4+p.y*3.3+lakeTime*.67+swell*.7);
         float caustic=pow(max(0.,1.-abs(crossing+crossWave)*.92),8.)*fade;
         float shelf=clamp((diffuseColor.g-diffuseColor.b)*8.,0.,1.)*(1.-.75*shoal);
-        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+lakeSun*.23*glint+vec3(.004,.007,.006)*swell*fade;
+        diffuseColor.rgb+=vec3(.043,.043,.021)*caustic*shelf+lakeSun*.26*glint+vec3(.004,.007,.006)*swell*fade;
       `)
       .replace('#include <opaque_fragment>',`
         // Reflect the four pavilion lights and the near bridge rail at the
@@ -151,7 +159,7 @@ export function addLakeWater(kit,{shoreline,island}) {
         float post=clamp(floor(bridge.x/2.75+.5),-2.,2.);
         bridge-=vec2(post*2.75,0.)+slope*(2.96-.485*post*post);
         float streak=exp(-5.*length(lamp*vec2(1.05,.45)))+exp(-6.*length(bridge*vec2(1.25,.58)));
-        outgoingLight+=vec3(1.,.52,.21)*lakeLights*streak*(.27+.65*glint+.19*fade*swell);
+        outgoingLight+=vec3(1.,.52,.21)*lakeLights*streak*(.36+.72*glint+.23*fade*swell);
         #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         // Shade the crests with the same daylight that falls on the bridge.

@@ -204,7 +204,7 @@ export function createDriveActivities({
     if (hunt.hasModal()) return;
     const point = pin ? parking(stops.find(s=>s.id === pin.dataset.stopId)) :
       onMini ? miniAt(event) : groundAt(event);
-    moveTo(point);
+    if(moveTo(point) && onMini)radar.setAttribute('aria-pressed','false');
   }
   function moveTo(point, followTrip = false, label = '') {
     walkLabel=followTrip ? destination?.[lang]?.name : label;

@@ -34,4 +34,12 @@ export async function checkEvening(page,campus) {
   assert.equal(state.deskPath,'ABCD');
   assert.equal(state.packed,'annotated');
   assert.ok(state.shelf.includes('annotated'));
+  await page.goto(campus+'?view=read#visit-north-lake');
+  await page.locator('.lake-marker[data-subject=ducks]').click();
+  await page.locator('.lake-shutter').click();
+  await page.goto(campus+'?view=read#after-class');
+  await page.locator('#evening-shelf-tab').click();
+  await album.locator('.lake-crop img').evaluate(image=>image.decode());
+  assert.match(await album.locator('figcaption').nth(1).textContent(),/鸭群/);
+  assert.equal((await read()).deskPath,'ABCD');
 }

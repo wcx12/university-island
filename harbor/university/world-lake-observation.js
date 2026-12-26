@@ -5,9 +5,9 @@ import { hasLakePhoto, recordLakePhoto, saveLakeStrip } from './lake-observation
 // The duck and fish frames cover the full swimming loops, including the ducklings.
 const lookouts = [
   {subject:'ducks', name:['Duck family','鸭群'], x:19.2,z:-78.5,
-    eye:[19.2,6.2,-76.8], aim:[29.8,.48,-79.6], width:12.8},
+    eye:[19.2,6.2,-76.8], aim:[29.7,.42,-79.7], width:10.4},
   {subject:'fish', name:['Koi','游鱼'], x:35.3,z:-65.5,
-    eye:[35.5,5.8,-63.4], aim:[35.3,.20,-68.5], width:9.2},
+    eye:[35.5,8.3,-63.4], aim:[35.3,.20,-69.4], width:8.8},
   {subject:'alpaca', name:['Alpaca','羊驼'], x:43.5,z:-62.3,
     eye:[41.5,3.7,-59.9], aim:[45.7,1.23,-64.7], width:8},
 ];

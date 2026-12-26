@@ -43,6 +43,8 @@
 .farewell-strip figure::before {content:"";position:absolute;top:-5px;left:29%;width:42%;height:12px;
  background:#ddbd76aa;transform:rotate(5deg)}
 .farewell-strip img {width:100%;aspect-ratio:1.38;object-fit:cover;display:block}
+.farewell-strip .lake-crop {overflow:hidden;aspect-ratio:1.38}
+.farewell-strip .lake-crop img {position:relative;left:-19%;width:138%;max-width:none;height:100%;transform-origin:0 0}
 .farewell-strip figcaption {font:600 clamp(10px,2.8vw,14px)/1.5 KaiTi,Georgia,serif;text-align:center;margin:6px 0 3px;color:#384d61}
 .farewell-strip blockquote {margin:6px 0;color:#2c5071;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.7 KaiTi,Georgia,serif}
 #wolf-encounter {--speaker:#375d50;--portrait:url(thumb-wolf.webp)}
@@ -74,4 +76,19 @@
 }
 @media(max-height:520px) and (min-width:565px) {
   .stage.driving .lake-listen {top:calc(var(--rail-top) + 46px)}
+}
+
+/* When enlarged, the map floats below the controls. Right-click routing still
+   uses the real canvas rectangle, including its scaled mobile dimensions. */
+@media (max-width:850px) {
+  .university .stage.driving .ticket-rail #mini-map[aria-pressed=true] {
+    position:fixed;top:calc(var(--rail-top) + 96px);right:var(--rail-right);
+    width:min(380px,84vw,46vh);z-index:1
+  }
+}
+@media (max-height:520px) and (min-width:565px) {
+  .university .stage.driving .ticket-rail #mini-map[aria-pressed=true] {
+    position:fixed;top:calc(var(--rail-top) + 90px);left:var(--rail-left);right:auto;
+    width:min(380px,42vw,calc(150vh - 264px));z-index:1
+  }
 }
