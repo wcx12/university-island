@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import {addLakeWillows} from './lake-willows.js';
 
-// Thin folded leaves share a single coloured mesh, including the reed beds
-// and the willows. Their two faces catch different light as the bank curves.
+// Reeds and lily pads share a coloured mesh. The two faces of each folded
+// leaf catch different light as the bank curves.
 export function plantLakeBank(kit) {
-  const {root,beam,cylinder,obstacles}=kit;
+  const {root,beam,cylinder}=kit;
   const positions=[], colours=[], colour=new THREE.Color();
   function triangle(a,b,c,tint) {
     positions.push(...a,...b,...c);
@@ -18,65 +19,7 @@ export function plantLakeBank(kit) {
     triangle(start,left,middle,tint); triangle(left,tip,middle,tint);
     triangle(start,middle,right,back); triangle(middle,tip,right,back);
   }
-  function willowCrown(center,h,a,k) {
-    const rings=[];
-    // Each bough has a rounded crown and a much longer, irregular hanging
-    // skirt on its sunward end. The neighbouring crowns overlap at the fork.
-    for(const [height,width] of [[.122,.11],[.080,.70],[-.012,1],[-.091,.84],[-.168,.37]]) {
-      const ring=[];
-      for(let i=0;i<9;i++) {
-        const u=i*2*Math.PI/9, tip=Math.max(0,Math.cos(u)), irregular=1+.095*Math.sin(i*2.13+k);
-        const radial=Math.cos(u)*width*h*.211*irregular, cross=Math.sin(u)*width*h*.18*irregular;
-        const fall=Math.max(0,-height)*h*tip*(.72+.34*Math.sin(i*4.42+k));
-        ring.push([center[0]+Math.cos(a)*radial-Math.sin(a)*cross,
-          center[1]+height*h-fall,center[2]+Math.sin(a)*radial+Math.cos(a)*cross]);
-      }
-      rings.push(ring);
-    }
-    const tones=['#a6b86e','#96ac63','#849e5c','#75985b','#698b55'];
-    for(let j=1;j<rings.length;j++) {
-      const high=rings[j-1], low=rings[j];
-      for(let i=0;i<9;i++) {
-        const next=(i+1)%9, shade=Math.min(4,j-1+Number((i*3+k)%7<3));
-        triangle(high[i],high[next],low[i],tones[shade]);
-        triangle(high[next],low[next],low[i],tones[shade]);
-      }
-    }
-    for(let i=1;i<8;i++) {
-      triangle(rings[0][0],rings[0][i+1],rings[0][i],tones[0]);
-      triangle(rings[4][0],rings[4][i],rings[4][i+1],tones[4]);
-    }
-  }
-  function willow(x,z,h,turn) {
-    const trunk=[x-.08*h,.46*h,z+.035*h], branch=[x-.06*h,.61*h,z];
-    beam(root,[x,0,z],trunk,.060*h,'#675b43');
-    beam(root,trunk,branch,.043*h,'#726244');
-    for(let k=0;k<6;k++) {
-      const a=turn+k*2.39996, dx=Math.cos(a), dz=Math.sin(a);
-      const bend=[x+dx*.142*h,h*(.72+.047*Math.cos(k)),z+dz*.137*h];
-      const crown=[x+dx*.249*h,h*(.77+.065*Math.sin(2*k)),z+dz*.238*h];
-      beam(root,k%2?branch:trunk,bend,.028*h,'#7c734e'); beam(root,bend,crown,.019*h,'#7b8156');
-      willowCrown(crown,h,a,k);
-      for(let n=0;n<5;n++) {
-        const b=a+(n-2)*.34, u=Math.cos(b), v=Math.sin(b);
-        const start=[crown[0]+u*.063*h,crown[1],crown[2]+v*.050*h];
-        const arc=[start[0]+u*h*(.096+.016*(n%2)),start[1]-.112*h,start[2]+v*h*.113];
-        const tip=[arc[0]+u*.031*h,h*(.18+.052*((k+2*n)%6)),arc[2]+v*.031*h];
-        beam(root,start,arc,.0095*h,'#81965c');
-        beam(root,arc,tip,.0049*h,'#91a163');
-        for(let j=0;j<5;j++) {
-          const f=(j+.1)/5, flip=(j%2?1:-1), spread=.048-.017*f;
-          const at=arc.map((p,i)=>p+(tip[i]-p)*f);
-          const end=[at[0]+(u*.03-v*spread*flip)*h,at[1]-h*(.076+.029*Math.sin(2*k+j)),at[2]+(v*.03+u*spread*flip)*h];
-          leaf(at,end,h*(.020-.008*f),b+.7,h*.009,k%2?'#b3c67a':'#9cae68',k%2?'#9caf69':'#829e61');
-        }
-      }
-    }
-    obstacles.push({x,z,halfX:.28,halfZ:.28});
-  }
-  willow(23.3,-68.0,4.95,.36); willow(48.5,-67.8,5.38,1.7);
-  willow(55.5,-84.8,5.12,2.46); willow(32.8,-89.1,5.62,.80);
-
+  addLakeWillows(kit);
   for(const [x,z,a] of [[21.4,-77.4,.2],[24.7,-85.9,.5],[37.3,-87.7,-.6],[51.1,-84.5,.5],[51.9,-74.9,.9],[45.9,-69.0,2.2]]) {
     for(let k=0;k<10;k++) {
       const b=a+k*2.39996, dx=Math.cos(b), dz=Math.sin(b);
@@ -119,7 +62,7 @@ export function plantLakeBank(kit) {
   geo.computeVertexNormals();
   geo.translate(-39,0,78);
   const leaves=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:1}));
-  leaves.name='North Lake · willow leaves, reeds and floating pads';
+  leaves.name='North Lake · reeds and floating pads';
   leaves.position.set(39,0,-78);
   leaves.castShadow=leaves.receiveShadow=true;
   root.add(leaves);

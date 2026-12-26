@@ -80,24 +80,27 @@ function makeTree(kind,seed,distant) {
   // different outlines even at the scale of the full island.
   function crown(x,y,z,rx,h,rz,shape,levels,sides=7) {
     const start=pos.length/3, phase=rnd()*TAU;
-    const radii=Array.from({length:sides},()=>.88+.23*rnd());
+    const radii=Array.from({length:sides},()=>.75+.45*rnd());
     const lobes=Array.from({length:sides},()=>rnd());
     const shade=.91+.13*rnd(), tile=shape==='willow'?2:shape==='needles'?1:0;
     const variationCount=sides;
     if(distant) {
       if(rx<.09) return;
       sides=5;
-      levels=[levels[0],levels[shape==='needles'?1:2],levels.at(-1)];
+      levels=[levels[0],levels[2],levels.at(-1)];
     }
     for(let k=0;k<levels.length;k++) for(let j=0;j<=sides;j++) {
       const i=Math.floor((j%sides)*variationCount/sides), [r,t]=levels[k], a=phase+TAU*(j%sides)/sides+.09*k;
-      const fringe=shape==='needles'&&k===1 ? -.21*(i%2) : shape==='willow'&&k<=1 ? -.22*lobes[i] : 0;
-      const f=t+fringe+(k&&k<levels.length-1 ? (lobes[i]-.5)*.16 : 0);
-      const radius=r*radii[i]*(1+.054*Math.cos(i*4.3+k*2.1));
+      const pine=shape==='needles';
+      const fringe=pine && k===1 ? -.16*lobes[i] : shape==='willow'&&k<=1 ? -.22*lobes[i] : 0;
+      const f=t+fringe+(k&&k<levels.length-1 ? (lobes[i]-.5)*.23 : 0);
+      const radius=r*radii[i]*(1+.12*Math.cos(i*4.3+k*2.1));
       const light=Math.min(1,Math.max(0,t*.95+.16*(lobes[i]-.3)));
       color.copy(low).lerp(mid,Math.min(1,.07+light*1.7)).lerp(tip,Math.max(0,(light-.5)*1.13));
       color.multiplyScalar(shade*(t<.33?.81:t>.78?1.12:1));
-      vertex(x+Math.cos(a)*rx*radius,y+h*f,z+Math.sin(a)*rz*radius,color,j/sides,1-t,tile);
+      const drift=(pine?.34:.19)*(t-.4);
+      vertex(x+rx*(Math.cos(a)*radius+drift*Math.sin(phase)),y+h*f,
+        z+rz*(Math.sin(a)*radius+drift*Math.cos(phase)),color,j/sides,1-t,tile);
     }
     connect(start,sides,levels.length);
   }
@@ -106,18 +109,20 @@ function makeTree(kind,seed,distant) {
   const lobed=[[.03,0],[.85,.17],[1,.52],[.62,.84],[.035,1]];
   const tapered=[[.04,0],[.82,.24],[1,.56],[.52,.84],[.025,1]];
   const hanging=[[.035,0],[.63,.22],[1,.64],[.73,.88],[.035,1]];
-  const needles=[[.04,.17],[1,.19],[.66,.45],[.035,1]];
+  // Flattened, rising boughs with light on the tips. Use almost the same
+  // number of faces as the former cones, but one more ring around the crown.
+  const needles=[[.04,.16],[.75,.22],[1,.53],[.51,.77],[.03,.94]];
   const yaw=rnd()*TAU;
   if(kind==='pine') {
     // The whorls extend in different directions. Dark gaps expose the leader.
     for(let j=0;j<5;j++) {
-      const a=yaw+j*2.4, y=.36+j*.086, reach=.20-j*.018;
+      const a=yaw+j*2.4, y=.32+j*.094, reach=.177-j*.014;
       const dx=Math.cos(a)*reach, dz=Math.sin(a)*reach;
       branch([[lean*.8,y,drift*.8,.019],[dx*.65,y+.034,dz*.65,.012],[dx,y+.088,dz,.006]]);
-      const w=.19-j*.011;
-      crown(dx,y+.034,dz,w*1.22,.208-j*.014,w,'needles',needles,9);
+      const w=.219-j*.013;
+      crown(dx,y+.011,dz,w*1.24,.236-j*.012,w,'needles',needles,7);
     }
-    crown(lean*1.3,.67,drift,.175,.37,.155,'needles',needles,9);
+    crown(lean*1.3,.67,drift,.182,.353,.186,'needles',needles,7);
   } else if(kind==='poplar') {
     for(let j=0;j<3;j++) {
       const a=yaw+j*2.3, dx=.108*Math.cos(a), dz=.108*Math.sin(a), y=.33+j*.095;

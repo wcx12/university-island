@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {growingWood,treeFoot} from './tree-bark.js';
 
 function randomSequence(seed) {
   return () => {
@@ -11,12 +12,12 @@ function randomSequence(seed) {
 // and lighter edge, which stay visible at pavement distance.
 function leafSpray(maple) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width=512; canvas.height=256;
   const ctx = canvas.getContext('2d');
   const rand = randomSequence(maple ? 194 : 39);
   const leaves = maple
-    ? ['#dc4f2a','#ba4724','#ee7337','#ed8a3d','#cb5332','#df6739']
-    : ['#f5bd39','#e6a72c','#ffda57','#f9cc49','#f4b740','#efd563'];
+    ? ['#cd512b','#a5452f','#db6e38','#e08f4c','#b74f32','#db7745']
+    : ['#e2af3d','#cf9031','#f3cc65','#ebc150','#e6ad48','#c4b455'];
   function sprig(x,y,length,angle,depth) {
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const ex = x + length*dx, ey = y + length*dy;
@@ -29,12 +30,12 @@ function leafSpray(maple) {
         sprig(x+length*.68*dx,y+length*.68*dy,length*(.56+rand()*.15),angle+side*(.50+rand()*.39),depth-1);
     }
     if (depth > 1) return;
-    for (let i=0;i<9;i++) {
-      const t=rand(), side=i%2?1:-1, reach=5+rand()*9;
+    for (let i=0;i<6;i++) {
+      const t=rand(), side=i%2?1:-1, reach=5+rand()*17;
       ctx.save();
       ctx.translate(x+length*t*dx-side*dy*reach,y+length*t*dy+side*dx*reach);
       ctx.rotate(angle+Math.PI/2+side*(.34+rand()*.7));
-      const size=.75+rand()*.52;
+      const size=.56+rand()*.56;
       ctx.scale(size,size);
       ctx.fillStyle=leaves[Math.floor(rand()*leaves.length)];
       ctx.beginPath(); ctx.moveTo(0,1);
@@ -46,12 +47,18 @@ function leafSpray(maple) {
         ctx.bezierCurveTo(2,-19,11,-17,10,-12);
       }
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle='rgba(255,230,148,.48)'; ctx.lineWidth=.75;
+      ctx.strokeStyle='rgba(255,230,148,.57)'; ctx.lineWidth=.85;
       ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-11); ctx.stroke();
       ctx.restore();
     }
   }
-  for (const angle of [-2.0,-1.58,-1.13]) sprig(126,229,61,angle,3);
+  for(const [index,angles] of [[0,[-2.12,-1.57,-1.22]],[1,[-1.83,-1.32,-.96]]]){
+    ctx.save();
+    ctx.translate(256*index,0);
+    ctx.beginPath();ctx.rect(2,2,252,252);ctx.clip();
+    for(const [i,angle] of angles.entries())sprig(123,237,59+5*(i===1)-4*index,angle,3);
+    ctx.restore();
+  }
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=4;
@@ -111,8 +118,8 @@ function driftingLeaves(scene,trees) {
 export function addAutumnCampus(kit, occupy) {
   const sites=[];
   const materials=[false,true].map(maple=>new THREE.MeshStandardMaterial({
-    map:leafSpray(maple),side:THREE.DoubleSide,alphaTest:.42,roughness:1,vertexColors:true,
-    emissive:maple?'#ae5039':'#bb984e',emissiveIntensity:.38,
+    map:leafSpray(maple),side:THREE.DoubleSide,alphaTest:.36,roughness:1,vertexColors:true,
+    emissive:maple?'#ae5039':'#bb984e',emissiveIntensity:.078,
   }));
   const litterMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
   const up=new THREE.Vector3(0,1,0);
@@ -124,47 +131,62 @@ export function addAutumnCampus(kit, occupy) {
     tree.position.set(x,0,z);
     occupy(x,z,h*.35);
     kit.obstacles.push({x,z,halfX:.24,halfZ:.24});
-    const bark=maple?'#664e42':'#665641';
-    const lean=(rand()-.5)*.4;
-    kit.cylinder(tree,lean*.3,h*.20,0,h*.027,h*.043,h*.40,bark,9);
-    kit.beam(tree,[lean*.3,h*.38,0],[lean,h*.65,h*.035],h*.024,bark);
-    kit.beam(tree,[lean,h*.63,h*.035],[-lean,h*.88,h*.08],h*.014,bark);
-    for(let j=0;j<3;j++) {
-      const a=2.09*j+index, dx=Math.cos(a), dz=Math.sin(a);
-      kit.beam(tree,[dx*.04,.35,dz*.04],[dx*h*.085,.048,dz*h*.085],.065,bark);
+    const timber=growingWood(maple?'#866550':'#807052',index);
+    const lean=(rand()-.5)*.63, drift=.18*Math.sin(index*1.733);
+    const base=kit.ground?.heightAt(x,z)??0;
+    treeFoot(tree,0,0,base,h*.44,index);
+    const axis=t=>[lean*(1.45*t+.25*Math.sin(10*t)),t*h,drift*(t+.62*Math.sin(8*t))];
+    timber.limb([[0,-.02,0,h*.055,.5],[.02,.21,0,h*.043,.77],
+      [...axis(.12),h*.034,.96],[...axis(.24),h*.030,1],[...axis(.38),h*.028,.94],
+      [...axis(.55),h*.022,.83],[...axis(.69),h*.015,.87],[...axis(.91),h*.003,1]],11);
+    for(let j=0;j<5;j++){
+      const a=1.257*j+index, dx=Math.cos(a), dz=Math.sin(a),r=h*(.07+.026*Math.sin(a*2.5));
+      timber.limb([[dx*.06,.54,dz*.06,.11,.87],[dx*.24,base+.12,dz*.24,.086,.81],
+        [dx*r,base-.035,dz*r,.032,.55]],5);
     }
     const pos=[],uv=[],tints=[],norm=[],indices=[];
-    const range=maple ? .48 : .45;
-    function spray(cx,cy,cz,yaw,width,height,tilt,tint) {
+    const range=maple ? .47 : .43;
+    const wind=1.96*index;
+    const brush=randomSequence(41+index*329);
+    // Small irregular fans grow from the last fork. Their outer edges curl
+    // around the tuft so a grazing view never sees a full flat sheet.
+    function spray(anchor,yaw,width,height,tilt,tint) {
       const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
       const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
       const length=new THREE.Vector3().addScaledVector(forward,Math.sin(tilt)).addScaledVector(up,Math.cos(tilt));
-      const center=new THREE.Vector3(cx,cy,cz), first=pos.length/3;
-      const normal=forward.clone().multiplyScalar(.36).add(up).normalize();
-      // Bend the stem and fold each side of the spray. The crown remains
-      // rounded even when a visitor looks straight across it at eye level.
-      for(const v of [0,.5,1]) for(const u of [0,.5,1]) {
-        const fold=Math.abs(u-.5);
-        const point=center.clone().addScaledVector(side,(u-.5)*width).addScaledVector(length,(v-.42)*height);
-        point.addScaledVector(forward,height*(v*v*.23-fold*.12));point.y-=height*(v*v*.18+fold*.17);
-        const n=normal.clone().addScaledVector(side,(u-.5)*.54).normalize();
-        pos.push(point.x,point.y,point.z);uv.push(u,v);norm.push(n.x,n.y,n.z);
-        const light=tint*(.82+.18*v+.035*fold);tints.push(light,light,light);
+      const first=pos.length/3, normal=forward.clone().multiplyScalar(.64).add(up).normalize();
+      const sheet=brush()<.5?0:1, mirror=brush()<.5, ochre=brush()-.5;
+      const sag=.06+.20*brush(), twist=.44*(brush()-.5);
+      for(const [u,v] of [[.5,.54],[0,0],[1,0],[1,1],[0,1]]) {
+        const offset=u-.5, fold=Math.abs(offset);
+        const point=anchor.clone().addScaledVector(side,offset*width*(.78+.31*v)).addScaledVector(length,(v-.08)*height);
+        point.addScaledVector(forward,height*(.10-fold*.32)*v);
+        point.y-=height*(v*v*sag+fold*.26+twist*offset);
+        const n=normal.clone().addScaledVector(side,offset*1.32).addScaledVector(forward,v*.41).normalize();
+        pos.push(point.x,point.y,point.z);uv.push(((mirror?1-u:u)+sheet)*.5,v);norm.push(n.x,n.y,n.z);
+        const light=tint*(.63+.51*v+.09*fold);
+        tints.push(light*(1+.13*ochre),light*(1-.12*ochre),light*(1-.25*ochre));
       }
-      for(const j of [0,1,3,4]) indices.push(first+j,first+j+1,first+j+4,first+j,first+j+4,first+j+3);
+      for(let j=1;j<=4;j++)indices.push(first,first+j,first+1+j%4);
     }
     for(let k=0;k<19;k++) {
-      const t=k/19, yaw=k*2.39996+rand()*.44, spread=h*range*(.42+.58*Math.sin(Math.PI*(.25+.73*t)))*(.82+rand()*.29);
-      const origin=[lean,h*(.36+.44*t),0], bend=[Math.sin(yaw)*spread*.46,h*(.51+.33*t),Math.cos(yaw)*spread*.46];
-      const crown=new THREE.Vector3(Math.sin(yaw)*spread,h*(.58+.37*t),Math.cos(yaw)*spread);
-      kit.beam(tree,origin,bend,h*(.013-.006*t),bark);
-      kit.beam(tree,bend,crown.toArray(),h*.008,bark);
-      for(let j=0;j<6;j++) {
-        const sway=(rand()-.5)*h*.18;
-        spray(crown.x+sway*Math.cos(yaw),crown.y+(rand()-.5)*h*.13,crown.z-sway*Math.sin(yaw),
-          yaw+(j%3-1)*.91+rand()*.55,h*(.35+rand()*.19),h*(.33+rand()*.21),.32+rand()*.89,.78+.20*t+rand()*.12);
+      const t=k/19, yaw=k*2.39996+rand()*.46+wind;
+      const spread=h*range*(.21+.79*Math.sin(Math.PI*(.28+.73*t)))*(.75+rand()*.39);
+      const origin=axis(.345+.44*t), dx=Math.sin(yaw), dz=Math.cos(yaw);
+      const bend=[origin[0]*.7+dx*spread*.44,h*(.48+.35*t),origin[2]*.7+dz*spread*.44];
+      const lift=(maple?.485:.497)+.33*t+.037*Math.cos(3*yaw+.5*index)+.023*Math.sin(5*yaw);
+      const crown=new THREE.Vector3(dx*spread+.14*Math.sin(wind),h*lift,dz*spread+.21*Math.cos(wind));
+      timber.limb([[...origin,h*(.016-.009*t),.84],[...bend,h*(.010-.005*t),.92],
+        [crown.x,crown.y,crown.z,h*.003,1]],6);
+      const elbow=new THREE.Vector3(...bend);
+      for(let j=0;j<14;j++){
+        const f=brush()**.68, a=yaw+j*2.39996+brush()*.7;
+        const anchor=crown.clone().lerp(elbow,1-f);
+        const shade=.65+.27*t+.21*f+brush()*.25;
+        spray(anchor,a,h*(.17+brush()*.14),h*(.15+brush()*.13),.17+brush()*1.76,shade);
       }
     }
+    timber.mount(tree);
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
@@ -173,16 +195,22 @@ export function addAutumnCampus(kit, occupy) {
     const crown=new THREE.Mesh(geo,materials[maple]); crown.castShadow=crown.receiveShadow=true;tree.add(crown);
     // Leaves on the verge stop before the raised asphalt and paved forecourt.
     const litter=[],colors=[],color=new THREE.Color();
-    for(let n=0;n<135;n++) {
+    for(let n=0;n<80;n++) {
       const a=rand()*Math.PI*2, r=Math.sqrt(rand())*h*.70;
       const lx=Math.cos(a)*r,lz=Math.sin(a)*r;
       if(!kit.isLand(x+lx,z+lz)||kit.roadDistance(x+lx,z+lz)<3.0) continue;
-      const radius=.06+rand()*.105, angle=rand()*6.28;
-      color.set(maple?(n%2?'#bd582d':'#e38a46'):(n%2?'#c89140':'#f2c957'));
-      const y=.029+rand()*.009;
-      const vertex=(dx,dz,dy=0)=>{litter.push(lx+dx*Math.cos(angle)-dz*Math.sin(angle),y+dy,lz+dx*Math.sin(angle)+dz*Math.cos(angle)); colors.push(color.r,color.g,color.b);};
-      vertex(0,radius);vertex(-radius*.66,-radius*.56);vertex(0,-radius,.024);
-      vertex(0,radius);vertex(0,-radius,.024);vertex(radius*.66,-radius*.56);
+      const radius=.045+rand()*.079, angle=rand()*6.28;
+      color.set(maple?(n%2?'#b6582b':'#d98042'):(n%2?'#ba8436':'#d9ad51'));
+      const y=.019+rand()*.008, dx=radius*Math.cos(angle), dz=radius*Math.sin(angle);
+      const vertex=(u,v,rise,shade)=>{
+        litter.push(lx+u*dx-v*dz,y+rise*radius,lz+u*dz+v*dx);
+        colors.push(color.r*shade,color.g*shade,color.b*shade);
+      };
+      const rim=[[-.83,-.32,.02,.73],[-.52,-.94,.11,.89],[0,maple?-1.17:-.76,.18,1],
+        [.58,-.86,.14,1.09],[.77,-.26,.09,.91]];
+      for(let j=0;j<4;j++){
+        vertex(0,1,.08,.68);vertex(...rim[j]);vertex(...rim[j+1]);
+      }
     }
     const ground=new THREE.BufferGeometry(); ground.setAttribute('position',new THREE.Float32BufferAttribute(litter,3));
     ground.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));ground.computeVertexNormals();

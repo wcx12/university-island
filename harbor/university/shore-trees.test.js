@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Group, Scene, OrthographicCamera, Vector3} from 'three';
+import {addAutumnCampus} from './autumn-campus.js';
+import {addLakeWillows} from './lake-willows.js';
+import {createCampusTrees} from './campus-trees.js';
+import {batchStatic} from '../batch.js';
+
+function garden(t){
+  const previous=globalThis.document;
+  const context=new Proxy({}, {get:(target,k)=>target[k]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>context})};
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+  const scene=new Scene(),root=new Group();
+  scene.add(root);
+  return {scene,root,obstacles:[],isLand:()=>true,roadDistance:()=>5,ground:{heightAt:()=>.018},
+    group(parent){const g=new Group();parent.add(g);return g;}};
+}
+function verify(g){
+  const {position,normal,uv}=g.attributes;
+  assert.equal(position.count,normal.count);
+  if(uv)assert.equal(uv.count,position.count);
+  assert.ok(Array.from(position.array).every(Number.isFinite));
+  if(g.index)assert.ok(g.index.array.every(i=>i<position.count));
+  const n=new Vector3();
+  let min=Infinity;
+  for(let i=0;i<normal.count;i++)min=Math.min(min,n.fromBufferAttribute(normal,i).length());
+  assert.ok(min>.97,'Every trunk and leaf needs a defined unit normal');
+}
+test('The four lake willows keep their footprints, share the bark and have draping foliage',t=>{
+  const kit=garden(t);
+  addLakeWillows(kit);
+  assert.deepEqual(kit.obstacles.map(o=>[o.x,o.z,o.halfX,o.halfZ]),[
+    [23.3,-68,.28,.28],[48.5,-67.8,.28,.28],[55.5,-84.8,.28,.28],[32.8,-89.1,.28,.28]]);
+  batchStatic(kit.root,64);
+  let leaves=0;
+  const sheets=new Set();
+  for(const m of kit.root.children.filter(n=>n.isMesh)){
+    verify(m.geometry);
+    if(m.material.transparent)continue;
+    sheets.add(m.material.map);
+    assert.equal(m.material.roughness,1);
+    if(m.material.alphaTest){
+      leaves++;
+      m.geometry.computeBoundingBox();
+      const {min,max}=m.geometry.boundingBox;
+      assert.ok(min.y<1.35 && max.y>4,'Drapes reach below the raised forks');
+    }
+  }
+  assert.equal(sheets.size,2);
+  assert.ok(leaves>0);
+});
+
+test('Roadside planting keeps its sites, batches into shared materials and limits geometry',t=>{
+  const kit=garden(t),sites=[];
+  addAutumnCampus(kit,(x,z)=>sites.push([x,z]));
+  assert.equal(sites.length,61);
+  assert.deepEqual(kit.obstacles.map(o=>[o.x,o.z]),sites);
+  batchStatic(kit.root);
+  const groups=kit.root.children.filter(n=>n.isMesh);
+  assert.ok(groups.length<=5);
+  let triangles=0;
+  for(const m of groups){
+    verify(m.geometry);
+    triangles+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3;
+    if(m.material.alphaTest)assert.ok(m.material.emissiveIntensity<.1);
+  }
+  assert.ok(triangles<2100*sites.length);
+});
+
+test('Grove detail follows the existing zoom hysteresis with finite normals at both levels',t=>{
+  const {scene}=garden(t),grove=createCampusTrees(scene);
+  for(const [i,kind] of ['pine','willow','poplar','maple'].entries())grove.add(2+i*8,0,5,6,kind);
+  grove.finish();
+  const lod=scene.getObjectByName('Campus grove'),mesh=scene.getObjectByName('Campus trees');
+  const cam=new OrthographicCamera(-40,40,40,-40);
+  lod.update(cam);
+  const far=mesh.geometry;
+  verify(far);
+  cam.zoom=2;lod.update(cam);
+  const near=mesh.geometry;
+  verify(near);
+  assert.ok(near.index.count>far.index.count);
+  cam.zoom=1.18;lod.update(cam);
+  assert.equal(mesh.geometry,near);
+  cam.zoom=1;lod.update(cam);
+  assert.equal(mesh.geometry,far);
+});
