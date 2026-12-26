@@ -66,3 +66,49 @@ export async function checkBookshop(page,root){
   assert.deepEqual(writes,[]);
   assert.ok(!page.url().includes('Private'));
 }
+
+export async function checkDelivery(page,root){
+  await page.setViewportSize({width:960,height:640});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(({oldKey,original})=>{
+    localStorage.setItem(oldKey,original);
+    localStorage.setItem('island.hunt.next','close');
+  },{oldKey,original});
+  const read=key=>page.evaluate(k=>localStorage.getItem(k),key);
+  const main=page.locator('.field-card:visible [data-field-main]');
+  const post=async id=>pressPost(page,id).click();
+  const clue=page.locator('#photo-hunt-tab'),hunt=page.locator('#photo-hunt-dialog[open]');
+  await page.goto(root+'zh/#campus-post');
+  await page.locator('#scene[data-ready=true]').waitFor();
+  await post('bookshop');
+  await main.filter({hasText:'读朋友的便条'}).click();
+  await post('close');
+  await clue.click();
+  await hunt.locator('.hunt-primary').click();
+  await page.locator('#photo-hunt-tab.has-clue .hunt-crop').waitFor();
+  const saved=await clue.locator('img').getAttribute('src');
+  await page.locator('.evening-pocket').click();
+  await page.locator('#evening-dialog[open] [data-post-open]').click();
+  for(const action of ['wolf','lamp','camera'])await post(action);
+  await page.locator('.stage[data-camera-view=first]').waitFor();
+  await clue.click();await hunt.locator('.hunt-primary').click();
+  await hunt.locator('[data-cell="4"]').click();
+  await hunt.locator('.matched').waitFor();
+  await hunt.locator('.hunt-primary').click();
+  await postDialog(page).locator('[data-step=ready]').waitFor();
+  assert.equal(JSON.parse(await read(postPrefix+'lamp.frame')).source,'camera');
+  assert.equal(await clue.locator('.hunt-crop img').getAttribute('src'),saved);
+  await post('kiosk');
+  await main.filter({hasText:'冲印'}).click();
+  await main.filter({hasText:'取片'}).waitFor();
+  assert.equal(await read(postPrefix+'lamp.print'),null);
+  await main.click();await post('pin');
+  assert.equal(JSON.parse(await read(postPrefix+'pin')).id,'lamp');
+  await post('close');
+  await clue.click();
+  assert.equal(await hunt.locator('.hunt-crop img').getAttribute('src'),saved);
+  assert.match(await hunt.locator('figcaption').innerText(),/1 \/ 3/);
+  assert.equal(await read(oldKey),original);
+  assert.equal(await read('island.hunt.next'),'close');
+  assert.ok(!page.url().includes('Private'));
+}

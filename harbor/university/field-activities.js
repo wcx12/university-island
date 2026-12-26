@@ -15,6 +15,7 @@ import { createEveningLibrary } from './evening-library.js';
 import { createEveningOutings } from './evening-outings.js';
 import { createEveningFriends } from './evening-friends.js';
 import { createRockVisitor } from './rock-visitor.js';
+import {createBookshopBoard} from './bookshop-board.js';
 
 function element(tag, cls, parent) {
   const node = document.createElement(tag);
@@ -29,6 +30,7 @@ export function createFieldActivities(ctx) {
   const systems = [createWaysideStations, createWorldGrill, createWorldDiscoveries, createWorldChalk, createWorldKeepsakes, createWorldTeaching].map(build => build(ctx));
   const sunTable = createSunTable(ctx);
   const eleven=createElevenScene(ctx);
+  if(ctx.post)systems.push(createBookshopBoard(ctx));
   systems.push(sunTable,eleven,createRockVisitor(ctx),...[createEveningHome,createEveningStudies,createEveningLane,
     createEveningLibrary,createEveningOutings,createEveningFriends].map(build=>build(ctx)));
   const layer = element('div','field-pins',stage);
@@ -136,7 +138,7 @@ export function createFieldActivities(ctx) {
     if(site.id==='home-evening-case' && (choiceId?.startsWith('pack-') || choiceId==='return-key')){
       stage.dispatchEvent(new CustomEvent('islandfarewell',{bubbles:true}));
     }
-    if (ctx.evening?.get().active) {
+    if (ctx.evening?.get().active && !(choice?.postAction??site.postAction)) {
       const {x,z}=traveler.root.position;
       ctx.evening.set({checkpoint:[x,z,traveler.root.rotation.y],homeFloor:getHomeStorey(ctx.scene)});
     }

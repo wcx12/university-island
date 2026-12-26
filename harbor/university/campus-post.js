@@ -25,7 +25,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
   const select=id=>go('subject',id);
   const visit=id=>go('friend',id);
   const board=()=>{offer=null;go('board');};
-  let screen='board',choice='',opener=null,offer=null;
+  let screen='board',choice='',opener=null,offer=null,requested='';
 
   function notify(){
     const state=save.get(),count=replied(state).length;
@@ -81,6 +81,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     if(dialog.open)heading.focus({preventScroll:true});
   }
   function leave(kind,id){
+    if(kind==='kiosk'||kind==='route-print')requested=id;
     close(true);travel(kind,id);
   }
   function showBoard(state){
@@ -94,7 +95,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     for(const letter of letters)wall.append(boardStrip(letter,state,lang,()=>visit(letter.friend)));
     page.append(wall);
     const links=node('div','post-footer');
-    if(canPlay())links.append(press(t(['走到书店看留言板','See the bookshop board']),'bookshop',()=>leave('board'),'post-link'));
+    if(canPlay())links.append(press(t(['到书店留言板前','See the bookshop board']),'bookshop',()=>leave('board'),'post-link'));
     const stamp=t(['高中岛纪念章','High School Island stamp'])+(state.stamp?' · '+t(stamps[state.stamp]):'');
     links.append(press(stamp+' ↗','stamp',()=>go('stamp'),'post-link'));
     page.append(links,node('p','post-small',t(['相片和进度仅存于本浏览器。故事里的回信在本地生成。',
@@ -280,6 +281,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     if(screen!=='subject'&&screen!=='counter')delete page.dataset.step;
   }
   function collect(id){
+    if(requested===id)requested='';
     save.collect(id,evening.get());
     open('subject',id);
   }
@@ -333,6 +335,7 @@ export function createCampusPost({lang,evening,canPlay,onOpen,travel}){
     friend:id=>open('friend',id),
     inspect:id=>open('subject',id),
     waiting:()=>waiting(save.get()),
+    get requested(){return requested;},
     collect,
     canKeep:place=>prints.some(item=>item.letter.place===place && !['ready','printed'].includes(save.get().entries[item.id]?.step)),
     offer(place,shot,period){

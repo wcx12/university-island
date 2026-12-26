@@ -1,5 +1,5 @@
 import {checkEvening,checkJournalAccess} from './check-evening.mjs';
-import {checkBookshop} from './check-bookshop.mjs';
+import {checkBookshop,checkDelivery} from './check-bookshop.mjs';
 import {checkPaper} from './check-paper.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -444,6 +444,7 @@ try {
     await cancel.click();
   });
   await check('Bookshop negatives, replies, stamp import and graduation work by keyboard in reading mode',page=>checkBookshop(page,root.href));
+  await check('Read the board, take and collect a photograph, then resume an ordinary close-up hunt',page=>checkDelivery(page,root.href));
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
   await browser.close();

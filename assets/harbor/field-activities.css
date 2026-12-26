@@ -66,6 +66,15 @@
   overflow-wrap: anywhere;
 }
 .field-title { margin: 0; font: 700 16px/1.3 var(--serif) }
+.field-card[data-field-ui="bookshop"] .field-meta { margin:3px 0; font:600 13px/1.4 var(--sans);color:#715333 }
+@media (max-width: 700px), (max-height: 520px) {
+  .field-card[data-field-ui="bookshop"]:not([hidden]) {
+    display:grid; grid-template-columns:auto auto; gap:3px 9px; align-items:center;
+  }
+  .field-card[data-field-ui="bookshop"] .field-meta {margin:0}
+  .field-card[data-field-ui="bookshop"] .field-actions {grid-column:2;grid-row:1 / 3;margin:0}
+  .field-card[data-field-ui="bookshop"] .field-hint {grid-column:1 / -1;margin:0}
+}
 .field-hint { margin: 4px 0 0; color: #425548; font: 12px/1.5 var(--sans) }
 .rock-phone-screen {
   display: block;

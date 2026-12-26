@@ -278,7 +278,8 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
       if(!counter)return;
       startAt(stops.find(s=>s.id==='home'));changeTransport('walk');
       if(car.canWalkAt(counter.x,counter.z)){
-        car.reset(counter.x,counter.z,Math.PI/2+.38);field.chooseStation(counter.id);
+        car.reset(counter.x,counter.z,Math.atan2(counter.z-counter.pinZ,counter.pinX-counter.x));
+        field.chooseStation(counter.id);selectCamera('third');
       }else guideToFieldStation(counter.id);
       return;
     }
@@ -310,8 +311,12 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     startAt(bookshop);changeTransport('walk');
     const site=field.station('bookshop-post');
     if(site && car.canWalkAt(site.x,site.z)){
-      car.reset(site.x,site.z,Math.PI/2);field.chooseStation(site.id);
-    }else car.reset(bookshop.x,bookshop.z,bookshop.yaw);
+      // Leave room in the frame for the third note and the action button.
+      const z=car.canWalkAt(site.x,site.z+.55)?site.z+.55:site.z;
+      car.reset(site.x,z,Math.atan2(z-site.pinZ,site.pinX-site.x));
+      field.chooseStation(site.id);selectCamera('first',true);
+      firstLook?.turn(0,z===site.z?-.37:-.31);
+    }else activities.guideToStation(site||bookshop);
   }
   function startAtSunTable(mode='play') {
     if (panel.open) panel.close();

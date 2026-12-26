@@ -1,4 +1,5 @@
 import {graphRoutes} from './graph-walk.js';
+import {drawPrintSlip} from './campus-post-art.js';
 import * as THREE from 'three';
 
 const enamel='#345e59', frame='#334943', ivory='#f4e7cb', brass='#e9b765';
@@ -196,19 +197,21 @@ export function createLaneArt(scene,lang,plots,heightAt=()=>0) {
   const {geo,feed}=stock(), slip=printedSurface(224,288,geo);
   const paper=slip.mesh;
   paper.position.set(-.23,1.269,.45); paper.visible=false; printer.add(paper);
-  let turn='', printed='', progress=0;
+  let turn='', printed='', progress=0,negative=null;
   function select(key) {
     if (turn===key) return;
     turn=key;sign.select(key);
   }
   return {sign:sign.group,printer,paper,select,
-    showPrint(kind,amount,path='') {
+    showPrint(kind,amount,path='',photo=null) {
       paper.visible=amount>0;
-      if (!paper.visible) {progress=0;printed='';return;}
+      if (!paper.visible) {progress=0;printed='';negative=null;return;}
       // Ink is fixed once the roller starts. Future changes at the sign or chalkboard
       // only affect the next copy that the player orders.
-      if (kind!==printed || amount<progress) {
-        printed=kind;slip.paint(g=>drawSlip(g,kind,zh,turn,path));
+      if (kind!==printed || amount<progress || (photo && negative!==photo.picture)) {
+        printed=kind;negative=photo?.picture;
+        if(photo)slip.paint(g=>drawPrintSlip(g,photo.item,photo.record,negative,lang));
+        else slip.paint(g=>drawSlip(g,kind,zh,turn,path));
       }
       if (amount!==progress) {progress=amount;feed(amount);}
     },

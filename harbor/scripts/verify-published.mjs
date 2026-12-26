@@ -74,6 +74,9 @@ try{
     assert.equal(await page.locator('.stage').getAttribute('data-route-to'),null);
     log('320 × 568 · tap lake → journal → meet friends → jog → stop → cancel');
     await enter('./?view=read#eleven');
+    // The English HTML already contains a hidden placeholder. Wait for
+    // the illustrated bundle to render real itinerary text before reading it.
+    await page.locator('[data-eleven-itinerary]:visible').waitFor();
     assert.ok(await page.locator('[data-eleven-itinerary]').innerText());
     await snap('read-eleven');log('English · reading itinerary');
     await ctx.close();
