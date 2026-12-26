@@ -84,7 +84,14 @@ export async function checkChalk(page,site,options={}){
   }
   if(!blocked){
     await page.goto(new URL(zh?'./?view=read#evening-journal':'zh/?view=read#evening-journal',site).href);
-  }else await page.goto(home+(world?'':'?view=read')+'#evening-journal');
+  }else if(world){
+    await page.keyboard.down('s');
+    try{
+      await page.waitForFunction(()=>!document.querySelector('.field-card:not([hidden]) [data-field-main]')?.textContent.match(/拿起粉笔|Pick up the chalk/));
+    }finally{await page.keyboard.up('s');}
+    await activate(page.locator('.evening-pocket:visible'));
+    assert.equal(new URL(page.url()).hash,'#chalk-circle');
+  }else await page.goto(home+'?view=read#evening-journal');
   const journal=page.locator('#evening-dialog[open]');
   await journal.waitFor();
   const tab=journal.locator('[data-evening-tab=shelf]');
@@ -114,7 +121,7 @@ export async function checkChalk(page,site,options={}){
   const back=journal.locator('[href="#chalk-circle"]');
   await activate(back);
   await journal.waitFor({state:'hidden'});
-  if(world&&blocked)await page.locator('.field-card:visible [data-field-main]').waitFor();
+  if(world&&blocked)await page.locator('.field-card:visible [data-field-main]').filter({hasText:/拿起粉笔|Pick up the chalk/}).waitFor();
   else await page.locator('#panel[open] .six-title:focus').waitFor();
   assert.equal(await read(oldKey),original);
   assert.ok(!page.url().includes('Private'));

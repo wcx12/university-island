@@ -63,7 +63,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
   const post=createCampusPost?.({lang,evening,canPlay:()=>Boolean(car && field),
     onOpen:encounterOptions.onOpen,travel:visitPost});
   const journal=createEveningJournal?.({lang,evening,post,canPlay:()=>Boolean(car && field),
-    goTo:guideEvening,beginWalk:startAfterClass});
+    goTo:guideEvening,beginWalk:startAfterClass,revisit:readHash});
   function talking() { return post?.isOpen() || journal?.isOpen() || resident?.isOpen() || tableResident?.isOpen() || elevenResident?.isOpen() || heroView?.isOpen(); }
   let context, oscillator, gain, campusSound;
   function silence() {
@@ -159,7 +159,7 @@ export function startAtlas({ THREE, canvas, createExplorer, buildWorld, geograph
     if (campus && stop.id==='center') {
       if(car){
         const chalk=el('a','wolf-stop-link',t('Meet the three classmates at the board','去黑板前找三个同桌'));
-        chalk.href='#chalk-circle';exhibit.append(chalk);
+        chalk.href='#chalk-circle';chalk.tabIndex=0;exhibit.append(chalk);
       }
       const visit=el('button','wolf-stop-link',t('Share an earbud on the front steps','去门前台阶，分一边耳机'));
       visit.type='button';

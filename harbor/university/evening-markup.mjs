@@ -84,8 +84,8 @@ export function eveningDialog({lang,base,revision}) {
       </details>
       <p class="evening-note-hint">${t('本浏览器保留手记、照片和印章。订单只在此标签页保留，聊天刷新后重开。','This browser keeps notes, photos and stamps. Orders last in this tab. Chats reset on reload.')}</p>
       <h3>${t('桌上留下的东西','Left on the desk')}</h3><p data-evening-empty></p><ul class="evening-shelf" data-evening-shelf></ul>
-      <p><a href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>
-      <p><a href="#chalk-circle">${t('去学创中心和同桌接力，拓一张黑板画','Pass the chalk at the Innovation Center and keep a rubbing')} ↗</a></p>
+      <p><a tabindex="0" href="#campus-archive">${t('去书房翻两版旧主页','Visit the two archived profiles in the study')} ↗</a></p>
+      <p><a tabindex="0" href="#chalk-circle">${t('去学创中心和同桌接力，拓一张黑板画','Pass the chalk at the Innovation Center and keep a rubbing')} ↗</a></p>
       <h3>${t('我的校园片段','My own campus memories')}</h3>
       <p class="evening-note-hint">${t('写一小段自己的回忆，保存在这个浏览器。','Jot down a memory of your own in this browser.')}</p>
       <form class="evening-note-form" data-evening-form>

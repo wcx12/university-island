@@ -7,7 +7,7 @@ import {createTextWalk} from './evening-text-walk.js';
 import {hasStamp} from './dining-state.js';
 import {mountMailbox} from './postcards/mailbox.js';
 
-export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk}) {
+export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk,revisit}) {
   const dialog=document.getElementById('evening-dialog');
   const zh=lang==='zh', t=(cn,en)=>zh?cn:en;
   const $=selector=>dialog.querySelector(selector);
@@ -229,6 +229,12 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
     });
   }
   dialog.addEventListener('click',event=>{
+    // The pocket keeps the current address. Following the same link
+    // from a different point on foot will not dispatch hashchange.
+    const here=event.target.closest('a[href="#chalk-circle"],a[href="#campus-archive"]');
+    if(here && here.hash===location.hash && revisit && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
+      event.preventDefault();close();revisit();return;
+    }
     const dest=event.target.closest('[data-evening-dest]');
     if(dest){routeTo(dest.dataset.eveningDest);return;}
     const tab=event.target.closest('[data-evening-tab]');
