@@ -262,7 +262,8 @@ export function createFieldActivities(ctx) {
       if (pin.textContent!==label) pin.textContent=label;
       if (site.id===nearby?.id && inReach(site)) pin.setAttribute('aria-current','true');
       else pin.removeAttribute('aria-current');
-      pin.style.translate=x.toFixed(1)+'px '+y.toFixed(1)+'px';
+      pin.style.setProperty('--pin-x',x.toFixed(1)+'px');
+      pin.style.translate='var(--pin-x) '+y.toFixed(1)+'px';
       pin.hidden=false; visible.add(site.id);
     }
     for (const [id,pin] of pins) if (!visible.has(id)) {
