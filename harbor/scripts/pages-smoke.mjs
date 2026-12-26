@@ -427,6 +427,20 @@ try {
     await stop.waitFor({state:'hidden'});
     assert.equal(await page.locator('.stage').getAttribute('data-route-to'),null);
     assert.ok(await page.locator('#overview:focus').isVisible());
+    // A slow renderer can deliver the journal close event after the next
+    // activation. Exercise this order deterministically as well as Enter.
+    await page.locator('.evening-pocket').click();
+    await page.locator('[data-evening-dest=library]').evaluate(async destination=>{
+      const closed=new Promise(done=>destination.closest('dialog').addEventListener('close',done,{once:true}));
+      destination.click();
+      const jog=document.querySelector('.uni-route-jog');
+      jog.focus();jog.click();
+      await closed;
+    });
+    assert.ok(await page.locator('.uni-mouse-stop:focus').isVisible());
+    await page.keyboard.press('Enter');
+    await stop.waitFor({state:'hidden'});
+    await cancel.click();
   });
   assert.ok(journey > index, 'No journeys assigned to this runner');
 } finally {
