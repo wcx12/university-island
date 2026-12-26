@@ -50,7 +50,7 @@ export function createEveningHome({scene,world,stops,lang,traveler,activities,ev
     Math.max(0,Math.abs(saved[1]-support.z)-support.halfZ))<.27;
   if(!initial.homeLayout || onChair) {
     const landing=initial.door || onChair ? desk : door;
-    evening.set({homeLayout:'hillside',...(oldRoom || onChair?{checkpoint:[landing.x,landing.z,saved[2]]}:{})});
+    evening.prepareHome(oldRoom || onChair?[landing.x,landing.z,saved[2]]:saved);
   }
   const court={x:home.x+arrivalCourt.x,z:home.z+arrivalCourt.z};
   let inRoom=false, atDesk=false, packingOpen=false, entering=null;

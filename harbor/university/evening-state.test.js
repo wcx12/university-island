@@ -8,6 +8,36 @@ function browser() {
   return {localStorage:{getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)}};
 }
 
+test('Loading a pre-Hillside game prepares the safe approach without rewriting the original file',()=>{
+  const host=browser(),key='university-island.after-class.v1';
+  const raw='{"active":true,"checkpoint":[-100,41,0.4],"notes":{"object":"旧照片"},"custom":7}';
+  host.localStorage.setItem(key,raw);
+  const visit=createEveningState(host);
+  visit.prepareHome([-101,46,.4]);
+  assert.equal(host.localStorage.getItem(key),raw);
+  assert.deepEqual(visit.get().checkpoint,[-101,46,.4]);
+  assert.equal(visit.get().homeLayout,'hillside');
+  assert.ok(!visit.unsaved);
+  assert.equal(visit.saveNote('meal','汤面'),true);
+  assert.equal(host.localStorage.getItem(key),raw);
+  visit.set({turn:'lake'});
+  const later=createEveningState(host).get();
+  assert.deepEqual(later.checkpoint,[-101,46,.4]);
+  assert.equal(later.notes.object,'旧照片');
+  assert.equal(later.notes.meal,'汤面');
+  assert.equal(later.turn,'lake');
+  assert.equal(later.homeLayout,'hillside');
+});
+
+test('No empty after-class save appears just because a new visitor loaded the island',()=>{
+  const host=browser();
+  const s=createEveningState(host);
+  s.prepareHome();
+  assert.equal(host.localStorage.getItem('university-island.after-class.v1'),null);
+  assert.equal(s.get().active,false);
+  assert.equal(s.start().homeLayout,'hillside');
+});
+
 test('two visits keep the drawn route, graduation keepsake and personal notes',()=>{
   const host=browser();
   const first=createEveningState(host);

@@ -131,6 +131,12 @@ export function createEveningState(host = window) {
   host.addEventListener?.('storage',onStorage);
   return {
     get:() => state,
+    // Resolve the newer house footprint in memory. Opening the 3D world
+    // (including a bookshop visit) must not rewrite a previous evening.
+    // currentStore retains this view until the player actually saves a move.
+    prepareHome(checkpoint=state.checkpoint){
+      publish(clean({...state,homeLayout:'hillside',checkpoint}));
+    },
     get unsaved(){return pending;},
     retry(){if(pending) change(s=>s);return !pending;},
     watchSaving(listener){statusListeners.add(listener);listener(pending);return ()=>statusListeners.delete(listener);},
