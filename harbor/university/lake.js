@@ -5,6 +5,7 @@ import { addLakeBridge } from './lake-bridge.js';
 import { addLakeLife } from './lake-life.js';
 import { addLakeWater } from './lake-water.js';
 import { plantLakeBank } from './lake-bank.js';
+import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Mesh,MeshStandardMaterial} from 'three';
 
 // Offset along the bank normal so that the track and its margins keep a
 // consistent width, from the wide north shore to the narrow bridge approach.
@@ -23,7 +24,63 @@ function bankOffset(ring, distance) {
   });
 }
 
+// Thin damp soil at the waterline. Use the same survey as the loop track
+// and water, taper each bank into its neighbour, and leave the path level.
+function waterMargin(kit,ring,waterSide) {
+  const dry=bankOffset(ring,-waterSide*.61);
+  const p=[],col=[],idx=[],shade=new Color();
+  let seed=1563;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const rowCount=4;
+  const tufts=[];
+  const base=waterSide<0?.067:.127;
+  function vertex(x,y,z,tone,value){
+    p.push(x,y,z);shade.set(tone);
+    col.push(shade.r*value,shade.g*value,shade.b*value);
+  }
+  for(let i=0;i<ring.length;i++){
+    const j=(i+1)%ring.length,dx=ring[j][0]-ring[i][0],dz=ring[j][1]-ring[i][1];
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.27));
+    for(let k=0;k<steps;k++){
+      const t=k/steps,x=ring[i][0]+dx*t,z=ring[i][1]+dz*t;
+      const nx=dry[i][0]*(1-t)+dry[j][0]*t-x,nz=dry[i][1]*(1-t)+dry[j][1]*t-z;
+      const exposure=.47+.25*Math.sin(z*1.46+x*.85)+.14*Math.cos(x*2.73-z*.56);
+      const drift=.18+exposure*.76+rand()*.17, sun=.78+rand()*.35;
+      const bank=(u,y,tone,gain)=>vertex(x+nx*u,y,z+nz*u,tone,sun*gain);
+      bank(-.09-rand()*.085,.069,'#625a44',.58);
+      bank(.017+rand()*.086,base+.032+rand()*.012,'#776e57',.95);
+      bank(.09+drift*.38,base+.019+rand()*.017,exposure>.43?'#a49772':'#b0aa89',1.04);
+      bank(drift,base-.019,exposure>.45?'#81965b':'#a69d6e',.96);
+      if(rand()<exposure*.54)tufts.push([x+nx*drift*.48,z+nz*drift*.48,exposure]);
+    }
+  }
+  const count=p.length/3;
+  for(let i=0;i<count;i+=rowCount){
+    const next=(i+rowCount)%count;
+    for(let j=0;j<rowCount-1;j++)idx.push(i+j,next+j,i+j+1,next+j,next+j+1,i+j+1);
+  }
+  for(const [x,z,thick] of tufts){
+    for(let i=0;i<9;i++){
+      const a=i*2.39996+rand(),dx=Math.cos(a),dz=Math.sin(a),spread=rand()*.16;
+      const u=x+dx*spread,v=z+dz*spread,h=.052+rand()*(.13+.16*thick);
+      const half=.013+rand()*.016, first=p.length/3;
+      vertex(u-half*dz,base+.012,v+half*dx,'#4e623d',.83);
+      vertex(u+half*dz,base+.012,v-half*dx,'#6b7747',.86);
+      vertex(u+h*dx*.68,base+h,v+h*dz*.68,rand()<.27?'#d4b569':'#b7c37b',.9);
+      idx.push(first,first+1,first+2);
+    }
+  }
+  const g=new BufferGeometry();
+  g.setAttribute('position',new Float32BufferAttribute(p,3));
+  g.setAttribute('color',new Float32BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  const bank=new Mesh(g,new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:1}));
+  bank.name='North Lake · waterline and sedges';bank.receiveShadow=true;
+  kit.root.add(bank);
+}
+
 function addShingle(kit,ring,waterSide,pockets) {
+  waterMargin(kit,ring,waterSide);
   const wet=bankOffset(ring,.48*waterSide), dry=bankOffset(ring,-.19*waterSide);
   const slate=['#687b72','#788b7e','#8a9484'], limestone=['#b5b19a','#c9bd9d','#a7ab94'];
   let seed=7147;
@@ -47,9 +104,9 @@ function addShingle(kit,ring,waterSide,pockets) {
         const b=dry[i][axis]+t*(dry[next][axis]-dry[i][axis]);
         return a+exposed*(b-a);
       };
-      const size=.13+.22*random()**2;
+      const size=.115+.25*random()**2;
       const palette=exposed>.57 ? limestone : slate;
-      kit.stone(at(0),.058+exposed*.018,at(1),size,size*(.28+.18*random()),size*(.62+.36*random()),
+      kit.stone(at(0),.062+exposed*.031,at(1),size,size*(.28+.18*random()),size*(.62+.36*random()),
         palette[Math.floor(random()*palette.length)],random()*Math.PI).castShadow=false;
     }
   }

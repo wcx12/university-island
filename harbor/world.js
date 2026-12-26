@@ -7,7 +7,7 @@ import { stops } from './content.js';
 import * as coastGeography from './geography.js';
 import { createGroundSurfaces } from './university/ground-surfaces.js';
 import { addCampusLanes } from './university/campus-lanes.js';
-import { dressRock } from './university/rock-strata.js';
+import { createShingle, dressRock } from './university/rock-strata.js';
 import { createCoastalWater } from './university/coastal-water.js';
 export { roads, landContours, canDriveOnLand, isLand, scenicStops } from './geography.js';
 
@@ -66,9 +66,10 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
   const obstacles=[];
   const random=seededRandom(17134);
   const materials=new Map();
-  const surfaces=campus ? createGroundSurfaces() : null;
+  const surfaces=campus ? createGroundSurfaces(routes) : null;
   const unitCube=new THREE.BoxGeometry(1,1,1);
-  const stones=new THREE.DodecahedronGeometry(1,0);
+  const stones=campus?null:new THREE.DodecahedronGeometry(1,0);
+  const shingle=campus?createShingle():null;
   const cylinders=new Map();
   function material(color) {
     if(!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
@@ -135,7 +136,7 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
     return mesh;
   }
   function stone(x,y,z,w,h,d,color,angle=random()*6) {
-    const m=meshPart(root,stones,color,x,y,z);
+    const m=meshPart(root,shingle?.shape(color,x,z)??stones,shingle?.material??color,x,y,z);
     m.rotation.y=angle; m.scale.set(w,h,d);return m;
   }
 
@@ -171,9 +172,9 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
       : ['#a99787','#ead1a9','#ceaa87','#e8c59a','#e8cb9f'];
     // Tilt the exposed beds along each headland, tapering to the surveyed
     // beach at the top. Adjacent faces use the same height at shared corners.
-    const beds=contour.map(([x,z])=>.21*Math.sin(.099*x+.061*z)+.095*Math.sin(.22*z-.21*x));
+    const beds=contour.map(([x,z])=>.29*Math.sin(.099*x+.061*z)+.115*Math.sin(.22*z-.21*x));
     const weight=[0, .91, .98, .72, .63, 0];
-    const bedY=(band,j)=>bands[band][1]+(campus?beds[j]*weight[band]:0);
+    const bedY=(band,j)=>bands[band][1]+(campus?(beds[j]+.061*Math.sin(j*1.9+band*1.45))*weight[band]:0);
     for(let i=1;i<bands.length;i++) {
       const lo=offsetCoast(contour,bands[i-1][0]), hi=offsetCoast(contour,bands[i][0]);
       const vertices=[],indices=[],colours=[];
@@ -185,7 +186,8 @@ export function buildTerrain(scene, { geography, stops, addLandmarks, addScenery
         if (campus) for (const corner of [j,next]) {
           const [x,z]=contour[corner];
           const warm=.97+.07*Math.sin(x*.19+z*.22+i*.3)+.05*Math.sin(z*.33-x*.052);
-          colours.push(warm*.89,warm*.90,warm*.91,warm,warm*.99,warm*.98);
+          const moss=.04+.04*Math.cos(.6*x-.31*z), wet=i===1?.62:.83;
+          colours.push(warm*wet,warm*(wet+moss),warm*(wet+.035),warm,warm*(.97+moss),warm*.95);
         }
       }
       const face=stripMesh(vertices,indices,layers[i-1],true);

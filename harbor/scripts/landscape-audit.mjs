@@ -94,8 +94,20 @@ async function run(id,period){
         if(!page.url().endsWith('#lakeside-chimes'))await page.goto(base+'#lakeside-chimes');
         await page.locator('[data-field-choice=lake-lookout]').click();
       }else{
-        await page.goto(base+'#'+view);
+        const eye=view.startsWith('eye-');
+        await page.goto(base+'#'+(eye?view.slice(4):view));
         await page.locator('.stage.driving').waitFor();
+        if(eye){
+          // A hash change can leave the previous camera set until the next
+          // animation frame. Let the walk-in camera take its position first.
+          await page.evaluate(measure,4);
+          const stage=page.locator('.stage.driving');
+          if(await stage.getAttribute('data-camera-view')!=='first'){
+            await page.locator('#scene').focus();
+            await page.keyboard.press('p');
+          }
+          await page.locator('.stage.driving[data-camera-view=first]').waitFor();
+        }
       }
       assert.equal(await time.getAttribute('data-period'),period);
       // Drop the first uploads, layout change and camera easing from metrics.
@@ -103,7 +115,9 @@ async function run(id,period){
       const record=await page.evaluate(measure,samples);
       const shot=[id,period,view].join('-')+'.png';
       await page.screenshot({path:path.join(out,shot),scale:'css'});
-      const row={time:new Date().toISOString(),revision,id,locale,period,quality,view,readyMs,...record};
+      const camera=await page.locator('.stage').getAttribute('data-camera-view');
+      if(view.startsWith('eye-'))assert.equal(camera,'first');
+      const row={time:new Date().toISOString(),revision,id,locale,period,quality,view,camera,readyMs,...record};
       console.log(shot,record.medianMs,record.p95Ms,record.drawCalls,record.triangles);
       assert.deepEqual(errors,[]);
       assert.ok(record.drawCalls>5);

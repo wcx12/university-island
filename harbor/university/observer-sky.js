@@ -120,9 +120,11 @@ function paintSky(canvas,mode) {
 
 export function createObserverSky(scene) {
   let dome, paintedMode;
-  const haze=new THREE.Fog(0xd5e9e6,32,142);
-  const eveningHaze=new THREE.Fog(0xefcfb2,29,138);
-  const blueHaze=new THREE.Fog(0xb092b1,29,138);
+  // Settle distant trees into the shaded foot of the painted hills. Matching
+  // the bright strip of sky instead left white silhouettes in front of them.
+  const haze=new THREE.Fog(0xa9c2c0,32,166);
+  const eveningHaze=new THREE.Fog(0xc3ada6,29,158);
+  const blueHaze=new THREE.Fog(0x908da1,29,155);
   const nightHaze=new THREE.Fog(0x34435a,26,134),dawnHaze=new THREE.Fog(0xdbcec5,36,156);
   // The orthographic atlas sits 235 metres above its focus. Fade the far shore
   // gently while retaining the bedroom and nearby paths in the overview.
