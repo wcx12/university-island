@@ -217,12 +217,17 @@ export function createEveningJournal({lang,evening,post,canPlay,goTo,beginWalk})
   });
   dialog.addEventListener('cancel',clearJournalHash);
   dialog.addEventListener('close',()=>{
+    // Native close is queued. Someone may already have started a guided
+    // walk (or reopened the book) before this callback gets its turn.
+    if(dialog.open)return;
     const target=opener;
+    opener=null;
+    const current=document.activeElement;
+    if(current && current!==document.body && !dialog.contains(current) && current.getClientRects().length)return;
     if(target?.isConnected && target.getClientRects().length) target.focus({preventScroll:true});
     else if(target?.matches('[data-field-main]'))requestAnimationFrame(()=>{
       if(!dialog.open && (document.activeElement===document.body||dialog.contains(document.activeElement)))target.focus({preventScroll:true});
     });
-    opener=null;
   });
   dialog.querySelector('[role="tablist"]').addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
